@@ -6,16 +6,13 @@ import XCTest
 final class FixesV689Tests: XCTestCase {
     private let data = GameData.shared
 
-    func testLongOddsIsAFiftyFiftyNow() {
+    func testLongOddsPurgesBeneathTheLandedCardNoRoll() {
+        // v7.11: the v6.89 50% roll and the v7.07 deal-end grant are both
+        // retired — Long Odds purges the card the landed card lands on.
         let def = data.samePowerTypes.get("linkPurge")!
-        XCTAssertEqual(def.num("chance", 0), 0.5, "the approved v6.89 value (the flag-off roll)")
-        // v7.07 EXPERIMENT: with `deferred: true` the text names the deal-end
-        // grant instead of the odds. Flip the flag and the "50%" text returns.
-        if def.raw["deferred"]?.asBool == true {
-            XCTAssertTrue(def.description.hasPrefix("At deal end"), "the text names the deferred grant")
-        } else {
-            XCTAssertTrue(def.description.hasPrefix("50%"), "the text names the new odds")
-        }
+        XCTAssertNil(def.raw["chance"], "no roll knob any more")
+        XCTAssertNil(def.raw["deferred"], "no deferral flag any more")
+        XCTAssertTrue(def.description.hasPrefix("Purge the card beneath"), "the text names the beneath-card purge")
     }
 
     func testFlypaperPoolNeverContainsACurse() {

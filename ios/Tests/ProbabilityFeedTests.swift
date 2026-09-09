@@ -304,42 +304,19 @@ final class ProbabilityFeedTests: XCTestCase {
 
     // MARK: - Long Odds (linkPurge Same-Power)
 
-    func testLinkPurgeHitAndMissBothReport() {
-        // v7.07 EXPERIMENT: with `deferred: true` Long Odds never ROLLS — a
-        // correct Same GRANTS a purge for deal end, so the probability feed
-        // sees nothing. Flip the flag in items.js and the roll (and the
-        // hit/miss sweep below) comes back.
-        if GameData.shared.samePowerTypes.get("linkPurge")?.raw["deferred"]?.asBool == true {
-            let e = IV.engine(tops: [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 6)],
-                              deckOrder: [IV.spec(50, 9), IV.spec(51, 3), IV.spec(52, 4)],
-                              samePower: "linkPurge")
-            let before = e.deck.remaining()
-            let rs = rolls(e) { e.debugFireSamePower(0) }
-            XCTAssertTrue(rs.isEmpty, "deferred Long Odds rolls nothing")
-            XCTAssertEqual(e.deck.remaining(), before, "…and purges nothing now")
-            XCTAssertEqual(e.run.pendingPurges, 1, "…it queues the purge for deal end")
-            return
-        }
-        let chance = chanceOf("linkPurge", "chance", 0.25)
-        var sawHit = false, sawMiss = false
-        for s: UInt32 in 1...300 where !(sawHit && sawMiss) {
-            let e = IV.engine(tops: [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 6)],
-                              deckOrder: [IV.spec(50, 9), IV.spec(51, 3), IV.spec(52, 4)],
-                              samePower: "linkPurge")
-            let before = e.deck.remaining()
-            let rs = rolls(e) { e.rng.state = s; e.debugFireSamePower(0) }
-            XCTAssertEqual(rs.count, 1)
-            XCTAssertEqual(rs.first?.id, "linkPurge")
-            XCTAssertEqual(rs.first?.klass, "samePower")
-            XCTAssertEqual(rs.first?.chance ?? -1, chance, accuracy: 0.0001)
-            XCTAssertEqual(rs.first?.hit, e.deck.remaining() == before - 1)
-            if e.deck.remaining() == before - 1 { sawHit = true } else {
-                sawMiss = true
-                XCTAssertTrue(logLines(e).contains {
-                    $0.contains("Long Odds") && $0.contains("rolled, missed") })
-            }
-        }
-        XCTAssertTrue(sawHit && sawMiss, "the 25% roll must show both inside 300 states")
+    func testLinkPurgeNeverRollsAndPurgesTheCardBeneath() {
+        // v7.11: Long Odds is deterministic — no roll reaches the feed. The
+        // card the landed card lands ON leaves the pile (the flow makes the
+        // deck removal durable off `purgedCardId`); the draw deck is untouched.
+        let e = IV.engine(tops: [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 6)],
+                          deckOrder: [IV.spec(50, 9), IV.spec(51, 3), IV.spec(52, 4)],
+                          samePower: "linkPurge")
+        e.board.piles[0].cards.append(DeckManager.toCard(IV.spec(90, 9), data: GameData.shared))   // a 9 over the 5
+        let before = e.deck.remaining()
+        let rs = rolls(e) { e.debugFireSamePower(0) }
+        XCTAssertTrue(rs.isEmpty, "Long Odds rolls nothing")
+        XCTAssertEqual(e.deck.remaining(), before, "the draw deck is untouched — the purge is on the board")
+        XCTAssertEqual(e.board.piles[0].cards.map(\.id), [90], "the card beneath (the 5) left the pile; the top stays")
     }
 
     // MARK: - Ordering: the roll reports BEFORE the effect's own events

@@ -83,11 +83,6 @@ public final class CampaignState {
     /// keeps the record), which made the top-bar HI climb the moment the
     /// running score passed it. Frozen here, it only moves between climbs.
     public internal(set) var hudBestScore = 0
-    /// v7.07 LONG ODDS (deferred): purges granted by correct Sames that are
-    /// still owed — the flow drains them through the purge picker after a
-    /// won deal, one at a time, decrementing per pick. Serialized, so a
-    /// climb killed mid-walk resumes owing the rest.
-    public internal(set) var pendingPurges = 0
     public internal(set) var endless = false
     public internal(set) var sameCharge = false
 
@@ -829,11 +824,6 @@ public final class CampaignState {
         }
     }
 
-    /// v7.07 LONG ODDS (deferred): the flow banks a won deal's granted purges
-    /// here, then `consumePendingPurge()` per picker confirm.
-    public func addPendingPurges(_ n: Int) { pendingPurges += max(0, n) }
-    public func consumePendingPurge() { pendingPurges = max(0, pendingPurges - 1) }
-
     /// The ONE suit a pack node's slots all draw from while the debug toggle
     /// is on — its own keyed substream (SEED1), so the roll is stable per node
     /// for the whole run and the map badge and the grant can never disagree.
@@ -994,7 +984,6 @@ public final class CampaignState {
         // Freeze the toolbar's HI at the pre-climb best — the live stat will
         // fold this run's score in per cleared deal, but the display holds.
         hudBestScore = stats.get().deckTierBest["\(deckId).\(difficultyTier)"] ?? 0
-        pendingPurges = 0    // v7.07: owed Long Odds purges die with the climb
         phaseIndex = 0
         removalsBought = 0   // the removal price ladder is per climb
         purgesBought = 0     // v7.08: Bulk Rate's count is per climb too

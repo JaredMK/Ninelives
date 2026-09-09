@@ -157,34 +157,8 @@ final class V707BatchTests: XCTestCase {
         }
     }
 
-    func testLongOddsQueuesOnePurgePerSameAndCarriesItToTheCampaign() {
-        XCTAssertEqual(data.samePowerTypes.get("linkPurge")?.raw["deferred"]?.asBool, true, "the experiment flag is on")
-        let build = {
-            IV.engine(tops: [self.spec(1, 5, "♠"), self.spec(2, 6, "♥"), self.spec(3, 7, "♦")],
-                      deckOrder: [self.spec(50, 9), self.spec(51, 9), self.spec(52, 9)], samePower: "linkPurge")
-        }
-        let e = build()
-        let deckBefore = e.deck.remaining()
-        e.debugFireSamePower(0); e.debugFireSamePower(1)
-        XCTAssertEqual(e.run.pendingPurges, 2, "one purge queued per correct Same")
-        XCTAssertEqual(e.deck.remaining(), deckBefore, "nothing is purged NOW — it resolves at deal end")
-        let twin = build()
-        XCTAssertTrue(twin.restoreSnapshot(e.snapshot()))
-        XCTAssertEqual(twin.run.pendingPurges, 2, "the queue survives a mid-deal kill")
-        // The campaign banks the count, serializes it, drains it per pick,
-        // and a new climb owes nothing.
-        let c = CampaignState(store: MemoryStore())
-        c.setDeck("pink"); c.setTier("regular"); c.setSeedOverride(7); c.reset()
-        c.addPendingPurges(e.run.pendingPurges)
-        XCTAssertEqual(c.pendingPurges, 2)
-        let c2 = CampaignState(store: MemoryStore())
-        XCTAssertTrue(c2.restore(c.serialize()))
-        XCTAssertEqual(c2.pendingPurges, 2, "owed purges survive the campaign save")
-        c2.consumePendingPurge()
-        XCTAssertEqual(c2.pendingPurges, 1)
-        c2.setSeedOverride(8); c2.reset()
-        XCTAssertEqual(c2.pendingPurges, 0, "a new climb owes nothing")
-    }
+    // (v7.11: the deferred Long Odds queue is gone — see V711BatchTests for
+    // the beneath-card purge; the campaign carry/consume API was removed.)
 
     // MARK: - 5. Scarce Suit: ties → every tied suit is safe
 

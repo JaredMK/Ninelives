@@ -19,9 +19,6 @@ public struct DealOutcome {
     public var compoundUpdates: [Int: Int]
     public var snowballUpdates: [Int: Int]
     public var stickerPeels: [Int: Int]
-    /// v7.07 LONG ODDS (deferred): purges this deal GRANTED — the flow banks
-    /// them on the campaign and drains them through the purge picker.
-    public var pendingPurges: Int = 0
     /// The guess that would have survived the fatal draw ("higher"/"lower"/
     /// "same") — the web's `survivingGuessWord(lastResolvedDraw)`; nil on a win.
     public var survivingGuessWord: String?
@@ -876,21 +873,9 @@ public final class DealController {
             // rewrite or a Long Odds purge changed it (v6.99, the Chorus
             // staleness fix's twin).
             if !res.rankApplied.isEmpty || res.purgedCardId != nil { noteDeckCompositionChanged() }
-            // LONG ODDS (v7.07, deferred): the GRANT names itself — the purge
-            // itself resolves at deal end through the purge picker.
-            if res.effect == "linkPurge", res.pendingPurge {
-                let queued = engine.run.pendingPurges
-                animQueue.add(priority: 1) { [weak self] done in
-                    guard let self else { done(); return }
-                    self.scene.showHelp(title: res.label.uppercased(),
-                                        body: "Purge granted — choose a card at deal end"
-                                            + (queued > 1 ? " (\(queued) queued)" : ""))
-                    done()
-                }
-            }
-            // LONG ODDS (v6.99, flag off): a hit names itself and SHOWS the
-            // purged card — the deal-scoped removal was invisible beyond a
-            // log line.
+            // LONG ODDS (v6.99; v7.11 purges the card beneath the landed card):
+            // the fire names itself and SHOWS the purged card — a silent
+            // removal from the pile would be invisible beyond a log line.
             if res.effect == "linkPurge", let pid = res.purgedCardId {
                 let spec = isCampaign ? campaign.findById(pid) : nil
                 animQueue.add(priority: 1) { [weak self] done in
@@ -1359,7 +1344,6 @@ public final class DealController {
             compoundUpdates: engine.run.compoundUpdates,
             snowballUpdates: engine.run.snowballUpdates,
             stickerPeels: engine.run.stickerPeels,
-            pendingPurges: engine.run.pendingPurges,
             survivingGuessWord: win ? nil : lastSurvivingWord,
             suitsLanded: suitsLanded)
     }

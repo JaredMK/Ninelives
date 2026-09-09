@@ -1042,15 +1042,14 @@ const NINELIVES_ITEMS = {
     { id: "linkSticker", unlock: { type: "behavior", stat: "stickersApplied", count: 70 }, label: "Sticker Spray", icon: "🎨",
       effect: "linkSticker", tier: "uncommon", price: 10, allPiles: true,
       description: "Apply a random sticker to every top card on the board" },
-    // chance = probability (0–1) that a card is purged from the REMAINING deck
-    // — it never touches the board, only what is still to come. v6.89: 50%.
-    // v7.07 EXPERIMENT — deferred: true GRANTS a purge per correct Same,
-    // resolved at deal end through the purge picker (several queue). To
-    // REVERT: set deferred: false and restore the description
-    // "50% chance to purge a card from the deck" (chance is the flag-off roll).
+    // LONG ODDS (v7.11): a correct Same collapses the pair — the card the
+    // landed card lands ON is purged from the deck for good, immediately. No
+    // roll, no picker (the v6.89 50% roll and the v7.07 deal-end grant are
+    // both retired). A two-card pile survives as the landed card alone;
+    // a Joker/Blank beneath can't be cut (nothing happens).
     { id: "linkPurge", unlock: { type: "behavior", stat: "removalsUsed", count: 14 }, label: "Long Odds", icon: "🎯",
-      effect: "linkPurge", chance: 0.5, tier: "uncommon", price: 10, deferred: true,
-      description: "At deal end → purge a card of your choice, one per correct Same" },
+      effect: "linkPurge", tier: "uncommon", price: 10,
+      description: "Purge the card beneath the landed card from your deck" },
     { id: "linkHeavy", inactive: true, unlock: { type: "behavior", stat: "perfectDeals", count: 4 }, label: "Same Heavy", icon: "🧱",
       effect: "linkHeavy", value: 1, hubValue: 3, tier: "rare", price: 9,
       description: "Add +1 pile size to every pile, and +3 to the pile you called Same on" },

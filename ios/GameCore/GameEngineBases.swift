@@ -928,32 +928,31 @@ extension GameEngine {
             result.amount = hit.count
 
         case "linkPurge":
-            if def.raw["deferred"]?.asBool == true {
-                // v7.07 EXPERIMENT — `deferred: true` in items.js (flip it to
-                // revert): GRANT a purge that resolves AFTER the deal. The
-                // flow opens the existing purge picker once per queued grant
-                // at deal end (several Sames queue several). Nothing is
-                // rolled and nothing on the board or in the deck moves now.
-                run.pendingPurges += 1
-                result.pendingPurge = true
-                result.amount = 1
-                logLine("\(def.label): purge granted — choose a card at deal end (\(run.pendingPurges) queued)")
-                recT("samePower", def.id, def.label, ["granted": 1])
-            } else {
-                // (flag off) A CHANCE to burn one card out of the rest of the
-                // deck. Nothing on the board is touched — this only shortens
-                // what is coming. The roll reports its HIT/MISS (v6.57).
-                let odds = def.num("chance", 0.5)
-                if rollChance("samePower", def.id, def.label, odds, index: hub),
-                   let gone = deck.removeRandomRemaining(rng) {
-                    result.amount = 1
-                    result.purgedCardId = gone.id   // v6.99: the popup shows the card
-                    logLine("\(def.label): purged \(cardName(gone)) from the deck")
-                    recT("samePower", def.id, def.label, ["purged": 1])
-                } else {
-                    logLine("\(def.label): the deck kept its card")
-                }
+            // LONG ODDS (v7.11): a correct Same collapses the pair — the card
+            // the landed card lands ON is purged from the deck for good (the
+            // flow's durable write on `purgedCardId`: removeDeckCard
+            // semantics, like every other purge) and leaves the pile.
+            // Immediate: no roll, no picker, no deferral. EDGE: a two-card
+            // pile (the landed card on the pile's base card) survives as a
+            // ONE-card pile — the landed card alone, the shape every pile
+            // starts in. Jokers and Blanks can't be cut (the Final Cut rule):
+            // then nothing is purged.
+            let cards = board.piles[hub].cards
+            guard cards.count >= 2 else {
+                logLine("\(def.label): nothing beneath the landed card — nothing purged")
+                break
             }
+            let beneath = cards[cards.count - 2]
+            if beneath.joker || beneath.blank {
+                logLine("\(def.label): \(cardName(beneath)) can't be cut — nothing purged")
+                break
+            }
+            board.piles[hub].cards.remove(at: cards.count - 2)
+            result.targets = [hub]
+            result.amount = 1
+            result.purgedCardId = beneath.id
+            logLine("\(def.label): purged \(cardName(beneath)) from under \(cardName(cards[cards.count - 1]))")
+            recT("samePower", def.id, def.label, ["purged": 1])
 
         case "linkHeavy":
             // +value pile size to EVERY alive pile, plus hubValue on top for the

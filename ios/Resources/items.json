@@ -2538,11 +2538,9 @@
       "label": "Long Odds",
       "icon": "🎯",
       "effect": "linkPurge",
-      "chance": 0.5,
       "tier": "uncommon",
       "price": 10,
-      "deferred": true,
-      "description": "At deal end → purge a card of your choice, one per correct Same"
+      "description": "Purge the card beneath the landed card from your deck"
     },
     {
       "id": "linkHeavy",

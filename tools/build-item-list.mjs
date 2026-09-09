@@ -221,7 +221,7 @@ const OUTCOMES = {
   // Deck Removal (permanent) + curse cleanup.
   purgeRank: ["Deck Removal", ["Deck Shaping"], "a whole rank, at purchase"],
   sacrifice: ["Deck Removal", ["Pile Destruction"], "the chosen top card"],
-  linkPurge: ["Deck Removal", [], "granted per Same, chosen at deal end (experiment)"],
+  linkPurge: ["Deck Removal", [], "the card beneath the landed card, on every Same"],
   cleanseColumn: ["Curse Removal", [], "strips curses in column"],
   stickerCurseWard: ["Curse Removal", [], "prevention: no conversions in column"],
   finalPilePurge: ["Deck Removal", ["Deck Shaping"], "the column's last death purges the killer"],
