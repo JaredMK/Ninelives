@@ -1700,10 +1700,12 @@
       "icon": "🗳️",
       "kind": "guess",
       "effect": "suitMajoritySafe",
-      "shopRoll": "suit",
       "tier": "uncommon",
       "price": 6,
-      "description": "If half or more of your full deck is {suit} → {suit} cards are safe when they land in this column"
+      "storeGate": {
+        "mamma": "final"
+      },
+      "description": "If a suit is missing from your full deck → its same-color partner is safe when it lands in this column (♥↔♦, ♣↔♠)"
     },
     {
       "id": "diamondDupeSize",

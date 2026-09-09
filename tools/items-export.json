@@ -1,6 +1,6 @@
 {
- "version": "v7.11",
- "generatedAt": "2026-09-09 03:38",
+ "version": "v7.13",
+ "generatedAt": "2026-09-09 04:13",
  "rows": [
   {
    "cls": "Stickers",
@@ -1408,7 +1408,7 @@
    "cls": "Pillars",
    "inactive": false,
    "outcome": "Safety & Saves",
-   "outcomeDetail": "majority suit",
+   "outcomeDetail": "missing suit → same-color partner safe",
    "outcomeAlso": [],
    "effectKey": "suitMajoritySafe",
    "id": "suitMajoritySafe",
@@ -1423,9 +1423,9 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If half or more of your full deck is {suit} → {suit} cards are safe when they land in this column",
-   "flags": "TEMPLATE",
-   "flagNotes": "TEMPLATE: {suit} substituted live"
+   "description": "If a suit is missing from your full deck → its same-color partner is safe when it lands in this column (♥↔♦, ♣↔♠)",
+   "flags": "",
+   "flagNotes": ""
   },
   {
    "cls": "Pillars",

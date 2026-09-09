@@ -97,6 +97,10 @@ extension ItemDef {
     /// (Transmute's suit). Nil when the entry rolls nothing.
     public var shopRoll: String? { raw["shopRoll"]?.asString }
     public var shopRoll2: String? { raw["shopRoll2"]?.asString }
+    /// v7.13: the deck-and-stage STORE GATE — deck id → the earliest stage
+    /// (0-based phase index, or "final") the item may shelve on that deck.
+    /// Nil, or a deck not named: ungated. See CampaignState.storeGateAllows.
+    public var storeGate: [String: JSONValue]? { raw["storeGate"]?.asObject }
     /// v6.76: the placement family tag — "sameTolerance" pillars share a
     /// one-per-column rule, enforced by `CampaignState.canPlacePillar`.
     public var family: String? { raw["family"]?.asString }

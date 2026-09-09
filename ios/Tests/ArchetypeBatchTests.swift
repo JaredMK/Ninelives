@@ -134,55 +134,45 @@ final class ArchetypeBatchTests: XCTestCase {
                 }
             }
         }
-        // v6.87: Void Tribute retired — a retired shopRoll item never
-        // shelves; Majority Rule keeps the pillar suit axis exercised.
+        // v6.87: Void Tribute retired — a retired shopRoll item never shelves.
         XCTAssertNil(found["absentSuitClubBury"], "Void Tribute retired — never shelves")
-        XCTAssertNotNil(found["suitMajoritySafe"], "the sweep shelved Majority Rule")
+        // v7.13: Majority Rule no longer rolls (it reads the deck live) —
+        // no ACTIVE item carries a shop-roll axis any more, so the sweep
+        // finds nothing to roll. The lock machinery stays for old saves and
+        // is exercised directly in testShopRollLocksHoldForTheClimb.
+        XCTAssertNil(found["suitMajoritySafe"], "Majority Rule rolls nothing at the shop")
+        XCTAssertTrue(found.isEmpty, "no active shopRoll item shelves: \(found.keys.sorted())")
         // v7.08: Rank Purge retired — a retired shopRoll pillar never shelves.
         XCTAssertNil(found["purgeRank"], "Rank Purge retired — never shelves")
-        // v6.91: Transmute retired — a retired shopRoll base never shelves;
-        // Majority Rule keeps the suit axis exercised above.
+        // v6.91: Transmute retired — a retired shopRoll base never shelves.
         XCTAssertNil(found["transmute"], "Transmute retired — never shelves")
         XCTAssertNil(found["rankShield"], "Rank Shield no longer rolls at the shop")
     }
 
-    /// First shelf appearance locks the roll for the climb; later shelves
-    /// re-show the LOCK (never a fresh roll); the lock survives save/restore.
+    /// The lock machinery (v6.76) — first sighting locks the roll for the
+    /// climb; a later sighting re-shows the LOCK (never a fresh roll); the
+    /// lock survives save/restore. v7.13: with no active shelf producer
+    /// left (Majority Rule reads the deck live), it is exercised through the
+    /// roll hook directly on a retired shopRoll def.
     func testShopRollLocksHoldForTheClimb() {
+        let def = data.pillarTypes.get("absentSuitClubBury")!   // retired; still declares shopRoll: "suit"
+        XCTAssertEqual(def.shopRoll, "suit")
+        var locks: [String: ShopRoll] = [:]
+        var first = StoreSlot(kind: "pillar", id: def.id)
+        StoreRoll.applyShopRolls(&first, def: def, rng: RNG(seed: 11), shopRolls: &locks)
+        guard let suit = first.rollSuit else { return XCTFail("the first sighting rolled a suit") }
+        XCTAssertNil(first.rollRank, "an undeclared rank axis stays nil")
+        XCTAssertEqual(locks[def.id]?.suit, suit, "first sighting locked the suit")
+        var again = StoreSlot(kind: "pillar", id: def.id)
+        StoreRoll.applyShopRolls(&again, def: def, rng: RNG(seed: 99), shopRolls: &locks)
+        XCTAssertEqual(again.rollSuit, suit, "the climb lock wins over the fresh roll")
+        // The campaign side: a purchase honours the lock, and it rides the save.
         let c = campaign()
-        _ = c.addCoins(2000)
-        // v7.08: Rank Purge — the one UNGATED shopRoll pillar — is retired, so
-        // unlock Majority Rule (the remaining shopRoll item, gated on six
-        // bosses) for the shelves to have anything to lock.
-        c.stats.bump("bossesBeaten", 6)
-        var first: (id: String, rank: Int?, suit: String?)?
-        var seed: UInt32 = 100
-        while first == nil, seed < 300 {
-            let offer = c.openStore(rng: RNG(seed: seed)); seed += 1
-            if let s = offer.slots.compactMap({ $0 }).first(where: {
-                (data.pillarTypes.get($0.id) ?? data.baseTypes.get($0.id))?.shopRoll != nil
-            }) {
-                first = (s.id, s.rollRank, s.rollSuit)
-            }
-        }
-        guard let first else { return XCTFail("no shopRoll item shelved in 200 seeded stores") }
-        XCTAssertEqual(c.shopRolls[first.id]?.rank, first.rank, "first sighting locked the rank")
-        XCTAssertEqual(c.shopRolls[first.id]?.suit, first.suit, "…and the suit")
-        var recurred = false
-        for s2 in seed..<(seed + 300) {
-            let offer = c.openStore(rng: RNG(seed: s2))
-            if let s = offer.slots.compactMap({ $0 }).first(where: { $0.id == first.id }) {
-                XCTAssertEqual(s.rollRank, first.rank, "the climb lock wins over the fresh roll")
-                XCTAssertEqual(s.rollSuit, first.suit)
-                recurred = true
-                break
-            }
-        }
-        XCTAssertTrue(recurred, "the item re-shelved within 300 visits")
+        c.shopRolls = locks
+        XCTAssertEqual(c.lockShopRoll(for: def, slot: again).suit, suit, "the purchase honours the lock")
         let c2 = CampaignState(store: MemoryStore())
         XCTAssertTrue(c2.restore(c.serialize()))
-        XCTAssertEqual(c2.shopRolls[first.id]?.rank, first.rank, "the lock rides the save")
-        XCTAssertEqual(c2.shopRolls[first.id]?.suit, first.suit)
+        XCTAssertEqual(c2.shopRolls[def.id]?.suit, suit, "the lock rides the save")
     }
 
     /// The rolled values ride the StoreSlot through the offer save: a

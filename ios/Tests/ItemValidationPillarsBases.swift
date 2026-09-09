@@ -1097,37 +1097,43 @@ enum IVPillarsBases {
         return [trigger, edge, mustNot]
     }
 
-    /// MAJORITY RULE: ≥50% of the full deck is the rolled suit → that suit's
-    /// landings here are safe.
+    /// MAJORITY RULE (v7.13): a suit ENTIRELY missing from the full deck →
+    /// its same-colour partner's landings here are safe. Read live at the
+    /// check (board tops + the deck still to come); no shop roll.
     static func suitMajorityScenarios(_ def: ItemDef) -> [IV.Scenario] {
-        let rolls: [String: ShopRoll] = [def.id: ShopRoll(suit: "♥")]
-        // WEB-EXACT counting (v6.78): the ratio runs over the RANKED cards
-        // the full deck holds at the check — board tops + the deck still to
-        // come — with no in-flight adjustment (the drawn card has left the
-        // deck and not landed) and jokers/blanks outside both sides.
-        let trigger = IV.Scenario("trigger-majoritySuitSafe", allowed: [.guesses, .deck, .board],
-            build: { IV.engine(tops: [IV.spec(1, 5, "♥"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♠")],
-                               deckOrder: [IV.spec(50, 9, "♥"), IV.spec(51, 3, "♥"), IV.spec(52, 4, "♠")],
-                               pillars: [def.id, nil, nil], shopRolls: rolls) },
+        // No ♥ anywhere (tops ♦♣♠, draws ♦/♣/♠) → the ♦ landing is safe.
+        let trigger = IV.Scenario("trigger-missingSuitPartnerSafe", allowed: [.guesses, .deck, .board],
+            build: { IV.engine(tops: [IV.spec(1, 5, "♦"), IV.spec(2, 6, "♣"), IV.spec(3, 6, "♠")],
+                               deckOrder: [IV.spec(50, 9, "♦"), IV.spec(51, 3, "♣"), IV.spec(52, 4, "♠")],
+                               pillars: [def.id, nil, nil]) },
             fire: { $0.guess(0, .lower) },          // 9 on 5 called lower: wrong
             expect: { e, f, c in
-                XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): 3 of 5 ♥ at the check → safe")
+                XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): no ♥ in the full deck → the ♦ landed safe")
                 XCTAssertEqual(e.run.correctGuesses, f.correctGuesses + 1, "\(c)")
             })
-        let edge = IV.Scenario("edge-exactlyHalfIsSafe", allowed: [.guesses, .deck, .board],
-            build: { IV.engine(tops: [IV.spec(1, 5, "♥"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♠")],
-                               deckOrder: [IV.spec(50, 9, "♥"), IV.spec(51, 3, "♥"), IV.spec(52, 4, "♠"),
-                                           IV.spec(53, 7, "♣")],
-                               pillars: [def.id, nil, nil], shopRolls: rolls) },
+        // ♥ AND ♣ missing → ♦ and ♠ both safe: the ♠ landing is saved too.
+        let edge = IV.Scenario("edge-bothColoursShortASuit", allowed: [.guesses, .deck, .board],
+            build: { IV.engine(tops: [IV.spec(1, 5, "♦"), IV.spec(2, 6, "♠"), IV.spec(3, 6, "♦")],
+                               deckOrder: [IV.spec(50, 9, "♠"), IV.spec(51, 3, "♦"), IV.spec(52, 4, "♠")],
+                               pillars: [def.id, nil, nil]) },
             fire: { $0.guess(0, .lower) },
-            expect: { e, _, c in XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): 3 of 6 ♥ at the check — ≥50% is inclusive") })
-        let mustNot = IV.Scenario("mustNotFire-minority", allowed: [.guesses, .deck, .board, .deaths],
-            build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♠"), IV.spec(3, 6, "♣")],
-                               deckOrder: [IV.spec(50, 9, "♥"), IV.spec(51, 3, "♠"), IV.spec(52, 4, "♣")],
-                               pillars: [def.id, nil, nil], shopRolls: rolls) },
+            expect: { e, _, c in XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): ♥ and ♣ both missing — ♠ is safe as well as ♦") })
+        // Every suit present → nothing is safe.
+        let mustNot = IV.Scenario("mustNotFire-noSuitMissing", allowed: [.guesses, .deck, .board, .deaths],
+            build: { IV.engine(tops: [IV.spec(1, 5, "♥"), IV.spec(2, 6, "♦"), IV.spec(3, 6, "♣")],
+                               deckOrder: [IV.spec(50, 9, "♠"), IV.spec(51, 3, "♥"), IV.spec(52, 4, "♠")],
+                               pillars: [def.id, nil, nil]) },
             fire: { $0.guess(0, .lower) },
-            expect: { e, _, c in XCTAssertFalse(e.board.isActive(0), "\(c): 1 of 6 ♥ is no majority") })
-        return [trigger, edge, mustNot]
+            expect: { e, _, c in XCTAssertFalse(e.board.isActive(0), "\(c): all four suits held — nothing is safe") })
+        // No reds at all: each red's partner is missing too → nothing to
+        // protect. A Wild Suit landing (matches every suit) still dies.
+        let mustNot2 = IV.Scenario("mustNotFire-partnerMissingToo", allowed: [.guesses, .deck, .board, .deaths],
+            build: { IV.engine(tops: [IV.spec(1, 5, "♣"), IV.spec(2, 6, "♠"), IV.spec(3, 6, "♣")],
+                               deckOrder: [IV.spec(50, 9, "♠", ["wildSuit"]), IV.spec(51, 3, "♣"), IV.spec(52, 4, "♠")],
+                               pillars: [def.id, nil, nil]) },
+            fire: { $0.guess(0, .lower) },
+            expect: { e, _, c in XCTAssertFalse(e.board.isActive(0), "\(c): no reds at all — a Wild Suit landing has no red partner to be") })
+        return [trigger, edge, mustNot, mustNot2]
     }
 
     /// VOID TRIBUTE: no rolled-suit card in the full deck → a ♣ landing buries

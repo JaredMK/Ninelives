@@ -401,6 +401,13 @@ public final class GameEngine {
         return out
     }
 
+    /// MAJORITY RULE (v7.13): the suits the pillar shields RIGHT NOW — each
+    /// suit the full deck holds none of hands its same-colour partner the
+    /// save (see MajorityRule). Public: the plaque pips and the help read it.
+    public func majorityRuleSafeSuits() -> [String] {
+        MajorityRule.safeSuits(counts: fullDeckSuitCounts())
+    }
+
     /// The full deck's most-copied rank; TIES BREAK TO THE LOWEST RANK (the
     /// ascending scan keeps the incumbent). nil when no ranked cards remain.
     /// Public (v6.89): the Chorus confirm prompt names this before firing.

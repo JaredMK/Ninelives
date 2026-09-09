@@ -78,7 +78,8 @@ public final class DealScene: SKScene {
     private var rankShieldRank: String?
     /// v7.07: item id → its climb-locked {rank}; Majority Rule's rolled suit.
     private var rankVariants: [String: Int] = [:]
-    private var majoritySuit: String?
+    /// v7.13: Majority Rule's LIVE safe set as a pip string ("♦", "♦♠").
+    private var majoritySafeSuits: String?
     /// Zen deals run the slim chrome (the web hides `#dealStatus`, the coins
     /// and the SCORE chip in Zen): no reward band, a compacted centred board.
     public var isZen = false
@@ -782,12 +783,13 @@ public final class DealScene: SKScene {
 
     public func setPillars(_ ids: [String?], bases: [String?], dailySuits: [Int: String]? = nil,
                            rankShieldRank: String? = nil,
-                           rankVariants: [String: Int] = [:], majoritySuit: String? = nil) {
+                           rankVariants: [String: Int] = [:], majoritySafeSuits: String? = nil) {
         // v7.07 PLAQUE BADGES: every {rank} pillar shows its climb-locked
-        // rank and Majority Rule its rolled suit — the Rank Shield / Scarce
-        // Suit treatment, extended to everything with a rank/suit target.
+        // rank and Majority Rule (v7.13) its LIVE safe set — the Rank Shield
+        // / Scarce Suit treatment, extended to everything with a rank/suit
+        // target.
         self.rankVariants = rankVariants
-        self.majoritySuit = majoritySuit
+        self.majoritySafeSuits = majoritySafeSuits
         // DAILY SUIT (v6.76): the suit each suitShieldDaily pillar shields THIS
         // deal, read live off the engine run state by the caller at deal start
         // / redeal (a redeal re-boots and re-calls this — no reset needed).
@@ -835,9 +837,10 @@ public final class DealScene: SKScene {
         // pixel suit pip replaces the item's generic emblem, inked over the
         // same ink halo (geometry mirrors ItemArt.pillar's emblem spot).
         // v7.07: the SAME pip treatment for Scarce Suit's tied SET ("♠♦" →
-        // two pips in a row) and for Majority Rule's shop-rolled suit.
+        // two pips in a row) and for Majority Rule's live safe set (v7.13;
+        // no pip while nothing is safe).
         let suitSet: String? = def.effect == "suitShieldDaily" ? dailySuits?[col]
-                             : (def.effect == "suitMajoritySafe" ? majoritySuit : nil)
+                             : (def.effect == "suitMajoritySafe" ? majoritySafeSuits : nil)
         if let suitSet, !suitSet.isEmpty {
             let h = img.size.height
             let halo = (h * 0.46).rounded()

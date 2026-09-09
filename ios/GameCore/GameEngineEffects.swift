@@ -48,20 +48,14 @@ extension GameEngine {
             guard let rank = run.shopRolls[pillar.id]?.rank, drawn.value == rank else { return nil }
             return "rankShield"
         case "suitMajoritySafe":
-            // MAJORITY RULE: half or more of the full deck's RANKED cards
-            // wear the rolled suit → that suit's landings here are safe.
-            // WEB-EXACT (v6.78 parity fix): jokers/blanks are outside BOTH
-            // sides of the ratio (a Joker is no suit's majority fodder), a
-            // Wild Suit card counts toward every suit, and there is no
-            // in-flight adjustment — the full-deck hook already holds the
-            // whole collection (the old +1 predates the hook).
-            guard let suit = run.shopRolls[pillar.id]?.suit, matchesSuit(drawn, suit) else { return nil }
-            var suited = 0, total = 0
-            for c in fullDeckCards() where !c.joker && !c.blank {
-                total += 1
-                if matchesSuit(c, suit) { suited += 1 }
-            }
-            guard total > 0, suited * 2 >= total else { return nil }
+            // MAJORITY RULE (v7.13): a suit the full deck holds NONE of makes
+            // its same-colour partner safe here — read live, both colours at
+            // once when both are short a suit, nothing when the partner is
+            // missing too (MajorityRule.safeSuits). Jokers/Blanks have no
+            // suit; a Wild Suit landing counts as every suit. The v6.76
+            // shop-rolled {suit} and the 50% majority threshold are gone.
+            guard !drawn.joker, !drawn.blank,
+                  majorityRuleSafeSuits().contains(where: { matchesSuit(drawn, $0) }) else { return nil }
             return "suitMajoritySafe"
         case "suitShieldDaily":
             // SCARCE SUIT: the deal's scarce suit SET (v7.07: ties → several,

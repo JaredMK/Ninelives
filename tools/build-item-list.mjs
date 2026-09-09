@@ -131,7 +131,7 @@ const OUTCOMES = {
   rankShield: ["Safety & Saves", [], "deck's commonest rank"],
   suitShieldDaily: ["Safety & Saves", [], "deck's scarcest suit"],
   royalSafeNoTwos: ["Safety & Saves", [], "royals, if no 2s in deck"],
-  suitMajoritySafe: ["Safety & Saves", [], "majority suit"],
+  suitMajoritySafe: ["Safety & Saves", [], "missing suit → same-color partner safe"],
   wildAces: ["Safety & Saves", [], "aces high or low"],
   secondWind: ["Safety & Saves", [], "chance to save a dying pile"],
   revive: ["Safety & Saves", [], "revive a dead pile"], reviveBase: ["Safety & Saves", [], "revive a dead pile"],

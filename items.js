@@ -628,12 +628,19 @@ const NINELIVES_ITEMS = {
     { id: "absentSuitClubBury", inactive: true, unlock: { type: "behavior", stat: "clubsPlayed", count: 200 }, label: "Void Tribute", icon: "🌫️",
       kind: "live", effect: "absentSuitClubBury", shopRoll: "suit", buryCount: 2, tier: "rare", price: 8,
       description: "If your full deck contains no {suit} → when a ♣ lands in this column, bury 2 cards under that pile" },
-    // MAJORITY RULE: {suit} pillar (shopRoll: "suit", same first-shop lock).
-    // The 50% majority threshold is the mechanic itself — no knob.
-    // TUNE: price 8 proposed (R4).
+    // MAJORITY RULE (v7.13 redesign): a suit ENTIRELY missing from the full
+    // deck makes its same-colour partner safe here (♥↔♦, ♣↔♠), read live.
+    // Both colours short a suit → both partners safe; a partner missing too
+    // → nothing to protect. The v6.76 {suit} shop roll and the 50% majority
+    // threshold are retired (no roll, no knob).
+    // storeGate: deck id → the earliest stage (0-based phase index, or
+    // "final") the item may shelve on that deck; decks not named are
+    // ungated. Mamma's suit-phased climb makes an early-stage suit absence
+    // the phase's doing, not the deck's — so she shelves it last stage only.
     { id: "suitMajoritySafe", unlock: { type: "milestone", stat: "bossesBeaten", count: 6 }, label: "Majority Rule", icon: "🗳️",
-      kind: "guess", effect: "suitMajoritySafe", shopRoll: "suit", tier: "uncommon", price: 6,
-      description: "If half or more of your full deck is {suit} → {suit} cards are safe when they land in this column" },
+      kind: "guess", effect: "suitMajoritySafe", tier: "uncommon", price: 6,
+      storeGate: { mamma: "final" },
+      description: "If a suit is missing from your full deck → its same-color partner is safe when it lands in this column (♥↔♦, ♣↔♠)" },
     // DIAMOND ECHO: the size bonus is DERIVED — +1 per duplicate of the
     // landing card's rank in the full deck — so there is no count knob.
     // TUNE: price 6 proposed (R4).

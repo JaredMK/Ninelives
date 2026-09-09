@@ -804,6 +804,15 @@ public final class CampaignState {
     /// the player sees the CURRENT number, not just the formula. Computed at
     /// display time from live campaign state; nil when the item has no
     /// live value. (House style: a parenthetical after the description.)
+    /// v7.13: the ONE live-preview hook the UI appends to a pillar's help
+    /// (store detail and deal plaque alike) — the v7.09 payout previews,
+    /// plus Majority Rule's missing→safe readout, read off the full owned
+    /// deck (the same set the engine's full-deck hook serves in a deal).
+    public func pillarLivePreview(_ def: ItemDef) -> String? {
+        if def.effect == "suitMajoritySafe" { return MajorityRule.readout(counts: suitComposition()) }
+        return pillarPayoutPreview(def)
+    }
+
     public func pillarPayoutPreview(_ def: ItemDef) -> String? {
         var x = 0
         if let mode = def.raw["payoutPurge"]?.asString {
@@ -1986,7 +1995,40 @@ public final class CampaignState {
             if kind == "sticker" { return true }
             if kind == "pack", data.packTypes.get(id)?.kind == "sticker" { return true }
         }
+        // v7.13 DECK-AND-STAGE GATE: an item's items.js `storeGate` holds it
+        // off THIS deck's shelves until a stage (storeGateAllows).
+        if let def = shelfItemDef(kind: kind, id: id), !storeGateAllows(def) { return true }
         return false
+    }
+
+    /// The registry def behind a shelf slot of an item class (packs and the
+    /// card/removal slots aren't items.js entries).
+    private func shelfItemDef(kind: String, id: String) -> ItemDef? {
+        switch kind {
+        case "pillar":    return data.pillarTypes.get(id)
+        case "base":      return data.baseTypes.get(id)
+        case "samepower": return data.samePowerTypes.get(id)
+        case "sticker":   return data.stickerTypes.get(id)
+        default:          return nil
+        }
+    }
+
+    /// v7.13 DECK-AND-STAGE STORE GATE — the ONE place a deck holds an item
+    /// off its shelves until a stage. items.js: `storeGate: { <deckId>:
+    /// <stage> }`, the stage a 0-based phase index or "final" (the last
+    /// stage; a banked win / endless counts as past it). Decks the map
+    /// doesn't name are ungated. First user: Majority Rule on Mamma — her
+    /// suit-phased climb makes an early-stage suit absence the phase's
+    /// doing, not the deck's. A SHELF rule only: gifts, mystery grants and
+    /// pre-equips don't consult it, and a held copy still places.
+    public func storeGateAllows(_ def: ItemDef) -> Bool {
+        guard let gate = def.storeGate, let stage = gate[deckId] else { return true }
+        if runWonBanked { return true }
+        let from: Int
+        if stage.asString == "final" { from = phasesTotal() - 1 }
+        else if let n = stage.asNumber { from = Int(n) }
+        else { return true }
+        return phaseIndex >= from
     }
 
     public func openStore(rng: RNG? = nil, node: Int? = nil) -> StoreOffer {

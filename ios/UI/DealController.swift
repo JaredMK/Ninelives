@@ -231,6 +231,14 @@ public final class DealController {
     /// so any later repaint self-heals too.
     public func noteDeckCompositionChanged() {
         revalidateComposition()
+        // v7.13: Majority Rule's plaque pips read the full deck LIVE — a
+        // mid-deal purge or rewrite can open or close a suit, so its plaque
+        // rebuilds with the histogram (the badges/LEDs re-sync in refreshAll).
+        if case .campaign = mode, engine != nil, campaign.columnPillars.contains("suitMajoritySafe") {
+            scene.setPillars(campaign.columnPillars, bases: campaign.columnBases,
+                             dailySuits: engine.run.dailySuits, rankShieldRank: rankShieldLabel(),
+                             rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
+        }
         refreshAll()
     }
 
@@ -303,7 +311,7 @@ public final class DealController {
         scene.buildBoard(pileCount: layout.piles, cols: layout.cols)
         scene.setPillars(pillars, bases: bases, dailySuits: engine.run.dailySuits,
                          rankShieldRank: rankShieldLabel(),
-                         rankVariants: plaqueRankVariants(), majoritySuit: plaqueMajoritySuit())
+                         rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
         refreshAll()
         startCascade()
     }
@@ -420,7 +428,7 @@ public final class DealController {
         scene.buildBoard(pileCount: layout.piles, cols: layout.cols)
         scene.setPillars(pillars, bases: bases, dailySuits: engine.run.dailySuits,
                          rankShieldRank: rankShieldLabel(),
-                         rankVariants: plaqueRankVariants(), majoritySuit: plaqueMajoritySuit())
+                         rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
         refreshAll()
         onCheckpoint?(self)   // "run" durability point: a kill now resumes this deal
         if restoredMidDeal {
@@ -696,7 +704,7 @@ public final class DealController {
                                       bases: self.isZen ? [] : self.campaign.columnBases,
                                       dailySuits: self.engine?.run.dailySuits ?? nil,
                                       rankShieldRank: self.rankShieldLabel(),
-                                      rankVariants: self.plaqueRankVariants(), majoritySuit: self.plaqueMajoritySuit())
+                                      rankVariants: self.plaqueRankVariants(), majoritySafeSuits: self.plaqueMajoritySafeSuits())
                 done()
             }
 
@@ -1122,7 +1130,7 @@ public final class DealController {
                 scene.setPillars(campaign.columnPillars, bases: campaign.columnBases,
                                  dailySuits: engine?.run.dailySuits ?? nil,
                                  rankShieldRank: rankShieldLabel(),
-                         rankVariants: plaqueRankVariants(), majoritySuit: plaqueMajoritySuit())
+                         rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
             }
         case "shuffleColumn", "evenOut":
             // A column being reshuffled is still a SHUFFLE — the riffle's
@@ -1196,7 +1204,7 @@ public final class DealController {
                 scene.setPillars(campaign.columnPillars, bases: campaign.columnBases,
                                  dailySuits: engine?.run.dailySuits ?? nil,
                                  rankShieldRank: rankShieldLabel(),
-                         rankVariants: plaqueRankVariants(), majoritySuit: plaqueMajoritySuit())
+                         rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
             }
             if let target = res.index {
                 Sound.shared.bury()
@@ -2084,8 +2092,9 @@ public final class DealController {
         // suit, per deal) — the hold names THIS deal's read (the plaque
         // shows it too).
         var body = campaign.itemDescription(def)
-        // v7.09: the live payout preview (Flat Purge / Bulk Rate / Rare Hunter).
-        if let preview = campaign.pillarPayoutPreview(def) { body += "\n\(preview)" }
+        // v7.09: the live payout preview (Flat Purge / Bulk Rate / Rare
+        // Hunter); v7.13: Majority Rule's live missing→safe readout too.
+        if let preview = campaign.pillarLivePreview(def) { body += "\n\(preview)" }
         if def.effect == "suitShieldDaily", let set = engine?.run.dailySuits?[col], !set.isEmpty {
             // v7.07: ties → every tied suit is safe, and the hold names them all.
             let suits = set.map(String.init)
@@ -2094,12 +2103,16 @@ public final class DealController {
         return (def.label, body)
     }
 
-    /// v7.07 PLAQUE BADGES: every {rank} pillar's climb-locked rank and the
-    /// Majority Rule's shop-rolled suit, read off the engine run (threaded
-    /// from the campaign at deal creation), so the plaques show them the way
-    /// Rank Shield and Scarce Suit already do.
+    /// v7.07 PLAQUE BADGES: every {rank} pillar's climb-locked rank, read
+    /// off the engine run (threaded from the campaign at deal creation), and
+    /// — v7.13 — Majority Rule's LIVE safe set (the partners of the suits
+    /// the full deck is missing, "♦♠" for two), so the plaques show them the
+    /// way Rank Shield and Scarce Suit already do.
     private func plaqueRankVariants() -> [String: Int] { engine?.run.pillarRankVariants ?? [:] }
-    private func plaqueMajoritySuit() -> String? { engine?.run.shopRolls["suitMajoritySafe"]?.suit }
+    private func plaqueMajoritySafeSuits() -> String? {
+        let safe = engine?.majorityRuleSafeSuits() ?? []
+        return safe.isEmpty ? nil : safe.joined()
+    }
 
     /// The Base plaque's hold-help (the web's basePeekHtml): name + effect and
     /// this deal's charged/spent state. v6.53 batch 3: no column number (the
