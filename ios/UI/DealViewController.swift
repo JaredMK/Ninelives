@@ -252,8 +252,8 @@ public final class DealViewController: UIViewController {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 4.2) { [weak self] in
                     guard let self else { return }
                     self.scene.curseIndicator(at: 0, label: "MALFUNCTION")
-                    self.scene.showHelp(title: "MALFUNCTION",
-                                        body: "K♠ malfunctioned. The correct guess killed the pile.")
+                    self.scene.showNotice(DealNotice(title: "MALFUNCTION",
+                                                     lines: ["K♠ malfunctioned. The correct guess killed the pile."]))
                     self.scene.floatCueAtPillar("BLOCKED", col: 1, color: CRT.suitRed)
                     self.scene.curseIndicator(at: 2, label: "PEELED")
                     self.scene.setMagnetTargets([3])
@@ -590,6 +590,11 @@ public final class DealViewController: UIViewController {
         let p = scenePoint(g.location(in: view))
         defer { updateHelpReceipt() }
 
+        // A showing NOTICE (feed burst, MALFUNCTION, a power's popup) ends on
+        // any tap (v7.12) — and the tap still does its job below: an
+        // informational layer never eats a touch aimed at a live control.
+        if scene.isNoticeVisible { scene.dismissNotice() }
+
         // A visible help panel collapses on the next tap — EXCEPT a tap on
         // a live control: a pile re-targets the info (v6.88), and a call
         // button or charged Base plaque FIRES on the first tap instead of
@@ -630,11 +635,13 @@ public final class DealViewController: UIViewController {
         if let r = scene.histogramRank(at: p) {
             Sound.shared.inspectPin()
             deckPanelNode?.showInspect(value: r.value, label: r.label)
+            onTutorialEvent?(.readout(true))   // v7.12: the tour's histogram bubble ducks
             return
         }
         if let panel = deckPanelNode, panel.isInspectPinned {
             Sound.shared.inspectClear()
             panel.collapseInspect()
+            onTutorialEvent?(.readout(false))
             return
         }
 
@@ -809,6 +816,7 @@ public final class DealViewController: UIViewController {
                 // under the finger (the web's deckStrip scrubber).
                 scrubbing = true
                 scene.showScrub(value: r.value, label: r.label)
+                onTutorialEvent?(.readout(true))   // v7.12: the tour's histogram bubble ducks
             }
 
         case .changed:
@@ -840,7 +848,7 @@ public final class DealViewController: UIViewController {
             // `onHold`'s `guard !dragMoved` silently ate every hold. That is the
             // "help sometimes shows and sometimes doesn't" bug (v5.83).
             defer { dragMoved = false }
-            if scrubbing { scrubbing = false; scene.hideScrub() }
+            if scrubbing { scrubbing = false; scene.hideScrub(); onTutorialEvent?(.readout(false)) }
             defer { dragPile = nil; dragArmed = nil; scene.clearSwipeDirection(); scene.clearDragNudge() }
             guard let pile = dragPile else { return }
             if let armed = dragArmed {
@@ -855,7 +863,7 @@ public final class DealViewController: UIViewController {
             // else: a plain tap — the tap recognizer owns selection.
 
         case .cancelled, .failed:
-            if scrubbing { scrubbing = false; scene.hideScrub() }
+            if scrubbing { scrubbing = false; scene.hideScrub(); onTutorialEvent?(.readout(false)) }
             dragMoved = false
             dragPile = nil; dragArmed = nil; scene.clearSwipeDirection(); scene.clearDragNudge()
 

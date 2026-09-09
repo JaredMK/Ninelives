@@ -36,7 +36,11 @@ public final class TopShellView: UIView {
         addSubview(band)
         menuButton.onTap = { [weak self] in self?.onMenu?() }
         hudBar.addSubview(menuButton)
-        trackView.contentMode = .center
+        // v7.12: LEFT-aligned, and the tracker bakes at its content width —
+        // the old 108pt canvas centred in a 92pt frame hung 8pt past the
+        // frame on both sides, so the suit track's ♥ sat on the menu button.
+        trackView.contentMode = .left
+        trackView.clipsToBounds = false
         hudBar.addSubview(trackView)
         // The Same mark: the equals-synapse logo. It is LIT when a shield is
         // banked and dim when it isn't — `sync` drives it, matching the deal
@@ -176,8 +180,9 @@ public final class TopShellView: UIView {
         // The score block carries SCORE **and** HI now, so the bar is packed
         // left-to-right instead of hanging the score off the centre: the suit
         // track and the coin chip each give up some slack so the two numbers
-        // fit side by side on a 390pt phone.
-        trackView.frame = CGRect(x: 44, y: 0, width: 92, height: TopShellView.hudH)
+        // fit side by side on a 390pt phone. The track starts 8pt clear of
+        // the menu button and never reaches past the Same mark (v7.12).
+        trackView.frame = CGRect(x: 46, y: 0, width: 92, height: TopShellView.hudH)
         sameView.frame = CGRect(x: 142, y: 8, width: 24, height: 24)
         samePowerView.frame = CGRect(x: 170, y: 9, width: 22, height: 22)
         coinLabel.frame = CGRect(x: hw - 74, y: 8, width: 64, height: 24)
@@ -305,7 +310,13 @@ public final class TopShellView: UIView {
         }
         let order = ["♥", "♦", "♣", "♠"]
         let phaseOf: [String: Int] = ["♥": -1, "♦": 0, "♣": 1, "♠": 2]
-        return UIGraphicsImageRenderer(size: CGSize(width: 108, height: 30), format: fmt).image { ctx in
+        // v7.12: the canvas is exactly the track's content — 8px glyphs at
+        // scale 2 (the active one at 3) with 6pt gaps: 90pt at every stage
+        // (one active) — so a left-aligned frame places it where it says.
+        let trackW = order.reduce(CGFloat(0)) { acc, s in
+            acc + (pi == (phaseOf[s] ?? 0) ? 24 : 16)
+        } + CGFloat(order.count - 1) * 6
+        return UIGraphicsImageRenderer(size: CGSize(width: trackW, height: 30), format: fmt).image { ctx in
             // The game's OWN pixel suit marks (suit-glyph sweep 2): the old
             // NSString draw fell through to the system font — neither game
             // font carries ♠♥♦♣ — so the tracker wore smooth foreign suits

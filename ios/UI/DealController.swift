@@ -367,6 +367,7 @@ public final class DealController {
         EventFeedLog.shared.enabled = isCampaign
             && campaign.saveStore.pref("eventFeed") != "0"
         EventFeedLog.shared.reset()
+        scene.clearNotices()   // v7.12: nothing queued from the last deal lingers into this one
         if isCampaign {
             // TELEMETRY (v7.00): deal_start — the deal's shape + the full
             // loadout (replaces the bare v6.92 `loadout`). The core dedupes
@@ -627,8 +628,10 @@ public final class DealController {
                 guard let self else { done(); return }
                 self.scene.shuffleWiggle(at: index)
                 self.scene.curseIndicator(at: index, label: "MALFUNCTION")
-                self.scene.showHelp(title: "MALFUNCTION",
-                                    body: "\(cardLabel) malfunctioned. The correct guess killed the pile.")
+                // v7.12: a NOTICE (timed, tap-to-dismiss) — it used to ride
+                // the hold-help panel and sat there until the next touch.
+                self.scene.showNotice(DealNotice(title: "MALFUNCTION",
+                                                 lines: ["\(cardLabel) malfunctioned. The correct guess killed the pile."]))
                 done()
             }
 
@@ -876,18 +879,16 @@ public final class DealController {
             // LONG ODDS (v6.99; v7.11 purges the card beneath the landed card):
             // the fire names itself and SHOWS the purged card — a silent
             // removal from the pile would be invisible beyond a log line.
+            // v7.12: a NOTICE on the shared timed line — it used to ride the
+            // hold-help panel, which only hides on a touch, so it sat over
+            // the histogram until the player happened to tap.
             if res.effect == "linkPurge", let pid = res.purgedCardId {
                 let spec = isCampaign ? campaign.findById(pid) : nil
                 animQueue.add(priority: 1) { [weak self] done in
                     guard let self else { done(); return }
-                    if let spec {
-                        self.scene.showHelp(title: res.label.uppercased(),
-                                            body: "\(CardInfo.title(for: spec)) purged from the deck",
-                                            cardImage: CardArt.image(CardArt.Face(spec), scale: .half))
-                    } else {
-                        self.scene.showHelp(title: res.label.uppercased(),
-                                            body: "A card was purged from the deck")
-                    }
+                    let body = spec.map { "\(CardInfo.title(for: $0)) purged from the deck" }
+                        ?? "A card was purged from the deck"
+                    self.scene.showNotice(DealNotice(title: res.label.uppercased(), lines: [body], card: spec))
                     done()
                 }
             }

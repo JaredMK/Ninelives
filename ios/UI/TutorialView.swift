@@ -23,6 +23,9 @@ public final class TutorialView: UIView {
         case higherTapped
         case guessResolved(correct: Bool)
         case swipeGuess
+        /// v7.12: the histogram's rank readout showed (true) / cleared
+        /// (false) — the histogram step's bubble ducks under it.
+        case readout(Bool)
     }
 
     private let steps: [TutorialStep]
@@ -41,6 +44,9 @@ public final class TutorialView: UIView {
     private var arrowOnTop = true
     private var arrowX: CGFloat = 0
     private var finished = false
+    /// v7.12: a rank readout is up under the band — the histogram step's
+    /// bubble drops below it until it clears.
+    private var ducked = false
     /// LIVE anchor rects from the deal screen (pile 1, the ▲ rail button) —
     /// the internal `anchorRect` approximations stand in when nil.
     public var anchorProvider: ((String) -> CGRect?)?
@@ -147,6 +153,15 @@ public final class TutorialView: UIView {
     /// an `orWrong` wait early).
     public func handle(_ e: Event) {
         guard !finished else { return }
+        if case .readout(let on) = e {
+            // v7.12: the histogram step's bubble sits right under the band —
+            // exactly where the rank readout draws. While a readout is up
+            // the bubble DUCKS below it, and comes back when it clears.
+            guard ducked != on else { return }
+            ducked = on
+            UIView.animate(withDuration: 0.18) { self.setNeedsLayout(); self.layoutIfNeeded() }
+            return
+        }
         if waiting {
             if case .guessResolved(let correct) = e {
                 waitLeft -= 1
@@ -329,9 +344,13 @@ public final class TutorialView: UIView {
             ring.isHidden = false
             ring.frame = a.insetBy(dx: -7, dy: -7)
             let x = min(max(a.midX - w / 2, 10), bounds.width - w - 10)
-            // The histogram's HOLD tooltip renders just under the band — that
-            // step's bubble drops well clear of it, into the pile area.
-            let belowGap: CGFloat = key == "dealHistogram" ? 120 : 16
+            // v7.12: the histogram step's arrow sits DIRECTLY beneath the
+            // band it describes (the fixed 120pt drop that cleared the old
+            // HOLD tooltip left the bubble floating mid-screen, pointing at
+            // nothing). The rank readout draws in that same strip, 62pt
+            // tall — while one is up the bubble ducks under it (`ducked`,
+            // fed by the deal screen's readout events) and returns after.
+            let belowGap: CGFloat = (key == "dealHistogram" && ducked) ? 16 + 62 + 10 : 16
             let py: CGFloat
             if a.maxY + belowGap + h < bounds.height - 10 - safeAreaInsets.bottom {
                 py = a.maxY + belowGap

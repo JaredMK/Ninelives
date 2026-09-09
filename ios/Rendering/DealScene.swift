@@ -53,8 +53,9 @@ public final class DealScene: SKScene {
     private let helpPanel = SKNode()
     /// EVENT FEED (v7.01): the brief self-fading card over the deck band.
     private let feedPanel = SKNode()
-    private var feedQueue: [[String]] = []
-    private var feedShowing = false
+    /// v7.12: the ONE line every engine-raised message stands in (feed
+    /// bursts, MALFUNCTION, a Same-Power's named result) — see DealNotice.
+    private var notices = NoticeQueue()
 
     // MARK: Board
     private var piles: [PileNode] = []
@@ -1509,71 +1510,53 @@ public final class DealScene: SKScene {
         }
     }
 
-    /// LONG ODDS (v6.99): the named popup with the purged card's face beside
-    /// the text — the plain body panel, grown to seat the card art on the
-    /// right. Same receipt/dismiss contract as every other help.
-    public func showHelp(title: String, body: String, cardImage: UIImage) {
-        helpPanel.removeAllChildren()
-        helpPanel.isHidden = false
-        helpReceiptText = title + "|" + body
-        let w = size.width - 16
-        let tex = SKTexture(image: cardImage)
-        tex.filteringMode = .nearest
-        let cardW = tex.size().width, cardH = tex.size().height
-        let textW = w - 16 - cardW - 10
-        let maxLines = 12
-        var lines: [String] = []
-        for para in body.split(separator: "\n", omittingEmptySubsequences: true) {
-            for line in DealScene.wrap(String(para), maxWidth: textW, size: helpBodySize, maxLines: maxLines - lines.count) {
-                lines.append(line)
-            }
-            if lines.count >= maxLines { break }
-        }
-        let lineH: CGFloat = 22
-        let h = max(58, max(34 + CGFloat(lines.count) * lineH + 10, cardH + 40))
-        let bg = PixelTexture.panelNode(size: CGSize(width: w, height: h), face: CRT.feltMid, border: CRT.phosphor)
-        bg.zPosition = 0
-        helpPanel.addChild(bg)
-        helpPanel.position = deckPanel.position
-        let t = PixelTexture.label(title, size: 20, color: CRT.phosphor, glow: true)
-        t.anchorPoint = CGPoint(x: 0, y: 1)
-        t.zPosition = 1
-        t.position = CGPoint(x: 8, y: -6)
-        helpPanel.addChild(t)
-        for (i, line) in lines.enumerated() {
-            let l = PixelTexture.label(line, size: helpBodySize, color: CRT.cardFace)
-            l.anchorPoint = CGPoint(x: 0, y: 1)
-            l.zPosition = 1
-            l.position = CGPoint(x: 8, y: -34 - CGFloat(i) * lineH)
-            helpPanel.addChild(l)
-        }
-        let card = SKSpriteNode(texture: tex)
-        card.size = tex.size()
-        card.anchorPoint = CGPoint(x: 1, y: 1)
-        card.zPosition = 1
-        card.position = CGPoint(x: w - 8, y: -30)
-        helpPanel.addChild(card)
-    }
+    // MARK: - Notices (every engine-raised message)
 
     /// EVENT FEED (v7.01): one CARD per landing burst — up to four lines
     /// (+N more), shown briefly over the band, then faded so the histogram
-    /// returns. Batches arriving while one shows QUEUE; nothing flashes over
-    /// anything. High-contrast, 14pt floor, top of the screen — the call
-    /// buttons live at the bottom and are never covered.
+    /// returns. v7.12: a feed burst is a NOTICE like any other (see
+    /// DealNotice) — it stands in the one line with MALFUNCTION and the
+    /// Same-Power popups, holds for its length, and a tap cuts it short.
     public func showFeed(_ lines: [String]) {
         guard !lines.isEmpty else { return }
-        feedQueue.append(lines)
-        pumpFeed()
+        showNotice(.feed(lines))
     }
 
-    private func pumpFeed() {
-        guard !feedShowing, !feedQueue.isEmpty else { return }
-        feedShowing = true
-        var batch = feedQueue.removeFirst()
-        if batch.count > 4 {
-            let extra = batch.count - 3
-            batch = Array(batch.prefix(3)) + ["+\(extra) more…"]
-        }
+    /// The ONE entry for an engine-raised message. Batches arriving while
+    /// one shows QUEUE; nothing flashes over anything. High-contrast, 14pt
+    /// floor, top of the screen — the call buttons live at the bottom and
+    /// are never covered.
+    public func showNotice(_ notice: DealNotice) {
+        if let now = notices.enqueue(notice) { presentNotice(now) }
+    }
+
+    public var isNoticeVisible: Bool { notices.showing != nil }
+
+    /// A tap anywhere ends the showing notice NOW (v7.12) — the next in line
+    /// follows at once, so a burst of them can be tapped through.
+    public func dismissNotice() {
+        guard notices.showing != nil else { return }
+        feedPanel.removeAction(forKey: "notice")
+        feedPanel.run(.sequence([.fadeOut(withDuration: 0.12), .run { [weak self] in self?.endNotice() }]),
+                      withKey: "notice")
+    }
+
+    /// Drop the whole line (a redeal / the deal ending) — nothing lingers.
+    public func clearNotices() {
+        notices.clear()
+        feedPanel.removeAction(forKey: "notice")
+        feedPanel.removeAllChildren()
+        feedPanel.isHidden = true
+    }
+
+    private func endNotice() {
+        feedPanel.removeAllChildren()
+        feedPanel.isHidden = true
+        if let next = notices.finish() { presentNotice(next) }
+    }
+
+    private func presentNotice(_ n: DealNotice) {
+        feedPanel.removeAction(forKey: "notice")
         feedPanel.removeAllChildren()
         // v7.07: span ONLY the suit tallies + histogram — never the deck
         // character or the peeked card riding over it (the full-width panel
@@ -1581,35 +1564,59 @@ public final class DealScene: SKScene {
         // band's first sync.
         let span = deckPanel.feedSpanWidth
         let w = span >= 120 ? min(size.width - 16, span) : size.width - 16
+        // A pictured card (Long Odds' purged card) seats at the right; the
+        // text wraps in what's left.
+        var cardTex: SKTexture?
+        if let spec = n.card {
+            let tex = SKTexture(image: CardArt.image(CardArt.Face(spec), scale: .half))
+            tex.filteringMode = .nearest
+            cardTex = tex
+        }
+        let cardW = cardTex.map { $0.size().width + 10 } ?? 0
+        let textW = w - 16 - cardW
         let lineH: CGFloat = 20
-        let h = 12 + CGFloat(batch.count) * lineH + 6
+        var lines: [String] = []
+        for line in n.lines {
+            lines += DealScene.wrap(line, maxWidth: textW, size: 14, maxLines: 4)
+        }
+        let titleH: CGFloat = n.title == nil ? 0 : 24
+        let textH = 12 + titleH + CGFloat(lines.count) * lineH + 6
+        let h = max(textH, cardTex.map { $0.size().height + 16 } ?? 0)
         let bg = PixelTexture.panelNode(size: CGSize(width: w, height: h),
                                         face: CRT.feltMid, border: CRT.gold)
         bg.zPosition = 0
         feedPanel.addChild(bg)
         feedPanel.position = deckPanel.position
-        for (i, line) in batch.enumerated() {
+        if let title = n.title {
+            let t = PixelTexture.label(title, size: 20, color: CRT.phosphor, glow: true)
+            t.anchorPoint = CGPoint(x: 0, y: 1)
+            t.zPosition = 1
+            t.position = CGPoint(x: 8, y: -6)
+            feedPanel.addChild(t)
+        }
+        for (i, line) in lines.enumerated() {
             let l = PixelTexture.label(line, size: 14, color: CRT.cardFace)
             l.anchorPoint = CGPoint(x: 0, y: 1)
             l.zPosition = 1
-            l.position = CGPoint(x: 8, y: -8 - CGFloat(i) * lineH)
+            l.position = CGPoint(x: 8, y: -8 - titleH - CGFloat(i) * lineH)
             feedPanel.addChild(l)
+        }
+        if let tex = cardTex {
+            let card = SKSpriteNode(texture: tex)
+            card.size = tex.size()
+            card.anchorPoint = CGPoint(x: 1, y: 1)
+            card.zPosition = 1
+            card.position = CGPoint(x: w - 8, y: -8)
+            feedPanel.addChild(card)
         }
         feedPanel.alpha = 0
         feedPanel.isHidden = false
-        let hold = 1.3 + 0.4 * Double(batch.count)
         feedPanel.run(.sequence([
             .fadeIn(withDuration: 0.12),
-            .wait(forDuration: hold),
+            .wait(forDuration: n.hold),
             .fadeOut(withDuration: 0.35),
-            .run { [weak self] in
-                guard let self else { return }
-                self.feedPanel.removeAllChildren()
-                self.feedPanel.isHidden = true
-                self.feedShowing = false
-                self.pumpFeed()
-            },
-        ]))
+            .run { [weak self] in self?.endNotice() },
+        ]), withKey: "notice")
     }
 
     public func hideHelp() { helpPanel.isHidden = true; helpPanel.removeAllChildren(); helpReceiptText = "" }

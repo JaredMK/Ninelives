@@ -783,8 +783,17 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
     public var travelBlocked = false
 
     private func nodeTapped(_ id: Int) {
-        guard !traveling, !travelBlocked else { return }
-        guard campaign.legalNextNodes().contains(where: { $0.id == id }) else { return }
+        guard !traveling else { return }
+        // v7.12: a tap answers with the node's help wherever it can't step —
+        // a far/done/current node, or any node while an offer holds the map
+        // — the deal board's and the fan view's tap/hold parity. The shell's
+        // catcher dismisses it on the next tap anywhere. A LEGAL step still
+        // commits on the first tap (its help stays a hold away).
+        guard !travelBlocked, campaign.legalNextNodes().contains(where: { $0.id == id }) else {
+            showNodeHelp(id)
+            return
+        }
+        shell.hideHelp()
         Sound.shared.mapSelect()
         travel(to: id)
     }
@@ -826,8 +835,9 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         let body = n.type == "mystery" || campaign.nodeHidden(n.id)
             ? "Anything could be waiting"
             : nodeLabel(n)
-        // Takes over the histogram band and holds while the finger is down —
-        // the same idiom as a hold on the deal board.
+        // Takes over the histogram band: a hold keeps it while the finger is
+        // down, a tap (v7.12) keeps it until the next tap anywhere — the
+        // same idiom as the deal board.
         shell.showHelp(title: title, body: body)
     }
 
