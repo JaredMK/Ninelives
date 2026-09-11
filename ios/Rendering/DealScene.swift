@@ -747,24 +747,27 @@ public final class DealScene: SKScene {
     }
 
     public func syncControls(canGuess: Bool, showReshuffle: Bool, reshuffleEnabled: Bool = true,
-                             sameBlocked: Bool = false) {
-        higherButton.setEnabled(canGuess)
-        // MUTE curse: the Same rail goes dark AND carries a red slash chip,
-        // so a dead button reads as "blocked here", not "can't guess".
-        sameButton.setEnabled(canGuess && !sameBlocked)
-        setSameBlockChip(sameBlocked)
-        lowerButton.setEnabled(canGuess)
+                             blocked: Set<Guess> = []) {
+        // CALL BLOCKS (Mute / Higher Block / Lower Block, v7.14): a blocked
+        // rail goes dark AND carries a red slash chip, so a dead button reads
+        // as "blocked here", not "can't guess".
+        let rails: [(call: Guess, button: PixelButton)] = [(.higher, higherButton), (.same, sameButton), (.lower, lowerButton)]
+        for rail in rails {
+            let off = blocked.contains(rail.call)
+            rail.button.setEnabled(canGuess && !off)
+            setBlockChip(rail.call, on: off, button: rail.button)
+        }
         // Web parity (renderReshuffleBtn): an unaffordable reshuffle stays
         // VISIBLE with its price, disabled — it never hides for poverty.
         reshuffleButton.isHidden = !showReshuffle
         reshuffleButton.setEnabled(reshuffleEnabled)
     }
 
-    private var sameBlockChip: SKNode?
-    private func setSameBlockChip(_ on: Bool) {
-        if !on { sameBlockChip?.removeFromParent(); sameBlockChip = nil; return }
-        guard sameBlockChip == nil else { return }
-        // A suit-red ✕ plate centered exactly on the Same button.
+    private var blockChips: [Guess: SKNode] = [:]
+    private func setBlockChip(_ call: Guess, on: Bool, button: PixelButton) {
+        if !on { blockChips[call]?.removeFromParent(); blockChips[call] = nil; return }
+        guard blockChips[call] == nil else { return }
+        // A suit-red ✕ plate centered exactly on the rail button.
         let chip = PixelTexture.label("✕", size: 20, color: CRT.suitRed)
         let plate = SKSpriteNode(texture: PixelTexture.panel(
             size: CGSize(width: chip.size.width + 10, height: chip.size.height + 6),
@@ -774,11 +777,11 @@ public final class DealScene: SKScene {
         // A child of the button itself (its origin is its TOP-LEFT, so the
         // button spans y ∈ [-height, 0]): the local center rides every
         // relayout for free.
-        plate.position = CGPoint(x: sameButton.frameSize.width / 2,
-                                 y: -sameButton.frameSize.height / 2)
+        plate.position = CGPoint(x: button.frameSize.width / 2,
+                                 y: -button.frameSize.height / 2)
         plate.zPosition = Layer.float
-        sameButton.addChild(plate)
-        sameBlockChip = plate
+        button.addChild(plate)
+        blockChips[call] = plate
     }
 
     public func setPillars(_ ids: [String?], bases: [String?], dailySuits: [Int: String]? = nil,

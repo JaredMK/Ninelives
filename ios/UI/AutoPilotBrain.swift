@@ -8,15 +8,21 @@ enum AutoPilotBrain {
 
     static func choose(_ c: DealController) -> AutoPilot.Decision? {
         guard var d = AutoPilot.choose(input(c)) else { return nil }
-        // MUTE curse: the engine refuses Same on a muted pile — a pilot that
-        // insisted would stall retrying the same refused call forever. Fall
-        // back to the direction with more survivors in the deck.
-        if d.move.call == .same, c.pileIsMuted(d.move.pile) {
+        // CALL BLOCKS (Mute / Higher Block / Lower Block, v7.14): the engine
+        // refuses a blocked call — a pilot that insisted would stall retrying
+        // it forever. Fall back to the best-surviving LEGAL call on that
+        // pile, counted off the player-visible census (like the assist);
+        // ties keep the higher→lower→same order.
+        let blocked = c.blockedCalls(for: d.move.pile)
+        if blocked.contains(d.move.call) {
             let top = c.pileCards(d.move.pile).last?.value ?? 8
             let counts = c.deckCounts()
             let higher = counts.filter { $0.key > top }.values.reduce(0, +)
             let lower = counts.filter { $0.key < top && $0.key > 0 }.values.reduce(0, +)
-            d.move.call = higher >= lower ? .higher : .lower
+            let same = counts[top] ?? 0
+            let legal: [(call: Guess, n: Int)] = [(.higher, higher), (.lower, lower), (.same, same)]
+                .filter { !blocked.contains($0.call) }
+            if let best = legal.max(by: { $0.n < $1.n }) { d.move.call = best.call }
         }
         return d
     }

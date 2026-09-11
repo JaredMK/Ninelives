@@ -53,7 +53,7 @@
       "label": "Purge",
       "icon": "∅",
       "price": 3,
-      "priceStep": 1,
+      "priceStep": 2,
       "description": "Permanently purge a card from your deck — the price climbs each use"
     },
     "sell": {
@@ -828,6 +828,30 @@
       "description": "Cursed. While top card → Same cannot be called on this pile"
     },
     {
+      "id": "blockHigher",
+      "label": "Higher Block",
+      "icon": "⛔",
+      "kind": "behavior",
+      "behavior": "blockHigher",
+      "tier": "common",
+      "price": 0,
+      "cursed": true,
+      "curseWeight": 6,
+      "description": "Cursed. While top card → Higher cannot be called on this pile"
+    },
+    {
+      "id": "blockLower",
+      "label": "Lower Block",
+      "icon": "⛔",
+      "kind": "behavior",
+      "behavior": "blockLower",
+      "tier": "common",
+      "price": 0,
+      "cursed": true,
+      "curseWeight": 6,
+      "description": "Cursed. While top card → Lower cannot be called on this pile"
+    },
+    {
       "id": "trapdoor",
       "label": "Trapdoor",
       "icon": "🕳",
@@ -1231,10 +1255,10 @@
       "kind": "meta",
       "effect": "purgeStepDiscount",
       "value": 1,
-      "payoutPurge": "count",
+      "payoutPurge": "price",
       "tier": "uncommon",
       "price": 6,
-      "description": "The store's Purge price does not climb\nAt deal end → +X coins, X = Purges bought this climb"
+      "description": "The store's Purge price climbs +1 per Purge instead of +2\nAt deal end → +X coins, X = the store's current Purge price"
     },
     {
       "id": "freebie",
@@ -1345,10 +1369,10 @@
       "icon": "📣",
       "kind": "live",
       "effect": "rankCoin",
-      "value": 2,
+      "value": 3,
       "tier": "uncommon",
       "price": 6,
-      "description": "When a {rank} lands correctly in this column → +2 coins"
+      "description": "When a {rank} lands correctly in this column → +3 coins"
     },
     {
       "id": "insurance",

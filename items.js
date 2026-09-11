@@ -138,8 +138,9 @@ const NINELIVES_ITEMS = {
     // `priceStep` makes the slot climb: every removal bought in a climb adds
     // this much to the next one's price (0 = flat forever). The ladder resets
     // with each new climb, like the reroll ladder resets each shop visit.
+    // v7.14: the step is back to +2 per Purge (Bulk Rate cuts it to +1).
     removal: {
-      id: "removal", label: "Purge", icon: "∅", price: 3, priceStep: 1,
+      id: "removal", label: "Purge", icon: "∅", price: 3, priceStep: 2,
       description: "Permanently purge a card from your deck — the price climbs each use",
     },
     // ITEM VALUE by tier. v7.02: selling equipped items for coins was
@@ -343,6 +344,17 @@ const NINELIVES_ITEMS = {
       description: "Cursed. Counts −1 toward pile size" },
     { id: "mute",       label: "Mute",        icon: "🤐", kind: "behavior", behavior: "mute", tier: "common", price: 0, cursed: true, curseWeight: 10,
       description: "Cursed. While top card → Same cannot be called on this pile" },
+    // HIGHER / LOWER BLOCK (v7.14): Mute's directional siblings. Mild band
+    // but weight 6, not 10 — Higher/Lower are called far more often than
+    // Same, so a blocked direction bites much more often than a blocked
+    // Same. CALL-BLOCK CAP: at most TWO of {Mute, Higher Block, Lower Block}
+    // ever hold on one card (CardRules.stickerEligible refuses the third at
+    // every application path; a hand-built third is ignored in sticker
+    // order) — one call always stays callable, a pile is never dead by curse.
+    { id: "blockHigher", label: "Higher Block", icon: "⛔", kind: "behavior", behavior: "blockHigher", tier: "common", price: 0, cursed: true, curseWeight: 6,
+      description: "Cursed. While top card → Higher cannot be called on this pile" },
+    { id: "blockLower",  label: "Lower Block",  icon: "⛔", kind: "behavior", behavior: "blockLower", tier: "common", price: 0, cursed: true, curseWeight: 6,
+      description: "Cursed. While top card → Lower cannot be called on this pile" },
     { id: "trapdoor",   label: "Trapdoor",    icon: "🕳", kind: "behavior", behavior: "trapdoor", tier: "common", price: 0, cursed: true, curseWeight: 8,
       description: "Cursed. On landing → the pile's bottom card returns to the deck" },
     { id: "spoiler",    label: "Spoiler",     icon: "🍂", kind: "behavior", behavior: "spoiler", tier: "common", price: 0, cursed: true, curseWeight: 6,
@@ -444,13 +456,15 @@ const NINELIVES_ITEMS = {
     { id: "revive", unlock: { type: "milestone", stat: "dealsWonLegendary", count: 4 }, label: "Revive", icon: "♻️",
       kind: "guess", effect: "revive", trigger: 10, tier: "uncommon", price: 6,
       description: "When a pile in this column reaches 10 cards → revive one dead pile" },
-    // BULK RATE (v6.98): the store's Purge ladder climbs `value` less per
-    // purchase while equipped — against the flat ladder's step of 1 that is
-    // a full stop (an Old Joker-steepened ladder still creeps by the
-    // difference). Pure derived pricing — no saved state of its own.
+    // BULK RATE (v6.98; v7.14): the store's Purge ladder climbs `value` less
+    // per purchase while equipped — against the ladder's step of 2 that is
+    // +1 a Purge (an Old Joker-steepened ladder creeps by one more). Pure
+    // derived pricing — no saved state of its own. v7.14: the deal-end leg
+    // pays the store's CURRENT Purge price (payoutPurge: "price"), the same
+    // clause as Flat Purge — they differ in the ladder each one leaves.
     { id: "bulkRate", unlock: { type: "behavior", stat: "removalsUsed", count: 16 }, label: "Bulk Rate", icon: "🏷️",
-      kind: "meta", effect: "purgeStepDiscount", value: 1, payoutPurge: "count", tier: "uncommon", price: 6,
-      description: "The store's Purge price does not climb\nAt deal end → +X coins, X = Purges bought this climb" },
+      kind: "meta", effect: "purgeStepDiscount", value: 1, payoutPurge: "price", tier: "uncommon", price: 6,
+      description: "The store's Purge price climbs +1 per Purge instead of +2\nAt deal end → +X coins, X = the store's current Purge price" },
     // FREEBIE: one random shelf item per store visit costs 0 — rolled from
     // the same seeded store stream, so a reload shows the same gift.
     // v7.08: meta items gain an IN-DEAL leg. stickerLandCoin = coins per
@@ -503,8 +517,8 @@ const NINELIVES_ITEMS = {
       kind: "composition", effect: "rankBury", digCount: 1, tier: "uncommon", price: 6,
       description: "When a {rank} lands in this column → bury 1 card under that pile" },
     { id: "crowdFavorite", unlock: { type: "milestone", stat: "dealsSurvived", count: 18 }, label: "Crowd Favorite", icon: "📣",
-      kind: "live", effect: "rankCoin", value: 2, tier: "uncommon", price: 6,
-      description: "When a {rank} lands correctly in this column → +2 coins" },
+      kind: "live", effect: "rankCoin", value: 3, tier: "uncommon", price: 6,
+      description: "When a {rank} lands correctly in this column → +3 coins" },
     // ---- expansion Pillars ------------------------------------------------
     { id: "insurance", unlock: { type: "behavior", stat: "pilesLost", count: 55 }, label: "Insurance", icon: "🛟",
       kind: "scoring", effect: "insurance", value: 8, tier: "uncommon", price: 6,

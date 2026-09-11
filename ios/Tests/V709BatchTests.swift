@@ -41,11 +41,13 @@ final class V709BatchTests: XCTestCase {
         let hunter = data.pillarTypes.get("rareHunter")!
         XCTAssertEqual(c.pillarPayoutPreview(flat), "(+\(Int(c.removalPrice())) coins at deal end)",
                        "Flat Purge resolves X from the store's CURRENT Purge price")
-        XCTAssertEqual(c.pillarPayoutPreview(bulk), "(+0 coins at deal end)", "no purges yet")
+        // v7.14: Bulk Rate's leg reads the same price (no longer the count bought).
+        XCTAssertEqual(c.pillarPayoutPreview(bulk), c.pillarPayoutPreview(flat), "Bulk Rate previews the same X")
         c.addCoins(100)
         let deck = c.getRunDeck()
         XCTAssertTrue(c.buyRemoval(deck[0].id)); XCTAssertTrue(c.buyRemoval(deck[1].id))
-        XCTAssertEqual(c.pillarPayoutPreview(bulk), "(+2 coins at deal end)", "Bulk Rate resolves X from purges bought")
+        XCTAssertEqual(c.pillarPayoutPreview(bulk), "(+\(Int(c.removalPrice())) coins at deal end)",
+                       "Bulk Rate resolves X from the store's current Purge price (v7.14)")
         XCTAssertEqual(c.pillarPayoutPreview(flat), "(+\(Int(c.removalPrice())) coins at deal end)",
                        "…and Flat Purge tracks the price as the ladder climbs")
         c.recordBuy("tell")

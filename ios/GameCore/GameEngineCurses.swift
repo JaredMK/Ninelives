@@ -47,10 +47,16 @@ extension GameEngine {
 
     // MARK: - Top-card state curses
 
-    /// MUTE: Same cannot be called on a pile whose top carries it.
-    public func pileMuted(_ index: Int) -> Bool {
-        board.isActive(index) && hasCurse(board.top(index), "mute")
+    /// CALL BLOCKS (v7.14): the calls a pile's top refuses — Mute (Same),
+    /// Higher Block, Lower Block — capped at two by CardRules.callBlocks so
+    /// one call always stays. Empty on a dead pile.
+    public func blockedCalls(_ index: Int) -> Set<Guess> {
+        guard board.isActive(index), let top = board.top(index) else { return [] }
+        return CardRules.callBlocks(on: top, data: data)
     }
+
+    /// MUTE: Same cannot be called on a pile whose top carries it.
+    public func pileMuted(_ index: Int) -> Bool { blockedCalls(index).contains(.same) }
 
     /// MAGNET: alive piles whose top is a magnet. While nonempty, the next
     /// guess must target one of them. RULE (two magnets up at once): the

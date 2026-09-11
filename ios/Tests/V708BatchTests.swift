@@ -51,20 +51,22 @@ final class V708BatchTests: XCTestCase {
 
     // MARK: - 3/4. Deal-end purge legs read the LIVE store
 
-    func testFlatPurgePaysTheCurrentPurgePriceAndBulkRateTheCountBought() {
+    func testFlatPurgeAndBulkRatePayTheCurrentPurgePrice() {
         let tops = [spec(1, 5, "♠"), spec(2, 6, "♥"), spec(3, 7, "♦")]
         let flat = IV.engine(tops: tops, deckOrder: [spec(50, 9)],
                              pillars: ["purgeFlatFive", nil, nil], purgePrice: 7, purgesBought: 3)
         let flatLine = flat.computePillarPayout().lines.first { $0.label == "Flat Purge" }
         XCTAssertEqual(flatLine?.amount, 7, "Flat Purge pays X = the store's current Purge price")
+        // v7.14: Bulk Rate's leg reads the SAME price (it used to pay the
+        // Purges bought this climb).
         let bulk = IV.engine(tops: tops, deckOrder: [spec(50, 9)],
                              pillars: ["bulkRate", nil, nil], purgePrice: 7, purgesBought: 3)
         let bulkLine = bulk.computePillarPayout().lines.first { $0.label == "Bulk Rate" }
-        XCTAssertEqual(bulkLine?.amount, 3, "Bulk Rate pays X = Purges bought this climb")
-        // Zero pays no line; an unwired engine (no provider) pays nothing.
+        XCTAssertEqual(bulkLine?.amount, 7, "Bulk Rate pays X = the store's current Purge price (v7.14)")
+        // A zero price pays no line; an unwired engine (no provider) pays nothing.
         let zero = IV.engine(tops: tops, deckOrder: [spec(50, 9)],
-                             pillars: ["bulkRate", nil, nil], purgePrice: 7, purgesBought: 0)
-        XCTAssertNil(zero.computePillarPayout().lines.first { $0.label == "Bulk Rate" }, "0 purges → no leg")
+                             pillars: ["bulkRate", nil, nil], purgePrice: 0, purgesBought: 3)
+        XCTAssertNil(zero.computePillarPayout().lines.first { $0.label == "Bulk Rate" }, "price 0 → no leg")
         let unwired = IV.engine(tops: tops, deckOrder: [spec(50, 9)], pillars: ["purgeFlatFive", nil, nil])
         XCTAssertNil(unwired.computePillarPayout().lines.first { $0.label == "Flat Purge" }, "no provider → dormant")
     }

@@ -132,13 +132,42 @@ public enum CardRules {
         spec.suit == suit || isWildSuit(spec, data: data)
     }
 
+    /// CALL-BLOCKING curses (v7.14): behavior → the call it forbids on the
+    /// pile whose top carries it. Mute (Same) and its directional siblings.
+    public static let callBlockBehaviors: [String: Guess] = [
+        "mute": .same, "blockHigher": .higher, "blockLower": .lower,
+    ]
+    /// THE CALL-BLOCK CAP: at most TWO call-blocking curses ever hold on one
+    /// card, so one call always stays callable — a pile is never dead by
+    /// curse. `stickerEligible` refuses the third at every application path
+    /// (Devil's Deal, conversions, mysteries, duplicates); `callBlocks`
+    /// ignores a hand-built third in sticker order.
+    public static let maxCallBlocksPerCard = 2
+
+    /// The calls a card's stickers block, walked in sticker order and capped
+    /// at `maxCallBlocksPerCard` — a third block never takes hold.
+    public static func callBlocks(on stickers: [StickerRecord], data: GameData = .shared) -> Set<Guess> {
+        var out = Set<Guess>()
+        for s in stickers {
+            guard let b = data.stickerTypes.get(s.type)?.behavior, let g = callBlockBehaviors[b] else { continue }
+            if out.count >= maxCallBlocksPerCard { break }
+            out.insert(g)
+        }
+        return out
+    }
+    public static func callBlocks(on card: LiveCard, data: GameData = .shared) -> Set<Guess> {
+        callBlocks(on: card.stickers, data: data)
+    }
+
     /// The GLOBAL sticker-application gate — may `card` receive sticker `typeId`?
-    /// Three rules, enforced at EVERY application path:
+    /// Four rules, enforced at EVERY application path:
     ///   1. Jokers and Removal cards NEVER take stickers, from any source.
     ///   2. A sticker with a `suits` restriction only attaches to cards of those
     ///      printed suits. EXCEPTION: a WILD SUIT card counts as every suit.
     ///   3. A card never carries TWO of the same sticker (v6.36) — the pickers
     ///      grey such cards out, and rolls skip them.
+    ///   4. (v7.14) Two CALL-BLOCKING curses are the most one card carries —
+    ///      one call always stays callable (the call-block cap above).
     /// Rank-boundary rules (no +1 on an Ace…) stay with the callers.
     public static func stickerEligible(_ card: LiveCard?, _ typeId: String, data: GameData = .shared) -> Bool {
         guard let card, !card.joker, !card.blank else { return false }
@@ -146,6 +175,8 @@ public enum CardRules {
         // A FULL card takes nothing more, from any source.
         guard card.stickers.count < data.items.maxStickersPerCard else { return false }
         guard !card.stickers.contains(where: { $0.type == typeId }) else { return false }
+        if let b = t.behavior, callBlockBehaviors[b] != nil,
+           callBlocks(on: card.stickers, data: data).count >= maxCallBlocksPerCard { return false }
         guard let suits = t.suits, !suits.isEmpty else { return true }  // unrestricted
         if isWildSuit(card, data: data) { return true }                 // wild = all suits
         return suits.contains(card.suit)
@@ -155,6 +186,8 @@ public enum CardRules {
         guard let t = data.stickerTypes.get(typeId) else { return false }
         guard spec.stickers.count < data.items.maxStickersPerCard else { return false }
         guard !spec.stickers.contains(where: { $0.type == typeId }) else { return false }
+        if let b = t.behavior, callBlockBehaviors[b] != nil,
+           callBlocks(on: spec.stickers, data: data).count >= maxCallBlocksPerCard { return false }
         guard let suits = t.suits, !suits.isEmpty else { return true }
         if isWildSuit(spec, data: data) { return true }
         return suits.contains(spec.suit)

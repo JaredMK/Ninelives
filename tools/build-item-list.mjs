@@ -249,6 +249,7 @@ const OUTCOMES = {
   tributeCoin: ["Curse · Coin Loss", [], "takes coins"], spoiler: ["Curse · Coin Loss", [], "wipes bonus coins"],
   shrink: ["Curse · Size Penalty", [], "counts less"], flatline: ["Curse · Size Penalty", [], "pile size 1"],
   mute: ["Curse · Denial", [], "no Same here"], magnet: ["Curse · Denial", [], "forces your next guess"],
+  blockHigher: ["Curse · Denial", [], "no Higher here"], blockLower: ["Curse · Denial", [], "no Lower here"],
   jammer: ["Curse · Denial", [], "disables the pillar"], drainBase: ["Curse · Denial", [], "drains the base"],
   drainShield: ["Curse · Denial", ["Same Shield & Power"], "empties the Same shield"],
   peeler: ["Curse · Sticker Removal", [], "strips stickers on contact"],

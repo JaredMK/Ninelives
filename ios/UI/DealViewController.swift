@@ -259,7 +259,7 @@ public final class DealViewController: UIViewController {
                     self.scene.setMagnetTargets([3])
                     self.scene.setSelected(4)
                     self.scene.syncControls(canGuess: true, showReshuffle: false,
-                                            reshuffleEnabled: false, sameBlocked: true)
+                                            reshuffleEnabled: false, blocked: [.same])
                 }
             }
             // `-demoOverlay fan|pilefan|pilefaninfo|help|swipe` opens an

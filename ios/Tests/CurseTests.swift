@@ -48,8 +48,9 @@ final class CurseTests: XCTestCase {
         XCTAssertEqual(mystery, doors, "the bad door and the ? node share one pool")
         XCTAssertFalse(purge.contains("saboteur"), "purge must never carry item loss")
         XCTAssertTrue(purge.contains("malfunction"))
-        // Duplicate: the mild band only.
-        XCTAssertEqual(dupe, Set(["leech", "shrink", "mute", "trapdoor", "spoiler", "drainShield"]))
+        // Duplicate: the mild band only (v7.14: Higher/Lower Block joined it).
+        XCTAssertEqual(dupe, Set(["leech", "shrink", "mute", "trapdoor", "spoiler", "drainShield",
+                                  "blockHigher", "blockLower"]))
         // Every pool entry is genuinely cursed with a positive weight.
         for id in mystery {
             let def = reg.get(id)!
@@ -75,11 +76,18 @@ final class CurseTests: XCTestCase {
             XCTAssertEqual(Double(counts[def.id] ?? 0), expected, accuracy: 2,
                            "\(def.id): weight \(def.curseWeight) must yield ~\(expected)")
         }
-        // The approved band split: mild 50% / medium 30% / severe 20%.
-        let mild = ["leech", "shrink", "mute", "trapdoor", "spoiler", "drainShield"]
-            .compactMap { counts[$0] }.reduce(0, +)
-        XCTAssertEqual(Double(mild) / Double(n), 0.50, accuracy: 0.01)
-        XCTAssertEqual(Double(counts["saboteur"] ?? 0) / Double(n), 0.20, accuracy: 0.01)
+        // The band split — read off the registry's own weights, so a curse
+        // added to a band moves it by exactly its weight and nothing else.
+        // v6.48 approved 50/30/20 on a 100 total; v7.14 added Higher/Lower
+        // Block to the mild band at 6 each → 62/30/20 on 112.
+        let mildIds = ["leech", "shrink", "mute", "trapdoor", "spoiler", "drainShield",
+                       "blockHigher", "blockLower"]
+        let mildWeight = pool.filter { mildIds.contains($0.id) }.reduce(0.0) { $0 + $1.curseWeight }
+        let mild = mildIds.compactMap { counts[$0] }.reduce(0, +)
+        XCTAssertEqual(total, 112, "v7.14: the two Blocks at 6 each on the v6.48 hundred")
+        XCTAssertEqual(mildWeight, 62)
+        XCTAssertEqual(Double(mild) / Double(n), mildWeight / total, accuracy: 0.01)
+        XCTAssertEqual(Double(counts["saboteur"] ?? 0) / Double(n), 20 / total, accuracy: 0.01)
     }
 
     // MARK: - Board behaviors
@@ -321,18 +329,24 @@ final class CurseTests: XCTestCase {
         let c = CampaignState(store: MemoryStore())
         c.setDeck("pink"); c.setTier("regular"); c.reset()
         let curses = data.stickerTypes.all().filter(\.cursed).map(\.id)
-        var applied: [Int: String] = [:]
+        // v7.14: more curses (15) than start cards (13) — the extras wrap onto
+        // the first cards (no card ends up with two call-blocks, so the cap
+        // never refuses one).
+        let cards = c.getRunDeck().filter { !$0.joker && !$0.blank }
+        var applied: [Int: [String]] = [:]
         for (i, curse) in curses.enumerated() {
-            let card = c.getRunDeck().filter { !$0.joker && !$0.blank }[i]
+            let card = cards[i % cards.count]
             XCTAssertTrue(c.applyStickerDirect(card.id, curse), "apply \(curse)")
-            applied[card.id] = curse
+            applied[card.id, default: []].append(curse)
         }
         let c2 = CampaignState(store: MemoryStore())
         XCTAssertTrue(c2.restore(c.serialize()))
-        for (cardId, curse) in applied {
+        for (cardId, list) in applied {
             let card = c2.getRunDeck().first { $0.id == cardId }!
-            XCTAssertTrue(card.stickers.contains { $0.type == curse },
-                          "\(curse) must survive serialize/restore")
+            for curse in list {
+                XCTAssertTrue(card.stickers.contains { $0.type == curse },
+                              "\(curse) must survive serialize/restore")
+            }
         }
     }
 

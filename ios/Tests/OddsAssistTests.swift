@@ -8,7 +8,9 @@ import XCTest
 /// probability against the remaining deck ties the maximum — no tie-break
 /// ladder of any kind — respecting guess()'s legality gates (no SAME on a
 /// muted pile; only magnet piles while a Magnet is up), and reads nothing
-/// but `remainingCounts()`: it never moves the rng, the deck order, or any
+/// but `visibleRankCounts()` (v7.14: the histogram's own census — on a
+/// subset deal the true draw pile is hidden information; see
+/// V714BatchTests): it never moves the rng, the deck order, or any
 /// run state.
 final class OddsAssistTests: XCTestCase {
 

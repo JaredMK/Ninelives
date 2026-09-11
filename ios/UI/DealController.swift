@@ -90,10 +90,9 @@ public final class DealController {
     private var dealSuitTotals: [String: Int] = [:]
     /// The deal's initial per-rank composition (the histogram's grey ghost).
     private var dealRankTotals: [Int: Int] = [:]
-    /// Cards in the run deck that this (subset) deal left out — see
-    /// `computeSittingOut`. Empty on full-deck, Zen and debug deals.
-    private var sittingOutRank: [Int: Int] = [:]
-    private var sittingOutSuit: [String: Int] = [:]
+    // (v7.14: the subset deal's left-out cards are no longer folded here —
+    // engine.visibleRankCounts() is the one census the band and the Odds
+    // Assist share.)
     /// The guess that would have survived the last resolved draw (the web's
     /// `survivingGuessWord(lastResolvedDraw)`), stamped on every resolution.
     private var lastSurvivingWord: String?
@@ -195,7 +194,7 @@ public final class DealController {
     /// The new suit writes through to every live card the deal still holds
     /// (LiveCards are references, so the deck's `remainingSuitCounts` agrees),
     /// then the cached totals re-derive — a subset deal still folds up to the
-    /// whole run deck (computeSittingOut's rule). Engine-side suit changes
+    /// whole run deck (computeDealTotals' rule). Engine-side suit changes
     /// (a Base's setSuit) already write the campaign first, so the diff is a
     /// no-op on every ordinary refresh.
     private func revalidateComposition() {
@@ -207,20 +206,16 @@ public final class DealController {
             card.suit = spec.suit
             card.red = DeckManager.suits.first { $0.symbol == spec.suit }?.red ?? card.red
         }
-        let liveSuit = liveSuitTotals(liveCards)
-        let liveRank = liveRankTotals(liveCards)
+        // The band's GHOST totals: the whole run deck on a subset deal, the
+        // deal's own cards otherwise. v7.14: the COUNTS themselves — the
+        // bars, the tap readout and the Odds Assist's census — all come from
+        // engine.visibleRankCounts(), one source, so they can never disagree.
         if isCampaign, let p = plan, p.subsetIds != nil {
-            let fullSuit = suitTotals(campaign.getRunDeck())
-            let fullRank = rankTotals(campaign.getRunDeck())
-            for (k, v) in fullSuit { sittingOutSuit[k] = max(0, v - (liveSuit[k] ?? 0)) }
-            for (k, v) in fullRank { sittingOutRank[k] = max(0, v - (liveRank[k] ?? 0)) }
-            dealSuitTotals = fullSuit
-            dealRankTotals = fullRank
+            dealSuitTotals = suitTotals(campaign.getRunDeck())
+            dealRankTotals = rankTotals(campaign.getRunDeck())
         } else {
-            sittingOutSuit = [:]
-            sittingOutRank = [:]
-            dealSuitTotals = liveSuit
-            dealRankTotals = liveRank
+            dealSuitTotals = liveSuitTotals(liveCards)
+            dealRankTotals = liveRankTotals(liveCards)
         }
     }
 
@@ -242,16 +237,12 @@ public final class DealController {
         refreshAll()
     }
 
-    private func computeSittingOut(plan p: DealPlan) {
-        sittingOutRank = [:]
-        sittingOutSuit = [:]
+    /// A subset deal's band ghosts the WHOLE run deck (the counts fold the
+    /// left-out cards in — engine.visibleRankCounts()).
+    private func computeDealTotals(plan p: DealPlan) {
         guard !isZen, p.subsetIds != nil else { return }
-        let full = campaign.getRunDeck()
-        let fullRank = rankTotals(full), fullSuit = suitTotals(full)
-        for (k, v) in fullRank { sittingOutRank[k] = max(0, v - (dealRankTotals[k] ?? 0)) }
-        for (k, v) in fullSuit { sittingOutSuit[k] = max(0, v - (dealSuitTotals[k] ?? 0)) }
-        dealRankTotals = fullRank
-        dealSuitTotals = fullSuit
+        dealRankTotals = rankTotals(campaign.getRunDeck())
+        dealSuitTotals = suitTotals(campaign.getRunDeck())
     }
 
     private func bootDebug(_ setup: Setup) {
@@ -272,8 +263,6 @@ public final class DealController {
         let specs = debugDeck(setup)
         dealSuitTotals = suitTotals(specs)
         dealRankTotals = rankTotals(specs)
-        sittingOutRank = [:]
-        sittingOutSuit = [:]
         dealEndRollsShown = []
         engine = GameEngine(
             deckSpecs: specs,
@@ -319,7 +308,7 @@ public final class DealController {
     private func boot(plan p: DealPlan) {
         dealSuitTotals = suitTotals(p.deckForDeal)
         dealRankTotals = rankTotals(p.deckForDeal)
-        computeSittingOut(plan: p)
+        computeDealTotals(plan: p)
         dealEndRollsShown = []
         // Pillars are read BEFORE the layout: a `columnPiles` Pillar (Fourth
         // Seat) widens its own column, so the board's real pile count is the
@@ -1985,7 +1974,9 @@ public final class DealController {
     }
     public func topValue(_ index: Int) -> Int? { engine.board.top(index)?.value }
     /// Remaining rank counts — the odds-scripted player counts cards with this.
-    public func deckCounts() -> [Int: Int] { engine.deck.remainingCounts() }
+    /// The player-visible census (v7.14) — what the histogram and the Odds
+    /// Assist read, never the engine's true draw pile.
+    public func deckCounts() -> [Int: Int] { engine.visibleRankCounts() }
     /// Ids still in the draw pile — DeckInspect's remaining-vs-full shadow.
     public func remainingCardIds() -> Set<Int> { Set(engine.deck.peekAll().map(\.id)) }
     /// Ids of every card in THIS deal (draw pile + board piles) — the
@@ -2017,6 +2008,8 @@ public final class DealController {
     /// respect the same gates the engine enforces.
     public func magnetPileSet() -> Set<Int> { Set(engine?.magnetPiles() ?? []) }
     public func pileIsMuted(_ index: Int) -> Bool { engine?.pileMuted(index) ?? false }
+    /// v7.14: every call a pile's top refuses (Mute / Higher Block / Lower Block).
+    public func blockedCalls(for index: Int) -> Set<Guess> { engine?.blockedCalls(index) ?? [] }
     /// The guaranteed direction for a pile under Tell / Spade Whispers, if any.
     public func hint(forPile index: Int) -> Guess? { engine?.pileHint(index) }
     /// The next draw, when a peek/reveal is live (Scout, Kamikaze, samePeek).
@@ -2477,13 +2470,12 @@ public final class DealController {
                       score: isZen ? currentScore() : campaign.getRunScore(),
                       best: isZen ? 0 : campaign.hudBestScore,   // v7.05: frozen at climb start, matches the shell toolbar
                       zen: isZen)          // web hides score/coins/Same in zen
-        // Fold the held-back cards back in so the band reads as the whole deck.
-        var histCounts = engine.deck.remainingCounts()
-        for (k, v) in sittingOutRank where v > 0 { histCounts[k, default: 0] += v }
-        var histSuits = engine.deck.remainingSuitCounts()
-        for (k, v) in sittingOutSuit where v > 0 { histSuits[k, default: 0] += v }
-        scene.syncDeckPanel(counts: histCounts,
-                            suitCounts: histSuits,
+        // v7.14: ONE census for the bars, the tap readout and the Odds Assist
+        // — the engine's player-visible distribution (the draw pile plus, on
+        // a subset deal, the run-deck cards left out of this deal, which the
+        // player can't tell apart from cards still to come).
+        scene.syncDeckPanel(counts: engine.visibleRankCounts(),
+                            suitCounts: engine.visibleSuitCounts(),
                             total: engine.deck.remaining(),
                             remaining: engine.deck.remaining(),
                             deckId: campaign.deckId,
@@ -2510,9 +2502,10 @@ public final class DealController {
         let canGuess = !interactionLocked && !isOver
             && scene.currentSelection != nil && !engine.deck.isEmpty
         let canAffordReshuffle = !isCampaign || Double(campaign.getCoins()) >= redealCost
-        // MUTE curse: Same is blocked on the selected pile (the engine
-        // refuses it too — the chip is the WHY).
-        let sameBlocked = scene.currentSelection.map { engine.pileMuted($0) } ?? false
+        // CALL BLOCKS (Mute / Higher Block / Lower Block, v7.14): the calls
+        // the selected pile refuses (the engine refuses them too — the chip
+        // is the WHY).
+        let blocked = scene.currentSelection.map { engine.blockedCalls($0) } ?? []
         // The web names the price on the button: `↺ RESHUFFLE · ◉ 10`
         // (campaign only — Zen has no reshuffle; debug deals are free).
         // The Queen's Mulligan reads FREE and wears the charged (phosphor)
@@ -2528,7 +2521,7 @@ public final class DealController {
                            showReshuffle: !isZen && !isOver && engine.run.totalGuesses == 0
                                && !interactionLocked,
                            reshuffleEnabled: canAffordReshuffle,
-                           sameBlocked: sameBlocked)
+                           blocked: blocked)
         scene.syncSpentBases(spentBaseColumns())
         // MAGNET curse: the pull is SHOWN — magnet piles carry the action
         // outline while everything else refuses selection (the engine gate

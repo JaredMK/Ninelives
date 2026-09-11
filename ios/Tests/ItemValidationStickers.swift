@@ -975,7 +975,7 @@ enum IVStickers {
         // Curse stickers are exhaustively covered in CurseTests — map them to
         // a representative trigger + must-not-fire here so the completeness
         // contract sees them (their deep suites already ran).
-        case "trapdoor", "shrink", "mute", "spoiler", "drainShield", "flatline",
+        case "trapdoor", "shrink", "mute", "blockHigher", "blockLower", "spoiler", "drainShield", "flatline",
              "magnet", "jammer", "peeler", "drainBase", "malfunction", "saboteur":
             return curseSummary(def)
 

@@ -408,6 +408,54 @@ public final class GameEngine {
         MajorityRule.safeSuits(counts: fullDeckSuitCounts())
     }
 
+    // MARK: - The player-visible census (v7.14)
+
+    /// PLAYER-VISIBLE DISTRIBUTION — the ONE rank census the histogram draws
+    /// AND the Odds Assist reasons from: every card the player has not seen,
+    /// from the full deck's point of view. On a subset deal the run-deck
+    /// cards left OUT of this deal are indistinguishable from cards still to
+    /// come, so they fold in (the full deck minus every card this deal holds
+    /// — on the board or in the draw pile); without a full-deck hook (Zen,
+    /// bare tests) it is the draw pile itself. Jokers count under value 0,
+    /// Blanks not at all. The engine's TRUE draw pile stays private to the
+    /// rules — the assist advising from it on a subset deal was hidden
+    /// information (v7.14 bug).
+    public func visibleRankCounts() -> [Int: Int] {
+        var counts = deck.remainingCounts()
+        for (v, n) in sittingOutRankCounts() { counts[v, default: 0] += n }
+        return counts
+    }
+
+    /// The suit half of the same census (the band's suit tallies).
+    public func visibleSuitCounts() -> [String: Int] {
+        var counts = deck.remainingSuitCounts()
+        for (s, n) in sittingOutSuitCounts() { counts[s, default: 0] += n }
+        return counts
+    }
+
+    /// The run-deck cards NOT in this deal, by rank (★ = 0; Blanks skipped).
+    /// Empty without a full-deck hook. Clamped at zero per rank — a durable
+    /// write that trails the board by a tick can never go negative.
+    func sittingOutRankCounts() -> [Int: Int] {
+        guard fullDeckProvider != nil else { return [:] }
+        var out: [Int: Int] = [:]
+        for c in fullDeckCards() where !c.blank { out[c.joker ? 0 : c.value, default: 0] += 1 }
+        for c in deck.peekAll() + board.piles.flatMap(\.cards) where !c.blank {
+            out[c.joker ? 0 : c.value, default: 0] -= 1
+        }
+        return out.filter { $0.value > 0 }
+    }
+
+    func sittingOutSuitCounts() -> [String: Int] {
+        guard fullDeckProvider != nil else { return [:] }
+        var out: [String: Int] = [:]
+        for c in fullDeckCards() where !c.joker && !c.blank { out[c.suit, default: 0] += 1 }
+        for c in deck.peekAll() + board.piles.flatMap(\.cards) where !c.joker && !c.blank {
+            out[c.suit, default: 0] -= 1
+        }
+        return out.filter { $0.value > 0 }
+    }
+
     /// The full deck's most-copied rank; TIES BREAK TO THE LOWEST RANK (the
     /// ascending scan keeps the incumbent). nil when no ranked cards remain.
     /// Public (v6.89): the Chorus confirm prompt names this before firing.
@@ -670,9 +718,10 @@ public final class GameEngine {
         // guess (with several up, any of them satisfies the pull).
         let magnets = magnetPiles()
         if !magnets.isEmpty, !magnets.contains(index) { return }
-        // MUTE: Same cannot be called on a muted pile. The draw must not be
-        // consumed by a refused call, so both gates sit before it.
-        if g == .same, pileMuted(index) { return }
+        // CALL BLOCKS (Mute / Higher Block / Lower Block, v7.14): a blocked
+        // call is refused outright. The draw must not be consumed by a
+        // refused call, so both gates sit before it.
+        if blockedCalls(index).contains(g) { return }
 
         // v6.85: a new landing — last landing's fresh-curse ledger expires.
         run.freshCurses.removeAll()
@@ -1412,12 +1461,14 @@ public final class GameEngine {
     }
 
     /// ODDS ASSIST (v6.72, all-best v6.78): EVERY (pile, call) pair whose
-    /// survival probability against the REMAINING deck ties the maximum —
-    /// exactly the information the histogram already offers, folded per
-    /// pile, with no tie-break ladder: at equal odds every best call glows.
-    /// DISPLAY ONLY: a pure read off `remainingCounts()` (order-free),
-    /// never touching the rng, the deck order, or any state — identical
-    /// seeds play identical runs with the assist on or off. Rules mirrored
+    /// survival probability against the PLAYER-VISIBLE deck ties the maximum
+    /// — exactly the information the histogram offers, folded per pile, with
+    /// no tie-break ladder: at equal odds every best call glows.
+    /// DISPLAY ONLY: a pure read off `visibleRankCounts()` (order-free; v7.14
+    /// — the SAME census the histogram draws, never the engine's true draw
+    /// pile, which on a subset deal is hidden information), never touching
+    /// the rng, the deck order, or any state — identical seeds play
+    /// identical runs with the assist on or off. Rules mirrored
     /// from `guess(_:_:)`'s comparison: a ★ TOP makes every call safe
     /// (all three calls at p = 1), and a DRAWN ★ is never wrong, so jokers
     /// left in the deck (value 0) count as a success for every call.
@@ -1433,7 +1484,7 @@ public final class GameEngine {
     public func assistRecommendations() -> [(pile: Int, call: Guess)] {
         guard let run, run.started, status == "playing", let deck, let board,
               !deck.isEmpty else { return [] }
-        let counts = deck.remainingCounts()
+        let counts = visibleRankCounts()
         let total = counts.values.reduce(0, +)
         guard total > 0 else { return [] }
         let jokers = counts[0] ?? 0
@@ -1444,7 +1495,7 @@ public final class GameEngine {
         for i in 0..<board.size where board.isActive(i) {
             guard let top = board.top(i) else { continue }
             if !magnets.isEmpty, !magnets.contains(i) { continue }
-            let muted = pileMuted(i)
+            let blocked = blockedCalls(i)
             // This pile's (call, probability) candidates. A ★ top is a
             // certainty on ANY call.
             var higher = 0.0, lower = 0.0, same = 0.0
@@ -1461,10 +1512,10 @@ public final class GameEngine {
                 lower = Double(l + jokers) / Double(total)
                 same = Double(s + jokers) / Double(total)
             }
-            cands.append((i, .higher, higher))
-            cands.append((i, .lower, lower))
-            // MUTE: Same cannot be called on a muted pile — not a candidate.
-            if !muted { cands.append((i, .same, same)) }
+            // CALL BLOCKS: a call the pile refuses is never a candidate.
+            if !blocked.contains(.higher) { cands.append((i, .higher, higher)) }
+            if !blocked.contains(.lower) { cands.append((i, .lower, lower)) }
+            if !blocked.contains(.same) { cands.append((i, .same, same)) }
         }
         for c in cands where c.p > bestP { bestP = c.p }
         return cands.filter { abs($0.p - bestP) <= 1e-9 }
