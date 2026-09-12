@@ -630,48 +630,17 @@ public final class GameEngine {
             // save's single-suit string still reads as a one-suit set.
             let scarce = order.filter { (counts[$0] ?? 0) == low }.joined()
             for c in 0..<pillars.count {
-                if let def = resolvePillarDef(c), def.effect == "suitShieldDaily", !scarce.isEmpty {
+                if let def = resolvePillarDef(c), def.effect == "suitScarceBury", !scarce.isEmpty {
                     run.dailySuits?[c] = scarce
                     // v7.09 feed sweep: the OUTCOME rides as a suit bitmask
                     // (canonical DeckManager.suits order) — the feed says
-                    // "will save ♥♣ this deal", not that the pillar fired.
+                    // "buries for ♥♣ this deal", not that the pillar fired.
                     recT("pillar", def.id, def.label, ["fires": 1, "suits": Double(EventFeed.suitMask(scarce))])
                 }
             }
         }
-        // RANK SHIELD (dynamic, v6.78): at Start Run the shield re-reads the
-        // FULL deck and protects its most common rank, writing the pick into
-        // `run.shopRolls["rankShield"]` — the slot `landingSave` already
-        // reads, so the save rule itself is untouched. TIE RULE: the
-        // INCUMBENT (the entry carried in from the campaign — the rank
-        // that's been most common longest) keeps the shield until STRICTLY
-        // surpassed; a tie with no surviving incumbent picks among the
-        // leaders off the deal's seeded stream (the Daily Suit precedent —
-        // only deals carrying the pillar ever draw, and only on a real
-        // multi-way tie). The controller adopts the pick back into the
-        // campaign after startRun, so the incumbent persists across deals;
-        // a mid-deal restore overwrites run.shopRolls from the snapshot.
-        if let pillars = run.pillars,
-           (0..<pillars.count).contains(where: { resolvePillarDef($0)?.effect == "rankShield" }) {
-            let counts = fullDeckRankCounts()
-            if let maxCount = counts.values.max(), maxCount > 0 {
-                let incumbent = run.shopRolls["rankShield"]?.rank
-                let chosen: Int
-                if let inc = incumbent, (counts[inc] ?? 0) >= maxCount {
-                    chosen = inc                       // never strictly surpassed
-                } else {
-                    let leaders = (minRank...maxRank).filter { (counts[$0] ?? 0) == maxCount }
-                    chosen = leaders.count == 1 ? leaders[0] : leaders[rng.index(leaders.count)]
-                }
-                run.shopRolls["rankShield"] = ShopRoll(rank: chosen,
-                                                       suit: run.shopRolls["rankShield"]?.suit)
-                if let def = pillarTypes.get("rankShield") {
-                    // v7.09 feed sweep: the OUTCOME rides as the rank value —
-                    // "will save K this deal", not that the pillar fired.
-                    recT("pillar", def.id, def.label, ["fires": 1, "rank": Double(chosen)])
-                }
-            }
-        }
+        // (v7.15: the Rank Shield deal-start pick is gone — Solo Shield reads
+        // the full deck live at each landing, in landingSave.)
         // CRAZY EIGHTS (v6.76): if 8s are the full deck's most common rank
         // (ties → lowest rank), each pile in the pillar's column STARTS at
         // pile SIZE 8 — latched as a per-pile size bonus at Start Run (the

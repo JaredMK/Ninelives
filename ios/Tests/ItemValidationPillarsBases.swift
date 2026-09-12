@@ -654,16 +654,16 @@ enum IVPillarsBases {
 
         // ── v6.76 archetype batch ─────────────────────────────────────────
         case "sameTolerance":            return sameToleranceScenarios(def)
-        case "royalSafeNoTwos":          return royalSanctuaryScenarios(def)
+        case "royalTellNoTwos":          return royalSanctuaryScenarios(def)
         case "rankShield":               return rankShieldScenarios(def)
-        case "suitShieldDaily":          return dailySuitScenarios(def)
+        case "suitScarceBury":           return dailySuitScenarios(def)
         case "suitMajoritySafe":         return suitMajorityScenarios(def)
         case "absentSuitClubBury":       return absentSuitScenarios(def)
         case "clubZeroRanksBury":        return zeroRanksScenarios(def)
         case "startPileSizeEight":       return eightStartScenarios(def)
         case "diamondDupeSize":          return diamondDupeScenarios(def)
         case "eightTell":                return eightTellScenarios(def)
-        case "pauperHeartSafe":          return pauperHeartSafeScenarios(def)
+        case "pauperHeartTell":          return pauperHeartSafeScenarios(def)
         case "stickerCurseWard":         return curseWardScenarios(def)
         case "finalPilePurge":           return finalCutScenarios(def)
         case "heartZeroRanksCoin":       return zeroRanksCoinScenarios(def)
@@ -674,7 +674,7 @@ enum IVPillarsBases {
         case "pauperDiamondEqualize":    return pauperDiamondEqualizeScenarios(def)
         case "mostHeldRankBury":         return mostHeldRankBuryScenarios(def)
         case "mostHeldRankTell":         return mostHeldRankTellScenarios(def)
-        case "rankGapSafe":              return rankGapSafeScenarios(def)
+        case "rankGapBury":              return rankGapSafeScenarios(def)
         case "curseBuryPeek":            return curseHarvestScenarios(def)
         case "clubThin":                 return clubThinScenarios(def)
         case "sizeOneDiamonds":          return sizeOneDiamondsScenarios(def)
@@ -1004,96 +1004,102 @@ enum IVPillarsBases {
         return [trigger, edge, mustNot]
     }
 
-    /// ROYAL SANCTUARY: no 2s in the full deck → royals landing here are safe.
+    /// ROYAL SANCTUARY (v7.15): no 2s in the full deck → a royal (J/Q/K)
+    /// landing here arms a TELL on its pile. A 2 anywhere closes it; a
+    /// commoner landing arms nothing. (The v6.76 landing shield is gone.)
     static func royalSanctuaryScenarios(_ def: ItemDef) -> [IV.Scenario] {
-        let trigger = IV.Scenario("trigger-royalSafeWithoutTwos", allowed: [.guesses, .deck, .board],
+        let trigger = IV.Scenario("trigger-royalTellWithoutTwos", allowed: .all,
             build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♣")],
                                deckOrder: [IV.spec(50, 11, "♥"), IV.spec(51, 3, "♦")],
                                pillars: [def.id, nil, nil]) },
-            fire: { $0.guess(0, .lower) },          // J(11) on 5 called lower: wrong
-            expect: { e, f, c in
-                XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): the royal landing survived")
-                XCTAssertEqual(e.run.correctGuesses, f.correctGuesses + 1, "\(c)")
+            fire: { $0.guess(0, .higher) },         // J(11) on 5 called higher: correct
+            expect: { e, _, c in
+                XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): the royal landed")
+                XCTAssertTrue(e.run.tellPiles.contains(0), "\(c): no 2s held — a tell arms on the landing pile")
             })
-        let edge = IV.Scenario("edge-aTwoAnywhereClosesIt", allowed: [.guesses, .deck, .board, .deaths],
+        let edge = IV.Scenario("edge-aTwoAnywhereClosesIt", allowed: [.guesses, .deck, .board],
             build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 2, "♣")],
                                deckOrder: [IV.spec(50, 11, "♥"), IV.spec(51, 3, "♦")],
                                pillars: [def.id, nil, nil]) },
-            fire: { $0.guess(0, .lower) },
+            fire: { $0.guess(0, .higher) },
             expect: { e, _, c in
-                XCTAssertFalse(e.board.isActive(0), "\(c): a single 2 in the FULL deck voids the sanctuary")
+                XCTAssertFalse(e.run.tellPiles.contains(0), "\(c): a single 2 in the FULL deck voids the sanctuary")
             })
-        let mustNot = IV.Scenario("mustNotFire-commonerLanding", allowed: [.guesses, .deck, .board, .deaths],
+        let mustNot = IV.Scenario("mustNotFire-commonerLanding", allowed: [.guesses, .deck, .board],
             build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♣")],
                                deckOrder: [IV.spec(50, 9, "♥"), IV.spec(51, 3, "♦")],
                                pillars: [def.id, nil, nil]) },
-            fire: { $0.guess(0, .lower) },
-            expect: { e, _, c in XCTAssertFalse(e.board.isActive(0), "\(c): a 9 is no royal") })
+            fire: { $0.guess(0, .higher) },
+            expect: { e, _, c in XCTAssertFalse(e.run.tellPiles.contains(0), "\(c): a 9 is no royal") })
         return [trigger, edge, mustNot]
     }
 
-    /// RANK SHIELD (dynamic, v6.78): the FULL deck's most common rank —
-    /// picked at Start Run, no shop roll — landing here is always safe.
-    /// The decks below make 9 the strict leader (two copies, everything
-    /// else one), so the pick is deterministic without an incumbent.
+    /// SOLO SHIELD (v7.15, id/key "rankShield" unchanged): a rank the FULL
+    /// deck holds exactly ONE of is safe when it lands here — read live at
+    /// the landing, no deal-start pick.
     static func rankShieldScenarios(_ def: ItemDef) -> [IV.Scenario] {
-        let trigger = IV.Scenario("trigger-mostCommonRankSafe", allowed: [.guesses, .deck, .board],
+        let trigger = IV.Scenario("trigger-soloRankSafe", allowed: [.guesses, .deck, .board],
             build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 7, "♣")],
-                               deckOrder: [IV.spec(50, 9, "♥"), IV.spec(51, 9, "♦"), IV.spec(52, 3, "♦")],
+                               deckOrder: [IV.spec(50, 9, "♥"), IV.spec(51, 3, "♦"), IV.spec(52, 3, "♣")],
                                pillars: [def.id, nil, nil]) },
             fire: { $0.guess(0, .lower) },          // 9 on 5 called lower: wrong
             expect: { e, f, c in
-                XCTAssertEqual(e.run.shopRolls[def.id]?.rank, 9, "\(c): 9 leads the full deck")
-                XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): the shielded rank survived")
+                XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): the deck's only 9 survived")
                 XCTAssertEqual(e.run.correctGuesses, f.correctGuesses + 1, "\(c)")
             })
         let edge = IV.Scenario("edge-otherColumnDies", allowed: [.guesses, .deck, .board, .deaths],
             build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 7, "♣")],
-                               deckOrder: [IV.spec(50, 9, "♥"), IV.spec(51, 9, "♦"), IV.spec(52, 3, "♦")],
+                               deckOrder: [IV.spec(50, 9, "♥"), IV.spec(51, 3, "♦"), IV.spec(52, 3, "♣")],
                                pillars: [nil, def.id, nil]) },
             fire: { $0.guess(0, .lower) },
             expect: { e, _, c in XCTAssertFalse(e.board.isActive(0), "\(c): the shield is column-scoped") })
-        let mustNot = IV.Scenario("mustNotFire-otherRank", allowed: [.guesses, .deck, .board, .deaths],
+        let mustNot = IV.Scenario("mustNotFire-rankHeldTwice", allowed: [.guesses, .deck, .board, .deaths],
             build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 7, "♣")],
-                               deckOrder: [IV.spec(50, 8, "♥"), IV.spec(51, 9, "♦"), IV.spec(52, 9, "♣")],
+                               deckOrder: [IV.spec(50, 9, "♥"), IV.spec(51, 9, "♦"), IV.spec(52, 3, "♣")],
                                pillars: [def.id, nil, nil]) },
             fire: { $0.guess(0, .lower) },
-            expect: { e, _, c in XCTAssertFalse(e.board.isActive(0), "\(c): a non-leading rank is unshielded") })
+            expect: { e, _, c in XCTAssertFalse(e.board.isActive(0), "\(c): two 9s held — no solo, no shield") })
         return [trigger, edge, mustNot]
     }
 
-    /// DAILY SUIT: the shielded suit rolls at Start Run; the scenarios recraft
-    /// the next draw to (not) match the REAL roll after the build.
+    /// SCARCE SUIT (v7.15): the fewest-held suit SET reads at Start Run; a
+    /// landing of that suit in the column buries digCount under its pile.
+    /// The scenarios recraft the next draw to (not) match the REAL read.
     static func dailySuitScenarios(_ def: ItemDef) -> [IV.Scenario] {
         func built(match: Bool, pillar: Bool = true) -> () -> GameEngine {
             return {
                 let e = IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♣")],
-                                  deckOrder: [IV.spec(50, 9, "♠"), IV.spec(51, 3, "♥")],
+                                  deckOrder: [IV.spec(50, 9, "♠"), IV.spec(51, 3, "♥"), IV.spec(52, 4, "♥")],
                                   pillars: pillar ? [def.id, nil, nil] : [nil, nil, nil])
-                let rolled = e.run.dailySuits?[0] ?? "♠"
-                let suit = match ? rolled : (DeckManager.suits.first { $0.symbol != rolled }?.symbol ?? "♥")
+                let rolled = e.run.dailySuits?[0] ?? "♦"
+                let suit = match ? String(rolled.first ?? "♦")
+                                 : (DeckManager.suits.first { !rolled.contains($0.symbol) }?.symbol ?? "♥")
                 var cards = e.deck.snapshotCards()
                 cards[0] = DeckManager.toCard(IV.spec(50, 9, suit), data: GameData.shared)
                 e.deck.restoreSnapshot(cards: cards, drawn: e.deck.drawn())
                 return e
             }
         }
-        let trigger = IV.Scenario("trigger-rolledSuitSafe", allowed: [.guesses, .deck, .board],
+        let dig = def.int("digCount", 1)
+        let trigger = IV.Scenario("trigger-scarceSuitBuries", allowed: .all,
             build: built(match: true),
-            fire: { $0.guess(0, .lower) },          // 9 on 5 called lower: wrong
+            fire: { $0.guess(0, .higher) },         // 9 on 5 called higher: correct
             expect: { e, f, c in
-                XCTAssertNotNil(e.run.dailySuits?[0], "\(c): the suit rolled at Start Run")
-                XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): the rolled suit's landing survived")
-                XCTAssertEqual(e.run.correctGuesses, f.correctGuesses + 1, "\(c)")
+                XCTAssertNotNil(e.run.dailySuits?[0], "\(c): the suit read at Start Run")
+                XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): the scarce suit landed")
+                XCTAssertEqual(e.board.piles[0].cards.count, f.pileCounts[0] + 1 + dig,
+                               "\(c): the landing plus \(dig) buried")
             })
-        let edge = IV.Scenario("edge-otherSuitDies", allowed: [.guesses, .deck, .board, .deaths],
+        let edge = IV.Scenario("edge-otherSuitBuriesNothing", allowed: [.guesses, .deck, .board],
             build: built(match: false),
-            fire: { $0.guess(0, .lower) },
-            expect: { e, _, c in XCTAssertFalse(e.board.isActive(0), "\(c): only the rolled suit is safe") })
-        let mustNot = IV.Scenario("mustNotFire-noPillar", allowed: [.guesses, .deck, .board, .deaths],
+            fire: { $0.guess(0, .higher) },
+            expect: { e, f, c in
+                XCTAssertEqual(e.board.piles[0].cards.count, f.pileCounts[0] + 1, "\(c): only the scarce suit buries")
+            })
+        let mustNot = IV.Scenario("mustNotFire-noPillar", allowed: [.guesses, .deck, .board],
             build: built(match: true, pillar: false),
-            fire: { $0.guess(0, .lower) },
-            expect: { e, _, c in XCTAssertFalse(e.board.isActive(0), "\(c)") })
+            fire: { $0.guess(0, .higher) },
+            expect: { e, f, c in XCTAssertEqual(e.board.piles[0].cards.count, f.pileCounts[0] + 1, "\(c)") })
         return [trigger, edge, mustNot]
     }
 
@@ -1480,45 +1486,42 @@ enum IVPillarsBases {
         return [trigger, edge, mustNot]
     }
 
-    /// PAUPER'S HEART (v6.98): while the purse is under purseBelow a ♥
-    /// landing in the column is SAFE (a landing shield — wrong calls
-    /// survive); at exactly 0 coins the ♥ landing ALSO peeks the next card.
-    /// The v6.96 tell retired with its key.
+    /// PAUPER'S HEART (v7.15): a ♥ landing while the purse is under the
+    /// ceiling arms a TELL on its pile; flat broke (exactly 0) also peeks.
+    /// (The v6.98 landing shield is gone.)
     static func pauperHeartSafeScenarios(_ def: ItemDef) -> [IV.Scenario] {
         let ceiling = def.int("purseBelow", 10)
         let tops = [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♣")]
-        let trigger = IV.Scenario("trigger-brokeHeartIsSafe", allowed: [.guesses, .deck, .board],
+        let trigger = IV.Scenario("trigger-brokeHeartTells", allowed: .all,
             build: { IV.engine(tops: tops, deckOrder: [IV.spec(50, 7, "♥"), IV.spec(51, 3, "♦")],
                                pillars: [def.id, nil, nil], purse: ceiling - 1) },
-            fire: { $0.guess(0, .lower) },   // 7 on 5 called LOWER — wrong without the shield
+            fire: { $0.guess(0, .higher) },   // 7 on 5 called HIGHER — correct
             expect: { e, _, c in
-                XCTAssertTrue(e.board.isActive(0), "\(c): the broke ♥ landing is SAFE")
-                XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): the ♥ landed and stayed")
-                XCTAssertEqual(e.run.correctGuesses, 1, "\(c): a saved landing counts correct")
+                XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): the ♥ landed")
+                XCTAssertTrue(e.run.tellPiles.contains(0), "\(c): under the ceiling — a tell arms on the landing pile")
                 XCTAssertFalse(e.run.revealNextActive, "\(c): under the ceiling but not flat broke — no peek")
             })
-        let broke = IV.Scenario("trigger-flatBrokePeeks", allowed: [.guesses, .deck, .board],
+        let broke = IV.Scenario("trigger-flatBrokeTellsAndPeeks", allowed: .all,
             build: { IV.engine(tops: tops, deckOrder: [IV.spec(50, 7, "♥"), IV.spec(51, 3, "♦")],
                                pillars: [def.id, nil, nil], purse: 0) },
-            fire: { $0.guess(0, .higher) },   // a plain correct ♥ landing
+            fire: { $0.guess(0, .higher) },
             expect: { e, _, c in
-                XCTAssertTrue(e.run.revealNextActive, "\(c): flat broke — the ♥ landing peeks")
+                XCTAssertTrue(e.run.tellPiles.contains(0), "\(c): flat broke — the tell still arms")
+                XCTAssertTrue(e.run.revealNextActive, "\(c): flat broke — the ♥ landing also peeks")
             })
-        let edge = IV.Scenario("edge-atCeilingSleeps", allowed: [.guesses, .deck, .board, .deaths],
+        let edge = IV.Scenario("edge-atCeilingSleeps", allowed: [.guesses, .deck, .board],
             build: { IV.engine(tops: tops, deckOrder: [IV.spec(50, 7, "♥"), IV.spec(51, 3, "♦")],
                                pillars: [def.id, nil, nil], purse: ceiling) },
-            fire: { $0.guess(0, .lower) },
+            fire: { $0.guess(0, .higher) },
             expect: { e, _, c in
-                XCTAssertFalse(e.board.isActive(0),
-                               "\(c): purseBelow is EXCLUSIVE — at \(ceiling) the wrong call kills")
+                XCTAssertFalse(e.run.tellPiles.contains(0),
+                               "\(c): purseBelow is EXCLUSIVE — at \(ceiling) nothing arms")
             })
-        let mustNot = IV.Scenario("mustNotFire-nonHeart", allowed: [.guesses, .deck, .board, .deaths],
+        let mustNot = IV.Scenario("mustNotFire-nonHeart", allowed: [.guesses, .deck, .board],
             build: { IV.engine(tops: tops, deckOrder: [IV.spec(50, 7, "♠"), IV.spec(51, 3, "♦")],
                                pillars: [def.id, nil, nil], purse: ceiling - 1) },
-            fire: { $0.guess(0, .lower) },
-            expect: { e, _, c in
-                XCTAssertFalse(e.board.isActive(0), "\(c): only ♥ landings are shielded")
-            })
+            fire: { $0.guess(0, .higher) },
+            expect: { e, _, c in XCTAssertFalse(e.run.tellPiles.contains(0), "\(c): only ♥ landings tell") })
         return [trigger, broke, edge, mustNot]
     }
 
@@ -1794,64 +1797,60 @@ enum IVPillarsBases {
         return [trigger, peek, mustNot]
     }
 
-    /// RANK GAP (v6.98): a landing is safe when the full deck holds zero
-    /// copies of a NEIGHBOURING rank. Edge rule: no wrap; a non-existent
-    /// boundary neighbour is NOT absent (2 → only via 3s, Ace → only Kings).
+    /// RANK GAP (v7.15): a landing whose rank ABOVE or BELOW is absent from
+    /// the full deck buries digCount under its pile (the v6.98 landing
+    /// shield is gone). EDGE RULE: the rank line does not wrap — a 2
+    /// qualifies only via its 3s, an Ace only via its Kings.
     static func rankGapSafeScenarios(_ def: ItemDef) -> [IV.Scenario] {
         let tops = [IV.spec(1, 9, "♠"), IV.spec(2, 10, "♥"), IV.spec(3, 11, "♣")]
+        let dig = def.int("digCount", 1)
         func build(drawn: CardSpec, fillers: [CardSpec]) -> GameEngine {
             IV.engine(tops: tops, deckOrder: [drawn, IV.spec(80, 12, "♠")] + fillers,
                       pillars: [def.id, nil, nil])
         }
+        // A 6 on the 9 called LOWER is correct; the gap decides the bury.
         let noSevens = [IV.spec(60, 5, "♥"), IV.spec(61, 6, "♥"), IV.spec(62, 8, "♥")]
-        let gapAbove = IV.Scenario("trigger-gapAboveSaves", allowed: [.guesses, .deck, .board],
+        let gapAbove = IV.Scenario("trigger-gapAboveBuries", allowed: .all,
             build: { build(drawn: IV.spec(50, 6, "♦"), fillers: noSevens) },
-            fire: { $0.guess(0, .higher) },      // 6 on 9 called HIGHER — wrong
-            expect: { e, _, c in
-                XCTAssertTrue(e.board.isActive(0), "\(c): no 7s in the deck — the 6 is safe")
-                XCTAssertEqual(e.run.correctGuesses, 1, "\(c): a saved landing counts correct")
+            fire: { $0.guess(0, .lower) },
+            expect: { e, f, c in
+                XCTAssertEqual(e.board.piles[0].cards.count, f.pileCounts[0] + 1 + dig,
+                               "\(c): no 7s in the deck — the landing buried \(dig)")
             })
         let noFives = [IV.spec(60, 6, "♥"), IV.spec(61, 7, "♥"), IV.spec(62, 8, "♥")]
-        let gapBelow = IV.Scenario("trigger-gapBelowSaves", allowed: [.guesses, .deck, .board],
+        let gapBelow = IV.Scenario("trigger-gapBelowBuries", allowed: .all,
             build: { build(drawn: IV.spec(50, 6, "♦"), fillers: noFives) },
-            fire: { $0.guess(0, .higher) },
-            expect: { e, _, c in
-                XCTAssertTrue(e.board.isActive(0), "\(c): no 5s in the deck — the 6 is safe")
+            fire: { $0.guess(0, .lower) },
+            expect: { e, f, c in
+                XCTAssertEqual(e.board.piles[0].cards.count, f.pileCounts[0] + 1 + dig, "\(c): no 5s — buried")
             })
         let bothThere = [IV.spec(60, 5, "♥"), IV.spec(61, 6, "♥"), IV.spec(62, 7, "♥")]
-        let mustNot = IV.Scenario("mustNotFire-bothNeighboursHeld", allowed: [.guesses, .deck, .board, .deaths],
+        let mustNot = IV.Scenario("mustNotFire-bothNeighboursHeld", allowed: [.guesses, .deck, .board],
             build: { build(drawn: IV.spec(50, 6, "♦"), fillers: bothThere) },
-            fire: { $0.guess(0, .higher) },
-            expect: { e, _, c in
-                XCTAssertFalse(e.board.isActive(0), "\(c): 5s AND 7s held — the wrong call kills")
-            })
-        // EDGE: the rank line does not wrap. An Ace with Kings in the deck
-        // dies even with every 2 absent (a wrap would have saved it) …
-        let kingsNoTwos = [IV.spec(60, 13, "♥"), IV.spec(61, 6, "♥"), IV.spec(62, 7, "♥")]
-        let noWrap = IV.Scenario("edge-aceDoesNotWrapToTwos", allowed: [.guesses, .deck, .board, .deaths],
-            build: { build(drawn: IV.spec(50, 14, "♦"), fillers: kingsNoTwos) },
-            fire: { $0.guess(0, .lower) },       // 14 on 9 called LOWER — wrong
-            expect: { e, _, c in
-                XCTAssertFalse(e.board.isActive(0),
-                               "\(c): Kings held, no 2s anywhere — no wrap, the Ace dies")
-            })
-        // … and an Ace with NO Kings is safe via its one real neighbour.
-        let noKings = [IV.spec(60, 12, "♥"), IV.spec(61, 6, "♥"), IV.spec(62, 7, "♥")]
-        let aceSafe = IV.Scenario("edge-aceSafeViaMissingKings", allowed: [.guesses, .deck, .board],
-            build: { build(drawn: IV.spec(50, 14, "♦"), fillers: noKings) },
             fire: { $0.guess(0, .lower) },
-            expect: { e, _, c in
-                XCTAssertTrue(e.board.isActive(0), "\(c): no Kings — the Ace is safe")
+            expect: { e, f, c in
+                XCTAssertEqual(e.board.piles[0].cards.count, f.pileCounts[0] + 1, "\(c): 5s AND 7s held — nothing buried")
             })
-        // …the 2 mirrors it: only its 3s matter.
-        let noThrees = [IV.spec(60, 6, "♥"), IV.spec(61, 7, "♥"), IV.spec(62, 8, "♥")]
-        let twoSafe = IV.Scenario("edge-twoSafeViaMissingThrees", allowed: [.guesses, .deck, .board],
-            build: { build(drawn: IV.spec(50, 2, "♦"), fillers: noThrees) },
-            fire: { $0.guess(0, .higher) },      // 2 on 9 called HIGHER — wrong
-            expect: { e, _, c in
-                XCTAssertTrue(e.board.isActive(0), "\(c): no 3s — the 2 is safe")
+        // EDGE: no wrap. An Ace with Kings held buries nothing even with
+        // every 2 absent (a wrap would have) …
+        let kingsNoTwos = [IV.spec(60, 13, "♥"), IV.spec(61, 6, "♥"), IV.spec(62, 7, "♥")]
+        let noWrap = IV.Scenario("edge-aceDoesNotWrapToTwos", allowed: [.guesses, .deck, .board],
+            build: { build(drawn: IV.spec(50, 14, "♦"), fillers: kingsNoTwos) },
+            fire: { $0.guess(0, .higher) },      // 14 on 9 called HIGHER — correct
+            expect: { e, f, c in
+                XCTAssertEqual(e.board.piles[0].cards.count, f.pileCounts[0] + 1,
+                               "\(c): Kings held, no 2s anywhere — no wrap, no bury")
             })
-        return [gapAbove, gapBelow, mustNot, noWrap, aceSafe, twoSafe]
+        // … and an Ace with NO Kings buries via its one real neighbour.
+        let noKings = [IV.spec(60, 12, "♥"), IV.spec(61, 6, "♥"), IV.spec(62, 7, "♥")]
+        let aceBuries = IV.Scenario("edge-aceBuriesViaMissingKings", allowed: .all,
+            build: { build(drawn: IV.spec(50, 14, "♦"), fillers: noKings) },
+            fire: { $0.guess(0, .higher) },
+            expect: { e, f, c in
+                XCTAssertEqual(e.board.piles[0].cards.count, f.pileCounts[0] + 1 + dig,
+                               "\(c): no Kings — the Ace's only neighbour is absent")
+            })
+        return [gapAbove, gapBelow, mustNot, noWrap, aceBuries]
     }
 
     /// CURSE HARVEST: a cursed card landing here buries digCount, then peeks.

@@ -65,8 +65,8 @@ try {
 // Mirrors CampaignState.itemDescription (iOS). Keep the two in step: if a new
 // live-substituted effect appears there, add it here or this page will call
 // it UNWIRED.
-const RANK_LIVE_EFFECTS = new Set(["transmute", "rankShield", "chorus",
-  "heartZeroRanksCoin", "mostHeldRankBury", "mostHeldRankTell"]);   // composition-driven, per display (Rank Focus bench: v6.98)
+const RANK_LIVE_EFFECTS = new Set(["transmute", "chorus",
+  "heartZeroRanksCoin", "mostHeldRankBury", "mostHeldRankTell"]);   // composition-driven, per display (Rank Focus bench: v6.98; v7.15: Solo Shield carries no template)
 const RANK_VARIANT_EFFECTS = new Set(["rankBury", "rankCoin"]);   // climb-locked pillarRankVariants
 const SUIT_VARIANT_IDS = new Set(["linkBury"]);                   // samePowerVariant (suit)
 
@@ -122,15 +122,15 @@ const OUTCOMES = {
   setValue: ["Card Change", [], "column tops → one rank"], setSuit: ["Card Change", [], "column tops → one suit"],
   chorus: ["Card Change", [], "column tops → deck's commonest rank"],
   transmute: ["Card Change", ["Deck Shaping"], "whole rank → one suit, at purchase"],
-  rankFlood: ["Card Change", [], "every alive top → the called rank"],
+  rankFlood: ["Card Change", [], "this column's tops → the called rank"],
 
   // Safety & Saves — makes a landing survivable, or brings a pile back.
   tieSafe: ["Safety & Saves", [], "rank-matched tie save; curse on kill"], suitImmunity: ["Safety & Saves", [], "carrier safe on a matched bet; curse on kill"],
   columnTieSafe: ["Safety & Saves", [], "any tie, in column"],
   sameTolerance: ["Safety & Saves", ["Same Shield & Power"], "relaxes what survives a Same"],
-  rankShield: ["Safety & Saves", [], "deck's commonest rank"],
-  suitShieldDaily: ["Safety & Saves", [], "deck's scarcest suit"],
-  royalSafeNoTwos: ["Safety & Saves", [], "royals, if no 2s in deck"],
+  rankShield: ["Safety & Saves", [], "a rank held exactly once"],
+  suitScarceBury: ["Bury", [], "deck's scarcest suit"],
+  royalTellNoTwos: ["Tell", [], "royals, if no 2s in deck"],
   suitMajoritySafe: ["Safety & Saves", [], "missing suit → same-color partner safe"],
   wildAces: ["Safety & Saves", [], "aces high or low"],
   secondWind: ["Safety & Saves", [], "chance to save a dying pile"],
@@ -153,7 +153,7 @@ const OUTCOMES = {
   // v6.98 — the Rank Focus bench + the new Pauper's Diamond.
   mostHeldRankBury: ["Bury", ["Deck Shaping"], "most-held rank, per empty rank"],
   mostHeldRankTell: ["Tell", ["Deck Shaping"], "most-held rank"],
-  rankGapSafe: ["Safety & Saves", ["Deck Shaping"], "neighbour rank at zero"],
+  rankGapBury: ["Bury", ["Deck Shaping"], "neighbour rank at zero"],
   missingRankDig: ["Bury", ["Deck Shaping"], "per pile, its top's missing-neighbour ranks"],
   pauperDiamondEqualize: ["Pile Size & Score", ["Pauper", "Deck Removal"], "♦ while broke; flat broke may purge"],
 
@@ -188,7 +188,7 @@ const OUTCOMES = {
   greedy: ["Coin Gain", ["Loadout"], "only pillar equipped"], tax: ["Coin Gain", [], "per ♥ in the column's piles, buried included"],
   heartDemolish: ["Coin Gain", ["Pile Destruction"], "kills ♥ piles for coins"],
   linkCoins: ["Coin Gain", [], "per alive pile"],
-  pauperHeartSafe: ["Safety & Saves", ["Pauper", "Peek"], "♥ while broke; flat broke peeks"],
+  pauperHeartTell: ["Tell", ["Pauper", "Peek"], "♥ while broke tells; flat broke peeks"],
   devilsDeal: ["Coin Gain", ["Curse Payoff"], "doubles bonus, adds a curse"],
 
   // Pile Size & Score.

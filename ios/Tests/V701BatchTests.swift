@@ -20,7 +20,7 @@ final class V701BatchTests: XCTestCase {
         // One line per covered recT shape — the mapping IS the feature.
         let cases: [(klass: String, id: String, label: String,
                      values: [String: Double], expect: String)] = [
-            ("pillar", "rankShield", "Rank Shield", ["saves": 1], "Pile saved by Rank Shield"),
+            ("pillar", "rankShield", "Solo Shield", ["saves": 1], "Pile saved by Solo Shield"),
             ("sticker", "tell", "Tell", ["converted": 1], "Tell became a curse"),
             ("pillar", "underdog", "Underdog", ["buried": 3], "Buried 3 by Underdog"),
             ("pillar", "envy", "Envy", ["coins": 2], "+2◉ from Envy"),
@@ -38,7 +38,7 @@ final class V701BatchTests: XCTestCase {
             ("pillar", "royalCourt", "Shuffler", ["shuffled": 2], "Shuffled by Shuffler"),
             // v7.09 sweep: the bare-fire family now states its OUTCOME.
             ("pillar", "suitShield", "Scarce Suit", ["fires": 1, "suits": Double(EventFeed.suitMask("♥♣"))],
-             "Scarce Suit will save ♥♣ this deal"),
+             "Scarce Suit buries for ♥♣ this deal"),
             ("pillar", "rankShield", "Rank Shield", ["fires": 1, "rank": 13], "Rank Shield will save K this deal"),
             ("pillar", "eightStart", "Crazy Eights", ["fires": 1, "opensAt": 8], "Crazy Eights opens piles at size 8"),
             ("sticker", "drainShield", "Shield Drain", ["fires": 1, "drainedShield": 1], "Same Shield drained by Shield Drain"),

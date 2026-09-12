@@ -946,8 +946,12 @@ enum IVBases {
                     expect: { e, _, c in
                         XCTAssertEqual(e.run.bonusCoins, 10, "\(c): only the during-deal tally doubled")
                         let gv = data.pillarTypes.get("columnGuardian")?.num("value", 4) ?? 4
-                        XCTAssertEqual(e.pillarPayout().bonus, gv,
-                                       "\(c): Guardian's deal-end award stays undoubled")
+                        // v7.15 (flat curse pool): the seeded pick can land a
+                        // JAMMER on the column's top, which blocks the Pillar
+                        // outright — then the award is 0, not doubled either.
+                        let jammed = [0, 1].contains { e.board.top($0)?.stickers.contains { $0.type == "jammer" } ?? false }
+                        XCTAssertEqual(e.pillarPayout().bonus, jammed ? 0 : gv,
+                                       "\(c): Guardian's deal-end award stays undoubled (a rolled Jammer blocks it)")
                         assertSpent(e, c)
                     }),
                 IV.Scenario("edge-uncursablePickRepicksSeeded", allowed: .all,
@@ -1133,12 +1137,14 @@ enum IVBases {
                                     || e.run.tellDrawsLeft > 0
                                     || !(e.run.whisperPiles.isEmpty), "\(c): a hint armed")
                 case "rankFlood":
-                    // v6.76: the Same was called on a 7 — EVERY alive pile's
-                    // top takes that rank, and the rewrite reports for the
-                    // durable write-back.
-                    XCTAssertTrue((0..<3).allSatisfy { e.board.top($0)?.value == 7 },
-                                  "\(c): every alive top took the called rank")
-                    XCTAssertEqual(result?.rankApplied.count, 3, "\(c)")
+                    // v6.76: the Same was called on a 7 — v7.15: only the
+                    // hub's COLUMN takes that rank (three one-pile columns
+                    // here, so just the hub), and the rewrite reports for
+                    // the durable write-back.
+                    XCTAssertEqual(e.board.top(0)?.value, 7, "\(c): the hub's column took the called rank")
+                    XCTAssertTrue((1..<3).allSatisfy { e.board.top($0)?.value != 7 },
+                                  "\(c): the other columns are untouched")
+                    XCTAssertEqual(result?.rankApplied.count, 1, "\(c)")
                 default:
                     break   // structural: the result event is the contract
                 }

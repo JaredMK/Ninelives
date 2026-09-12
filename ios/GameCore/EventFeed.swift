@@ -29,7 +29,7 @@ public enum EventFeed {
         if values["converted"] != nil { return "\(label) became a curse" }
         // v7.09 SWEEP: outcomes that used to fall through to "X fired". The
         // feed states what an item DID, never that it fired.
-        if let m = values["suits"], m > 0 { return "\(label) will save \(suits(fromMask: Int(m))) this deal" }
+        if let m = values["suits"], m > 0 { return "\(label) buries for \(suits(fromMask: Int(m))) this deal" }
         if let r = values["rank"], r > 0 {
             let lbl = DeckManager.ranks.first { $0.value == Int(r) }?.label ?? "\(Int(r))"
             return "\(label) will save \(lbl) this deal"

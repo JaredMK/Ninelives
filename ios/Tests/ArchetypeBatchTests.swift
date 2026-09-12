@@ -202,77 +202,54 @@ final class ArchetypeBatchTests: XCTestCase {
                         "the bought slot's suit locked for the climb")
     }
 
-    // MARK: - Rank Shield (dynamic, v6.78)
+    // MARK: - Solo Shield (v7.15 — was Rank Shield's dynamic most-common pick)
 
-    /// At Start Run the shield reads the FULL deck and protects its most
-    /// common rank — no shop roll anywhere in the path.
-    func testRankShieldProtectsTheMostCommonRankAtDealStart() {
-        // 9 is strictly most common across tops + deck (three copies).
+    /// A rank the FULL deck holds exactly once is safe when it lands in the
+    /// column — read live at the landing: no deal-start pick, no shop roll.
+    func testSoloShieldProtectsARankHeldOnce() {
+        // 9 is the deck's only 9; 3 appears twice.
         let e = IV.engine(tops: [spec(1, 5, "♠"), spec(2, 6, "♥"), spec(3, 7, "♣")],
-                          deckOrder: [spec(50, 9, "♥"), spec(51, 9, "♦"), spec(52, 9, "♣"),
-                                      spec(53, 3, "♦")],
+                          deckOrder: [spec(50, 9, "♥"), spec(51, 3, "♦"), spec(52, 3, "♣")],
                           pillars: ["rankShield", nil, nil])
-        XCTAssertEqual(e.run.shopRolls["rankShield"]?.rank, 9,
-                       "the deal-start pick is the full deck's most common rank")
-        // …and a 9 landing WRONG in the column survives.
+        XCTAssertNil(e.run.shopRolls["rankShield"], "no deal-start pick any more")
         e.guess(0, .lower)                        // 9 on 5 called lower: wrong
-        XCTAssertTrue(e.board.isActive(0), "the most-common rank is safe here")
+        XCTAssertTrue(e.board.isActive(0), "the solo rank is safe here")
         XCTAssertEqual(e.run.correctGuesses, 1, "the save counts as correct")
     }
 
-    /// TIE RULE 1: the incumbent keeps the shield until STRICTLY surpassed.
-    func testRankShieldIncumbentKeepsTheShieldOnATie() {
-        // 6 and 9 tie at two copies each; the incumbent (6) stays.
-        let e = IV.engine(tops: [spec(1, 6, "♠"), spec(2, 9, "♥"), spec(3, 5, "♣")],
-                          deckOrder: [spec(50, 6, "♥"), spec(51, 9, "♦"), spec(52, 3, "♦")],
-                          pillars: ["rankShield", nil, nil],
-                          shopRolls: ["rankShield": ShopRoll(rank: 6)])
-        XCTAssertEqual(e.run.shopRolls["rankShield"]?.rank, 6,
-                       "tied at the top → the incumbent holds")
-    }
-
-    /// TIE RULE 2: a rank strictly ahead of the incumbent takes the shield.
-    func testRankShieldIncumbentFallsWhenStrictlySurpassed() {
-        // 9 has three copies, the incumbent 6 has two.
-        let e = IV.engine(tops: [spec(1, 6, "♠"), spec(2, 9, "♥"), spec(3, 5, "♣")],
-                          deckOrder: [spec(50, 6, "♥"), spec(51, 9, "♦"), spec(52, 9, "♣")],
-                          pillars: ["rankShield", nil, nil],
-                          shopRolls: ["rankShield": ShopRoll(rank: 6)])
-        XCTAssertEqual(e.run.shopRolls["rankShield"]?.rank, 9,
-                       "strictly surpassed → the new leader takes the shield")
-    }
-
-    /// TIE RULE 3: a tie with NO incumbent picks among the leaders off the
-    /// deal's seeded stream — in the tied set, and identical per seed.
-    func testRankShieldTieWithoutIncumbentPicksSeededAmongLeaders() {
-        let build = {
-            IV.engine(tops: [self.spec(1, 6, "♠"), self.spec(2, 9, "♥"), self.spec(3, 5, "♣")],
-                      deckOrder: [self.spec(50, 6, "♥"), self.spec(51, 9, "♦"), self.spec(52, 3, "♦")],
-                      pillars: ["rankShield", nil, nil])
-        }
-        let a = build().run.shopRolls["rankShield"]?.rank
-        let b = build().run.shopRolls["rankShield"]?.rank
-        XCTAssertTrue([6, 9].contains(a ?? -1), "the pick is one of the tied leaders")
-        XCTAssertEqual(a, b, "same seed → same pick (deal-seeded, never bare rng)")
+    func testSoloShieldIgnoresARankHeldTwice() {
+        let e = IV.engine(tops: [spec(1, 5, "♠"), spec(2, 6, "♥"), spec(3, 7, "♣")],
+                          deckOrder: [spec(50, 9, "♥"), spec(51, 9, "♦"), spec(52, 3, "♣")],
+                          pillars: ["rankShield", nil, nil])
+        e.guess(0, .lower)
+        XCTAssertFalse(e.board.isActive(0), "two 9s held — no solo, no shield")
     }
 
     /// The FULL-OWNED-DECK hook rules the count: a campaign subset deal
-    /// reads the whole collection, not the subset in play. (The hook must
-    /// be installed BEFORE startRun — the pick happens there.)
-    func testRankShieldReadsTheFullOwnedDeckThroughTheHook() {
-        // The owned deck says 4s dominate, whatever the deal subset holds
-        // (its own cards lean 9).
-        let owned = (0..<4).map { DeckManager.toCard(spec(90 + $0, 4, "♦"), data: GameData.shared) }
-            + [DeckManager.toCard(spec(99, 9, "♥"), data: GameData.shared)]
-        let e = GameEngine(deckSpecs: [spec(1, 5, "♠"), spec(2, 6, "♥"), spec(3, 7, "♣"),
-                                       spec(50, 9, "♥"), spec(51, 9, "♦"), spec(52, 3, "♦")],
-                           pileCount: 3,
-                           runConfig: RunConfig(cols: [1, 1, 1]))
+    /// reads the whole collection, not the subset in play.
+    func testSoloShieldReadsTheFullOwnedDeckThroughTheHook() {
+        // The deal's own cards hold one 9, but the owned deck holds two.
+        let e = IV.engine(tops: [spec(1, 5, "♠"), spec(2, 6, "♥"), spec(3, 7, "♣")],
+                          deckOrder: [spec(50, 9, "♥"), spec(51, 3, "♦")],
+                          pillars: ["rankShield", nil, nil])
+        let dealt = e.deck.peekAll() + e.board.piles.flatMap(\.cards)
+        let extra = DeckManager.toCard(spec(99, 9, "♣"), data: GameData.shared)
+        e.fullDeckProvider = { dealt + [extra] }
+        e.guess(0, .lower)
+        XCTAssertFalse(e.board.isActive(0), "the owned deck holds a second 9 — not solo")
+    }
+
+    /// Read LIVE: the same landing is safe once the owned deck's other 9 is gone.
+    func testSoloShieldReadsLiveAsTheDeckChanges() {
+        let e = IV.engine(tops: [spec(1, 5, "♠"), spec(2, 6, "♥"), spec(3, 7, "♣")],
+                          deckOrder: [spec(50, 9, "♥"), spec(51, 3, "♦")],
+                          pillars: ["rankShield", nil, nil])
+        var owned = e.deck.peekAll() + e.board.piles.flatMap(\.cards)
+            + [DeckManager.toCard(spec(99, 9, "♣"), data: GameData.shared)]
         e.fullDeckProvider = { owned }
-        e.start(seedOverride: 7)
-        e.startRun(pillars: ["rankShield", nil, nil], bases: [nil, nil, nil], samePower: nil)
-        XCTAssertEqual(e.run.shopRolls["rankShield"]?.rank, 4,
-                       "the hook's owned deck (4s dominate) rules the pick")
+        owned.removeAll { $0.id == 99 }              // purged before this landing
+        e.guess(0, .lower)
+        XCTAssertTrue(e.board.isActive(0), "read at the landing: the 9 is solo now")
     }
 
     // MARK: - Scarce Suit (v6.81 — deal-start fewest-suit read, snapshot
@@ -354,7 +331,7 @@ final class ArchetypeBatchTests: XCTestCase {
                        "the hook's owned deck rules the scarce-suit read")
     }
 
-    func testScarceSuitRoundTripsSnapshotAndStillShields() {
+    func testScarceSuitRoundTripsSnapshotAndStillBuries() {
         let build = {
             IV.engine(tops: [self.spec(1, 5, "♠"), self.spec(2, 6, "♥"), self.spec(3, 6, "♣")],
                       deckOrder: [self.spec(50, 9, "♠"), self.spec(51, 3, "♥")],
@@ -366,12 +343,13 @@ final class ArchetypeBatchTests: XCTestCase {
         let twin = build()
         XCTAssertTrue(twin.restoreSnapshot(e.snapshot()))
         XCTAssertEqual(twin.run.dailySuits?[0], shielded)
-        // …and still shields it: craft a wrong-call landing of that suit.
+        // …and still buries for it (v7.15): craft a CORRECT landing of that suit.
         var cards = twin.deck.snapshotCards()
-        cards[0] = DeckManager.toCard(spec(90, 9, shielded), data: data)
+        cards[0] = DeckManager.toCard(spec(90, 9, String(shielded.first!)), data: data)
         twin.deck.restoreSnapshot(cards: cards, drawn: twin.deck.drawn())
-        twin.guess(0, .lower)   // 9 on 5 called lower: wrong, but shielded
-        XCTAssertTrue(twin.board.isActive(0), "the restored engine still shields the scarce suit")
+        let before = twin.board.piles[0].cards.count
+        twin.guess(0, .higher)   // 9 on 5 called higher: correct — the scarce suit buries 1
+        XCTAssertEqual(twin.board.piles[0].cards.count, before + 2, "the restored engine still buries for the scarce suit")
     }
 
     // MARK: - Crazy Eights latch (deal-start composition condition)
@@ -407,14 +385,15 @@ final class ArchetypeBatchTests: XCTestCase {
         XCTAssertEqual(twin.board.pileSize(0), e.board.pileSize(0), "the latched size round-trips")
     }
 
-    // MARK: - Rank Flood (same-power) joker rules
+    // MARK: - Rank Flood (same-power) joker rules — v7.15: THIS COLUMN only
 
     private final class PowerBox { var result: SamePowerResult? }
 
-    /// Fire Rank Flood on pile 0 whose (bottom…top) stack is `hub`.
+    /// Fire Rank Flood on pile 0 whose (bottom…top) stack is `hub`. Piles 0
+    /// and 1 share the hub's column; pile 2 sits in another.
     private func flood(_ hub: [CardSpec]) -> (GameEngine, PowerBox) {
         let e = IV.engine(tops: [spec(1, 5, "♠"), spec(2, 6, "♦"), spec(3, 7, "♥")],
-                          deckOrder: [spec(50, 9, "♣")], samePower: "rankFlood")
+                          deckOrder: [spec(50, 9, "♣")], cols: [2, 1], samePower: "rankFlood")
         e.board.piles[0].cards = hub.map { DeckManager.toCard($0, data: data) }
         let box = PowerBox()
         e.on { if case .samePower(let r) = $0 { box.result = r } }
@@ -422,31 +401,31 @@ final class ArchetypeBatchTests: XCTestCase {
         return (e, box)
     }
 
-    func testRankFloodRanksEveryAliveTopByTheCalledCard() {
+    func testRankFloodRanksTheColumnsTopsByTheCalledCard() {
         let (e, box) = flood([spec(1, 5, "♠"), spec(60, 9, "♥")])   // called card: 9
-        XCTAssertEqual(e.board.top(1)?.value, 9)
-        XCTAssertEqual(e.board.top(2)?.value, 9)
+        XCTAssertEqual(e.board.top(1)?.value, 9, "the column-mate rewrote")
         XCTAssertEqual(e.board.top(1)?.label, "9", "the label follows the rank")
-        XCTAssertEqual(box.result?.amount, 3, "all three alive piles rewrote")
-        XCTAssertEqual(box.result?.rankApplied.count, 3, "…and report for the durable write-back")
+        XCTAssertEqual(e.board.top(2)?.value, 7, "v7.15: the other column is untouched")
+        XCTAssertEqual(box.result?.amount, 2, "the hub and its column-mate rewrote")
+        XCTAssertEqual(box.result?.rankApplied.count, 2, "…and report for the durable write-back")
     }
 
     func testRankFloodJokerOnEitherSideRanksByTheRankedCard() {
         // Joker on TOP, ranked card beneath (the Same's other side).
         let (e1, _) = flood([spec(1, 9, "♠"), .joker(id: 60)])
         XCTAssertEqual(e1.board.top(1)?.value, 9, "the joker top ranks them by the ranked card")
-        XCTAssertEqual(e1.board.top(2)?.value, 9)
+        XCTAssertEqual(e1.board.top(2)?.value, 7, "the other column is untouched")
         XCTAssertTrue(e1.board.top(0)?.joker ?? false, "joker tops stay rankless wildcards")
         // Joker BENEATH, ranked card on top.
         let (e2, _) = flood([.joker(id: 60), spec(1, 12, "♠")])
         XCTAssertEqual(e2.board.top(1)?.value, 12)
-        XCTAssertEqual(e2.board.top(2)?.value, 12)
+        XCTAssertEqual(e2.board.top(2)?.value, 7)
     }
 
     func testRankFloodJokerOnJokerMakesAces() {
         let (e, _) = flood([.joker(id: 60), .joker(id: 61)])
         XCTAssertEqual(e.board.top(1)?.value, maxRank, "joker-on-joker → Aces")
-        XCTAssertEqual(e.board.top(2)?.value, maxRank)
         XCTAssertEqual(e.board.top(1)?.label, "A")
+        XCTAssertEqual(e.board.top(2)?.value, 7, "the other column is untouched")
     }
 }

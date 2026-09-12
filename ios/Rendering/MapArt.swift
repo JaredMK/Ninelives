@@ -263,6 +263,36 @@ public enum MapArt {
 
     // MARK: - Mystery "?"
 
+    /// v7.15 DEBUG (mystery reveal): the mystery card with the character's
+    /// own card seated over the "?" — who is waiting, shown before you walk
+    /// in. `character` is "joker" / "queen" / "two" (CampaignState.
+    /// mysteryRevealCharacter); the frame keeps the mystery card's open/idle
+    /// treatment.
+    public static func mysteryCardRevealed(open: Bool, character: String) -> UIImage {
+        baked("mystrev-\(open)-\(character)") {
+            let base = mysteryCard(open: open)
+            let who: UIImage
+            switch character {
+            case "joker": who = ItemArt.oldJoker(scale: 2)
+            case "queen": who = ItemArt.beheadedQueen(scale: 2)
+            default:      who = ItemArt.justATwo(scale: 2)
+            }
+            return PixelTexture.image(size: base.size) { cg in
+                UIGraphicsPushContext(cg)
+                base.draw(at: .zero)
+                // Centred on the card face (the frame is 2pt in from the
+                // canvas edge), contain-fit if the character is taller.
+                let maxH = base.size.height - 12, maxW = base.size.width - 12
+                let s = min(1, min(maxW / who.size.width, maxH / who.size.height))
+                let w = (who.size.width * s).rounded(), h = (who.size.height * s).rounded()
+                who.draw(in: CGRect(x: ((base.size.width - w) / 2).rounded(),
+                                    y: ((base.size.height - h) / 2).rounded(),
+                                    width: w, height: h))
+                UIGraphicsPopContext()
+            }
+        }
+    }
+
     /// The web's exact mystery card face (ink card, PHOSPHOR "?"), gold-framed;
     /// `open` lights the frame phosphor while the gamble resolves.
     public static func mysteryCard(open: Bool) -> UIImage {

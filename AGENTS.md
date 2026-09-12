@@ -536,8 +536,10 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   `conditionalSuitMatches` at the CARRIER's landing: nil = EXEMPT (no other
   alive pile — neither fires nor converts), empty = the bet failed →
   `convertStickerToCurse` (one weighted draw off the action rng via the
-  "sticker" pathway — `cursePool(path:)`, severe band excluded by
-  saboteur's curseExclude), else the effect fires. Pillar/Base Scout keep
+  "sticker" pathway — `cursePool(path:)`, Saboteur excluded by its own
+  curseExclude; v7.15: every curse carries the same `curseWeight`, so a
+  pathway's pool rolls uniformly — only `curseExclude` shapes it), else
+  the effect fires. Pillar/Base Scout keep
   their column condition with the same conversion on failure (exempt in
   column-agnostic runs). v6.95: the Payout/Anchor COVER PUNISH is REMOVED —
   both are pure deal-end stickers; a card landing on them gains nothing

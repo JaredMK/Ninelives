@@ -164,7 +164,7 @@ const NINELIVES_ITEMS = {
        `killCurse: true` — the ONE conversion trigger. A sticker carrying the
        flag converts into a curse ONLY when its CARRIER CARD KILLS ITS PILE
        (a wrong guess whose pile dies, or a Malfunction self-destruct):
-       weighted pool, the "sticker" pathway, severe band excluded, live from
+       uniform pool, the "sticker" pathway, Saboteur excluded, live from
        the card's NEXT landing. Failing a board condition converts NOTHING
        any more. Two kinds of flagged sticker:
          KEEPERS keep a board gate and simply don't fire when it fails —
@@ -210,7 +210,7 @@ const NINELIVES_ITEMS = {
     // and a KEEPER — the save reads the CARRIER's own suit against the OTHER
     // pile tops at its landing; a missed bet saves nothing and converts
     // nothing (v7.07: only a kill converts).
-    { id: "suitImmunity", unlock: { type: "behavior", stat: "spadesPlayed", count: 150 }, label: "Guard", icon: "🪬", kind: "behavior", behavior: "suitImmunity", tier: "uncommon", price: 3, killCurse: true,
+    { id: "suitImmunity", unlock: { type: "behavior", stat: "spadesPlayed", count: 150 }, label: "Guard", icon: "🪬", kind: "behavior", behavior: "suitImmunity", tier: "rare", price: 3, killCurse: true,
       description: "If another pile shows this suit → safe\nIf this card kills its pile → this becomes a curse" },
     { id: "heartGuard", inactive: true, killCurse: true, unlock: { type: "milestone", stat: "dealsSurvived", count: 25 }, label: "Heart Guard", icon: "♥️🪬", kind: "behavior", behavior: "suitImmunity", suit: "♥", suits: ["♥"], tier: "uncommon", price: 5,
       description: "Safe if this card lands on a ♥, or a ♥ lands on this card" },
@@ -328,54 +328,54 @@ const NINELIVES_ITEMS = {
     // Curses are INFLICTED via four pathways, all drawing ONE weighted roll:
     // the mystery "?" node (Just a Two), the Old Joker's PURGE bargain, his
     // DUPLICATE, and the bad TWO DOORS door.
-    //   curseWeight  — the roll weight (hand-tune here; bands: mild 6-10,
-    //                  medium 5, severe 20 — approved 50/30/20 band split).
+    //   curseWeight  — the roll weight. v7.15: FLAT — every curse is 1, so a
+    //                  pool rolls uniformly; only curseExclude shapes a pathway
+    //                  (the v6.48 mild/medium/severe bands are retired).
     //   curseExclude — pathways this curse can NOT come from:
     //                  "purge" (3 curses at once must not carry item loss),
     //                  "duplicate" (mild-only: the curse is a free card's price),
     //                  "mystery", "doors",
     //                  "sticker" (v7.07: a killCurse sticker's kill
-    //                  conversion — the severe band is excluded so a dead
+    //                  conversion — Saboteur is excluded so a dead
     //                  pile can never also destroy a Pillar or Base).
     // price: 0 (never sold).
-    { id: "leech",      label: "Leech",       icon: "🪱", kind: "behavior", behavior: "tributeCoin", value: 3, tier: "common", price: 0, cursed: true, curseWeight: 10,
+    { id: "leech",      label: "Leech",       icon: "🪱", kind: "behavior", behavior: "tributeCoin", value: 3, tier: "common", price: 0, cursed: true, curseWeight: 1,
       description: "Cursed. −3 coins" },
-    { id: "shrink",     label: "Shrink",      icon: "🪆", kind: "behavior", behavior: "shrink", value: 1, tier: "common", price: 0, cursed: true, curseWeight: 10,
+    { id: "shrink",     label: "Shrink",      icon: "🪆", kind: "behavior", behavior: "shrink", value: 1, tier: "common", price: 0, cursed: true, curseWeight: 1,
       description: "Cursed. Counts −1 toward pile size" },
-    { id: "mute",       label: "Mute",        icon: "🤐", kind: "behavior", behavior: "mute", tier: "common", price: 0, cursed: true, curseWeight: 10,
+    { id: "mute",       label: "Mute",        icon: "🤐", kind: "behavior", behavior: "mute", tier: "common", price: 0, cursed: true, curseWeight: 1,
       description: "Cursed. While top card → Same cannot be called on this pile" },
-    // HIGHER / LOWER BLOCK (v7.14): Mute's directional siblings. Mild band
-    // but weight 6, not 10 — Higher/Lower are called far more often than
-    // Same, so a blocked direction bites much more often than a blocked
-    // Same. CALL-BLOCK CAP: at most TWO of {Mute, Higher Block, Lower Block}
+    // HIGHER / LOWER BLOCK (v7.14): Mute's directional siblings (v7.15: the
+    // flat pool — every curse rolls at the same weight).
+    // CALL-BLOCK CAP: at most TWO of {Mute, Higher Block, Lower Block}
     // ever hold on one card (CardRules.stickerEligible refuses the third at
     // every application path; a hand-built third is ignored in sticker
     // order) — one call always stays callable, a pile is never dead by curse.
-    { id: "blockHigher", label: "Higher Block", icon: "⛔", kind: "behavior", behavior: "blockHigher", tier: "common", price: 0, cursed: true, curseWeight: 6,
+    { id: "blockHigher", label: "Higher Block", icon: "⛔", kind: "behavior", behavior: "blockHigher", tier: "common", price: 0, cursed: true, curseWeight: 1,
       description: "Cursed. While top card → Higher cannot be called on this pile" },
-    { id: "blockLower",  label: "Lower Block",  icon: "⛔", kind: "behavior", behavior: "blockLower", tier: "common", price: 0, cursed: true, curseWeight: 6,
+    { id: "blockLower",  label: "Lower Block",  icon: "⛔", kind: "behavior", behavior: "blockLower", tier: "common", price: 0, cursed: true, curseWeight: 1,
       description: "Cursed. While top card → Lower cannot be called on this pile" },
-    { id: "trapdoor",   label: "Trapdoor",    icon: "🕳", kind: "behavior", behavior: "trapdoor", tier: "common", price: 0, cursed: true, curseWeight: 8,
+    { id: "trapdoor",   label: "Trapdoor",    icon: "🕳", kind: "behavior", behavior: "trapdoor", tier: "common", price: 0, cursed: true, curseWeight: 1,
       description: "Cursed. On landing → the pile's bottom card returns to the deck" },
-    { id: "spoiler",    label: "Spoiler",     icon: "🍂", kind: "behavior", behavior: "spoiler", tier: "common", price: 0, cursed: true, curseWeight: 6,
+    { id: "spoiler",    label: "Spoiler",     icon: "🍂", kind: "behavior", behavior: "spoiler", tier: "common", price: 0, cursed: true, curseWeight: 1,
       description: "Cursed. Reset bonus coins earned this deal to 0" },
-    { id: "drainShield", label: "Shield Drain", icon: "🫗", kind: "behavior", behavior: "drainShield", tier: "common", price: 0, cursed: true, curseWeight: 6,
+    { id: "drainShield", label: "Shield Drain", icon: "🫗", kind: "behavior", behavior: "drainShield", tier: "common", price: 0, cursed: true, curseWeight: 1,
       description: "Cursed. Drain the Same Shield" },
-    // ---- medium band: excluded from DUPLICATE (its curse stays mild) --------
-    { id: "flatline",   label: "Flatline",    icon: "📉", kind: "behavior", behavior: "flatline", tier: "common", price: 0, cursed: true, curseWeight: 5, curseExclude: ["duplicate"],
+    // ---- excluded from DUPLICATE by curseExclude (the copy's curse stays gentle) ----
+    { id: "flatline",   label: "Flatline",    icon: "📉", kind: "behavior", behavior: "flatline", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
       description: "Cursed. While top card → this pile's size is 1" },
-    { id: "magnet",     label: "Magnet",      icon: "🧲", kind: "behavior", behavior: "magnet", tier: "common", price: 0, cursed: true, curseWeight: 5, curseExclude: ["duplicate"],
+    { id: "magnet",     label: "Magnet",      icon: "🧲", kind: "behavior", behavior: "magnet", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
       description: "Cursed. While top card → your next guess must be played here" },
-    { id: "jammer",     label: "Jammer",      icon: "🔇", kind: "behavior", behavior: "jammer", tier: "common", price: 0, cursed: true, curseWeight: 5, curseExclude: ["duplicate"],
+    { id: "jammer",     label: "Jammer",      icon: "🔇", kind: "behavior", behavior: "jammer", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
       description: "Cursed. While top card → the column's Pillar does not work" },
-    { id: "peeler",     label: "Peeler",      icon: "🥔", kind: "behavior", behavior: "peeler", tier: "common", price: 0, cursed: true, curseWeight: 5, curseExclude: ["duplicate"],
+    { id: "peeler",     label: "Peeler",      icon: "🥔", kind: "behavior", behavior: "peeler", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
       description: "Cursed. A card landing on this card loses its stickers" },
-    { id: "drainBase",  label: "Base Drain",  icon: "🪫", kind: "behavior", behavior: "drainBase", tier: "common", price: 0, cursed: true, curseWeight: 5, curseExclude: ["duplicate"],
+    { id: "drainBase",  label: "Base Drain",  icon: "🪫", kind: "behavior", behavior: "drainBase", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
       description: "Cursed. The column's Base is drained" },
-    { id: "malfunction", label: "Malfunction", icon: "💥", kind: "behavior", behavior: "malfunction", chance: 0.1, tier: "common", price: 0, cursed: true, curseWeight: 5, curseExclude: ["duplicate"],
+    { id: "malfunction", label: "Malfunction", icon: "💥", kind: "behavior", behavior: "malfunction", chance: 0.1, tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
       description: "Cursed. 10% chance to kill the pile even on a correct guess" },
     // ---- severe: item destruction. NEVER from Purge or Duplicate -----------
-    { id: "saboteur",   label: "Saboteur",    icon: "🧨", kind: "behavior", behavior: "saboteur", chance: 0.1, tier: "common", price: 0, cursed: true, curseWeight: 20, curseExclude: ["purge", "duplicate", "sticker"],
+    { id: "saboteur",   label: "Saboteur",    icon: "🧨", kind: "behavior", behavior: "saboteur", chance: 0.1, tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["purge", "duplicate", "sticker"],
       description: "Cursed. 10% chance to destroy the column's Base or Pillar" },
   ],
 
@@ -616,9 +616,11 @@ const NINELIVES_ITEMS = {
     // precedent — Ace is high everywhere but Wild Aces; and counting the
     // missing boundary neighbour as absent would make every 2 and Ace
     // unconditionally safe, an unwritten freebie.)
+    // v7.15: a BURY, not a shield — the same gap read, on a correct landing.
+    // digCount = cards buried under the landing pile.
     { id: "rankGapSafe", unlock: { type: "behavior", stat: "removalsUsed", count: 20 }, label: "Rank Gap", icon: "🕳️",
-      kind: "guess", effect: "rankGapSafe", tier: "uncommon", price: 6,
-      description: "If a card lands in this column and your full deck holds zero copies of the rank above or below it → it is safe" },
+      kind: "live", effect: "rankGapBury", digCount: 1, tier: "uncommon", price: 6,
+      description: "If a card lands in this column and your full deck holds zero copies of the rank above or below it → bury 1 card under that pile" },
     { id: "diamondZeroRanksSize", inactive: true, unlock: { type: "behavior", stat: "removalsUsed", count: 60 }, label: "Empty Ranks Heavy", icon: "🈵",
       kind: "live", effect: "diamondZeroRanksSize", value: 1, tier: "uncommon", price: 8,
       description: "When a ♦ lands in this column → +1 pile size per rank with zero copies in your full deck" },
@@ -629,12 +631,13 @@ const NINELIVES_ITEMS = {
     { id: "eightStart", inactive: true, unlock: { type: "behavior", stat: "perfectDeals", count: 12 }, label: "Crazy Eights", icon: "8️⃣",
       kind: "composition", effect: "startPileSizeEight", tier: "rare", price: 10,
       description: "If 8s are the most common rank in your full deck → this column's piles start at pile size 8" },
-    // ROYAL SANCTUARY: composition-gated guess safety — the no-2s condition
-    // is the whole knob.
-    // TUNE: price 6 proposed (R4).
+    // ROYAL SANCTUARY (v7.15): composition-gated TELL — a royal (J/Q/K)
+    // landing in the column arms a tell on its pile while the full deck holds
+    // no 2s. The no-2s condition is the whole knob (the v6.76 landing shield
+    // is retired with its key, royalSafeNoTwos).
     { id: "royalSanctuary", unlock: { type: "behavior", stat: "removalsUsed", count: 30 }, label: "Royal Sanctuary", icon: "🏰",
-      kind: "guess", effect: "royalSafeNoTwos", tier: "uncommon", price: 6,
-      description: "If your full deck has no 2s → royals (J/Q/K) are always safe in this column" },
+      kind: "live", effect: "royalTellNoTwos", tier: "uncommon", price: 6,
+      description: "If your full deck has no 2s → when a royal (J/Q/K) lands in this column it shows a tell" },
     // VOID TRIBUTE: {suit} pillar — the suit locks the FIRST time the pillar
     // shows in a shop this climb and holds all climb (shopRoll: "suit").
     // buryCount = cards buried per qualifying ♣ landing.
@@ -714,19 +717,24 @@ const NINELIVES_ITEMS = {
     // randomly (deal-seeded). The current rank shows on the plaque and in
     // the {rank} template below.
     // TUNE: price 5 proposed (R4).
-    { id: "rankShield", label: "Rank Shield", icon: "🔰",
+    // SOLO SHIELD (v7.15, was Rank Shield — id and effect key unchanged): the
+    // INVERSE read. A rank the full deck holds exactly ONE of is safe when it
+    // lands here — scarcity, not density (the Rank Focus side). No deal-start
+    // pick, no incumbent, no {rank} template: the full deck is read live at
+    // the landing.
+    { id: "rankShield", label: "Solo Shield", icon: "🔰",
       kind: "guess", effect: "rankShield", tier: "uncommon", price: 6,
-      description: "The most common rank in your full deck ({rank}) is always safe in this column" },
-    // SCARCE SUIT (v6.81, was "Daily Suit"): no roll any more — each deal
-    // start reads the FULL deck and shields the suit it holds the FEWEST of
-    // — a suit at ZERO is the scarcest and IS chosen (v6.82; ties break by
-    // the canonical suit order). The id and
-    // the effect key are STABLE ("suitShield"/"suitShieldDaily" — saves and
-    // engine hooks bind to them); only the player-facing label moved.
-    // TUNE: price 6 proposed (R4).
+      description: "If your full deck holds only 1 card of a rank → that rank is safe when it lands in this column" },
+    // SCARCE SUIT (v6.81, was "Daily Suit"; v7.15 a BURY): each deal start
+    // reads the FULL deck for the suit it holds the FEWEST of — a suit at
+    // ZERO is the scarcest and IS chosen (v6.82); v7.07 ties → every tied
+    // suit. A landing of that suit in the column buries digCount under its
+    // pile (the v6.81 landing shield is retired with its key,
+    // suitShieldDaily). The item id "suitShield" is STABLE (saves bind to
+    // it); the plaque still shows the qualifying suit(s).
     { id: "suitShield", label: "Scarce Suit", icon: "📉",
-      kind: "guess", effect: "suitShieldDaily", tier: "uncommon", price: 6,
-      description: "The suit your full deck holds the fewest of is safe when it lands in this column (ties → every tied suit)" },
+      kind: "live", effect: "suitScarceBury", digCount: 1, tier: "uncommon", price: 6,
+      description: "The suit your full deck holds the fewest of buries 1 card under the pile it lands on in this column (ties → every tied suit)" },
 
     // ---- ECONOMY / STORE --------------------------------------------------
     // FLAT PURGE (v6.87 rework): an ON-PURCHASE one-shot — the Purge
@@ -760,14 +768,13 @@ const NINELIVES_ITEMS = {
     // coin ceiling, evaluated LIVE at every landing (drop below it mid-deal
     // and the pillar wakes; climb back above and it sleeps). Common + cheap
     // by design: the broke player's comeback kit.
-    // PAUPER'S HEART (v6.98): a landing SHIELD now — a ♥ landing in the
-    // column is SAFE while the purse is under the ceiling, and a flat-broke
-    // purse (exactly 0) ALSO peeks the next card on that landing. Its own
-    // effect key (pauperHeartSafe): the v6.96 tell key retired with the
-    // tell, as the peek key did before it.
+    // PAUPER'S HEART (v7.15): a ♥ landing in the column arms a TELL on its
+    // pile while the purse is under the ceiling, and a flat-broke purse
+    // (exactly 0) ALSO peeks the next card on that landing. The v6.98 landing
+    // shield is retired with its key (pauperHeartSafe).
     { id: "pauperHeart", iconSuit: "♥", label: "Pauper's Heart", icon: "❤️‍🩹",
-      kind: "live", effect: "pauperHeartSafe", purseBelow: 10, tier: "uncommon", price: 6,
-      description: "If purse <10 coins → when a ♥ lands in this column it is safe\nIf 0 coins → peek next card" },
+      kind: "live", effect: "pauperHeartTell", purseBelow: 10, tier: "uncommon", price: 6,
+      description: "If purse <10 coins → when a ♥ lands in this column it shows a tell\nIf 0 coins → peek next card" },
     // value = the pile size a ♦ counts toward (board-wide) while broke,
     // replacing the normal +1.
     // TUNE: price 3 proposed (R4).
@@ -1078,13 +1085,13 @@ const NINELIVES_ITEMS = {
     /* ====================== ARCHETYPE BATCH v6.76 =======================
        Engine-implemented since v6.76; gated in v6.80 (a late anchor —
        samesCalled teaches the build). Price is an R4 PROPOSAL, marked TUNE. */
-    // RANK FLOOD: board-wide rank rewrite off a correct Same. No knobs — the
-    // Joker edge cases (Joker on either side ranks piles by the ranked card;
-    // Joker-on-Joker makes Aces) are the mechanic.
-    // TUNE: price 9 proposed (R4) — the flat same-power price point.
+    // RANK FLOOD (v7.15: THIS COLUMN only, was board-wide): the hub's
+    // column's alive tops take the called card's rank off a correct Same. No
+    // knobs — the Joker edge cases (Joker on either side ranks piles by the
+    // ranked card; Joker-on-Joker makes Aces) are the mechanic.
     { id: "rankFlood", unlock: { type: "behavior", stat: "samesCalled", count: 60 }, label: "Rank Flood", icon: "🌊",
       effect: "rankFlood", tier: "uncommon", price: 10,
-      description: "Set the top card of every alive pile to this card's rank — a Joker on either side ranks them by the ranked card; Joker-on-Joker makes Aces" },
+      description: "Set this column's top cards to this card's rank — a Joker on either side ranks them by the ranked card; Joker-on-Joker makes Aces" },
   ],
 
   /* --------------------------------------------------------------------
@@ -1250,7 +1257,7 @@ const NINELIVES_ITEMS = {
     thirsty: { rewardMult: 2, ambushCards: 18, ambushPiles: 4, ambushBounty: 1, returnChance: 0.25, charity: 3 },
     // DUPLICATE: copy any non-Joker card in your deck, stickers and all, then
     // choose which card the copy REPLACES. The copy carries a curse from the
-    // shared weighted roll (path "duplicate" — mild band only).
+    // shared curse roll (path "duplicate" — its curseExclude set).
     duplicate: {},
     // JOKER FOR PILLARS: every equipped Pillar leaves, a ★ Joker joins the
     // deck. No knobs — the trade IS the knob — but the block stays so the

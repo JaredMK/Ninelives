@@ -73,9 +73,6 @@ public final class DealScene: SKScene {
     /// deal. Set through `setPillars(_:bases:dailySuits:)`; read when a
     /// suitShieldDaily plaque is drawn.
     private var dailySuits: [Int: String]?
-    /// RANK SHIELD (v6.78): the rank label the shield protects this deal —
-    /// one shared rank, drawn on every rankShield plaque.
-    private var rankShieldRank: String?
     /// v7.07: item id → its climb-locked {rank}; Majority Rule's rolled suit.
     private var rankVariants: [String: Int] = [:]
     /// v7.13: Majority Rule's LIVE safe set as a pip string ("♦", "♦♠").
@@ -785,7 +782,6 @@ public final class DealScene: SKScene {
     }
 
     public func setPillars(_ ids: [String?], bases: [String?], dailySuits: [Int: String]? = nil,
-                           rankShieldRank: String? = nil,
                            rankVariants: [String: Int] = [:], majoritySafeSuits: String? = nil) {
         // v7.07 PLAQUE BADGES: every {rank} pillar shows its climb-locked
         // rank and Majority Rule (v7.13) its LIVE safe set — the Rank Shield
@@ -793,14 +789,10 @@ public final class DealScene: SKScene {
         // target.
         self.rankVariants = rankVariants
         self.majoritySafeSuits = majoritySafeSuits
-        // DAILY SUIT (v6.76): the suit each suitShieldDaily pillar shields THIS
+        // SCARCE SUIT (v6.76; v7.15 buries): the suit set each suitScarceBury pillar reads THIS
         // deal, read live off the engine run state by the caller at deal start
         // / redeal (a redeal re-boots and re-calls this — no reset needed).
         self.dailySuits = dailySuits
-        // RANK SHIELD (v6.78): the rank the shield protects this deal, shown
-        // on every rankShield plaque (one shared rank — the most common in
-        // the full deck, picked at Start Run).
-        self.rankShieldRank = rankShieldRank
         pillarBadges.removeAll()   // the rebuild below drops the badge nodes too
         baseBadges.removeAll()
         for (c, node) in pillarPlaques.enumerated() {
@@ -842,7 +834,7 @@ public final class DealScene: SKScene {
         // v7.07: the SAME pip treatment for Scarce Suit's tied SET ("♠♦" →
         // two pips in a row) and for Majority Rule's live safe set (v7.13;
         // no pip while nothing is safe).
-        let suitSet: String? = def.effect == "suitShieldDaily" ? dailySuits?[col]
+        let suitSet: String? = def.effect == "suitScarceBury" ? dailySuits?[col]
                              : (def.effect == "suitMajoritySafe" ? majoritySafeSuits : nil)
         if let suitSet, !suitSet.isEmpty {
             let h = img.size.height
@@ -887,8 +879,9 @@ public final class DealScene: SKScene {
         let lockedRank: String? = rankVariants[def.id].map { r in
             DeckManager.ranks.first { $0.value == r }?.label ?? "\(r)"
         }
-        if let rank = def.effect == "rankShield" ? rankShieldRank
-                      : (def.description.contains("{rank}") ? lockedRank : nil) {
+        // (v7.15: Solo Shield carries no rank badge — it reads every rank's
+        // count live at the landing.)
+        if let rank = def.description.contains("{rank}") ? lockedRank : nil {
             let h = img.size.height
             let halo = (h * 0.46).rounded()
             let cx = img.size.width / 2

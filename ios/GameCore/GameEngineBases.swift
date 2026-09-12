@@ -968,13 +968,15 @@ extension GameEngine {
             result.amount = per * targets.count + hubBonus
 
         case "rankFlood":
-            // RANK FLOOD (v6.76): every ALIVE pile's top takes the CALLED
-            // card's rank, permanently (rankApplied rides the durable
-            // write-back contract a Base's valueApplied uses). The called
-            // card is the hub's top; "a Joker on either side ranks them by
-            // the RANKED card" — the card BENEATH the top is the other side
-            // of the Same — "and Joker-on-Joker makes Aces". Joker/Removal
-            // tops are rankless wildcards and stay untouched.
+            // RANK FLOOD (v6.76; v7.15 THIS COLUMN only): every ALIVE pile's
+            // top in the hub's column takes the CALLED card's rank,
+            // permanently (rankApplied rides the durable write-back contract
+            // a Base's valueApplied uses). The called card is the hub's top;
+            // "a Joker on either side ranks them by the RANKED card" — the
+            // card BENEATH the top is the other side of the Same — "and
+            // Joker-on-Joker makes Aces". Joker/Removal tops are rankless
+            // wildcards and stay untouched. Column-agnostic runs (no
+            // pileColumns) flood every alive pile, as before.
             let hubCards = board.piles[hub].cards
             let topCard = hubCards.last
             let beneath = hubCards.count >= 2 ? hubCards[hubCards.count - 2] : nil
@@ -989,7 +991,8 @@ extension GameEngine {
             let rk = DeckManager.ranks.first { $0.value == rank }
             var hit: [Int] = []
             var applied: [(cardId: Int, value: Int)] = []
-            for j in powerPiles("alive") {
+            let hubCol = run.pileColumns?[hub]
+            for j in powerPiles("alive") where hubCol == nil || run.pileColumns?[j] == hubCol {
                 guard let t = board.top(j), !t.joker, !t.blank else { continue }
                 t.value = rank
                 if let rk { t.label = rk.label }

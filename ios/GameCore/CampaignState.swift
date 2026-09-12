@@ -284,16 +284,6 @@ public final class CampaignState {
         return roll
     }
 
-    /// RANK SHIELD (dynamic, v6.78): adopt the deal engine's protected-rank
-    /// pick as the climb's INCUMBENT — the "most common longest" rank the
-    /// next deal's tie rule leans on. Rides the existing `shopRolls`
-    /// persistence, so old saves' shop-rolled rank simply seeds the first
-    /// incumbency. No-op when no pick was made (no Rank Shield equipped).
-    public func adoptRankShieldPick(_ roll: ShopRoll?) {
-        guard let roll, roll.rank != nil else { return }
-        shopRolls["rankShield"] = roll
-    }
-
     /// The rank the FULL owned deck holds the most copies of, ties → the
     /// LOWEST rank (the Chorus rule). Nil on an empty/rankless deck.
     /// Recomputed live — Transmute's shelf text and its buy both read the
@@ -324,15 +314,14 @@ public final class CampaignState {
                      .replacingOccurrences(of: "{color}", with: v)
         }
         // COMPOSITION-DRIVEN {rank} (v6.78): Transmute names the full
-        // deck's LIVE most common rank; Rank Shield names the rank it
-        // protects — the climb's incumbent when one exists, else the live
-        // leader it would protect at the next deal's start. v6.98: the Rank
-        // Focus bench (most-held-rank triggers) names the same live leader.
-        let rankLiveEffects: Set<String> = ["transmute", "rankShield", "chorus",
+        // deck's LIVE most common rank. v6.98: the Rank Focus bench
+        // (most-held-rank triggers) names the same live leader. (v7.15: Solo
+        // Shield carries no template — it reads a rank's count at the landing.)
+        let rankLiveEffects: Set<String> = ["transmute", "chorus",
                                             "heartZeroRanksCoin", "mostHeldRankBury", "mostHeldRankTell"]
         if let eff = def.effect, rankLiveEffects.contains(eff),
            out.contains("{rank}") {
-            let r = (def.effect == "rankShield" ? shopRolls[def.id]?.rank : nil) ?? mostCommonRank()
+            let r = mostCommonRank()
             if let r, let label = DeckManager.ranks.first(where: { $0.value == r })?.label {
                 out = out.replacingOccurrences(of: "{rank}", with: label)
             }
@@ -798,6 +787,44 @@ public final class CampaignState {
     }
     public func setDebugSmallRevealedPacks(_ on: Bool) {
         saveStore.setPref("debugSmallRevealedPacks", on ? "1" : "0")
+    }
+
+    // MARK: - v7.15 DEBUG: mystery reveal
+
+    /// v7.15 DEBUG EXPERIMENT — with the toggle on, HALF the mystery nodes
+    /// show WHICH character holds them right on the map (the character's card
+    /// over the "?"). OFF by default (pref "debugMysteryReveal" == "1" turns
+    /// it on). Which nodes reveal is a per-node keyed substream off the run
+    /// seed, so the same climb reveals the same nodes after a reload.
+    public func debugMysteryRevealOn() -> Bool {
+        saveStore.pref("debugMysteryReveal") == "1"
+    }
+    public func setDebugMysteryReveal(_ on: Bool) {
+        saveStore.setPref("debugMysteryReveal", on ? "1" : "0")
+    }
+
+    /// The revealed character for a mystery node — "joker" / "queen" / "two"
+    /// — or nil (toggle off, not a mystery, or this node keeps its secret).
+    /// PURE: a read the map can call on every render.
+    public func mysteryRevealCharacter(_ node: MapNode) -> String? {
+        guard node.type == "mystery", debugMysteryRevealOn() else { return nil }
+        guard rrng(.s("mysteryreveal"), .n(node.id)).next() < 0.5 else { return nil }
+        return mysteryCharacter(node.id)
+    }
+
+    /// WHO would take mystery node `nodeId` if you walked onto it now — the
+    /// same seeded rolls the arrival runs (the Old Joker's takeover on his
+    /// stream, then the Queen/Two split), read WITHOUT side effects. Debug
+    /// arming answers first (an armed Joker key takes the node; an armed
+    /// mystery key names its pool). A Bouncer-warded Two is still the Two —
+    /// he shows up and is turned away.
+    public func mysteryCharacter(_ nodeId: Int) -> String {
+        if debugForcedJokerKey != nil { return "joker" }
+        if let forced = debugForcedMysteryKey {
+            return MysteryConfig.queenKeys.contains(forced) ? "queen" : "two"
+        }
+        if rollOldJoker(nodeId) != nil { return "joker" }
+        return MysteryConfig.queenKeys.contains(rollMysteryEvent(nodeId)) ? "queen" : "two"
     }
 
     /// v7.09 LIVE VALUE PREVIEWS — the UI appends these to an item's help so

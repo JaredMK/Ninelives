@@ -209,7 +209,7 @@
       "icon": "🪬",
       "kind": "behavior",
       "behavior": "suitImmunity",
-      "tier": "uncommon",
+      "tier": "rare",
       "price": 3,
       "killCurse": true,
       "description": "If another pile shows this suit → safe\nIf this card kills its pile → this becomes a curse"
@@ -799,7 +799,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 10,
+      "curseWeight": 1,
       "description": "Cursed. −3 coins"
     },
     {
@@ -812,7 +812,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 10,
+      "curseWeight": 1,
       "description": "Cursed. Counts −1 toward pile size"
     },
     {
@@ -824,7 +824,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 10,
+      "curseWeight": 1,
       "description": "Cursed. While top card → Same cannot be called on this pile"
     },
     {
@@ -836,7 +836,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 6,
+      "curseWeight": 1,
       "description": "Cursed. While top card → Higher cannot be called on this pile"
     },
     {
@@ -848,7 +848,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 6,
+      "curseWeight": 1,
       "description": "Cursed. While top card → Lower cannot be called on this pile"
     },
     {
@@ -860,7 +860,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 8,
+      "curseWeight": 1,
       "description": "Cursed. On landing → the pile's bottom card returns to the deck"
     },
     {
@@ -872,7 +872,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 6,
+      "curseWeight": 1,
       "description": "Cursed. Reset bonus coins earned this deal to 0"
     },
     {
@@ -884,7 +884,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 6,
+      "curseWeight": 1,
       "description": "Cursed. Drain the Same Shield"
     },
     {
@@ -896,7 +896,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 5,
+      "curseWeight": 1,
       "curseExclude": [
         "duplicate"
       ],
@@ -911,7 +911,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 5,
+      "curseWeight": 1,
       "curseExclude": [
         "duplicate"
       ],
@@ -926,7 +926,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 5,
+      "curseWeight": 1,
       "curseExclude": [
         "duplicate"
       ],
@@ -941,7 +941,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 5,
+      "curseWeight": 1,
       "curseExclude": [
         "duplicate"
       ],
@@ -956,7 +956,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 5,
+      "curseWeight": 1,
       "curseExclude": [
         "duplicate"
       ],
@@ -972,7 +972,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 5,
+      "curseWeight": 1,
       "curseExclude": [
         "duplicate"
       ],
@@ -988,7 +988,7 @@
       "tier": "common",
       "price": 0,
       "cursed": true,
-      "curseWeight": 20,
+      "curseWeight": 1,
       "curseExclude": [
         "purge",
         "duplicate",
@@ -1641,11 +1641,12 @@
       },
       "label": "Rank Gap",
       "icon": "🕳️",
-      "kind": "guess",
-      "effect": "rankGapSafe",
+      "kind": "live",
+      "effect": "rankGapBury",
+      "digCount": 1,
       "tier": "uncommon",
       "price": 6,
-      "description": "If a card lands in this column and your full deck holds zero copies of the rank above or below it → it is safe"
+      "description": "If a card lands in this column and your full deck holds zero copies of the rank above or below it → bury 1 card under that pile"
     },
     {
       "id": "diamondZeroRanksSize",
@@ -1689,11 +1690,11 @@
       },
       "label": "Royal Sanctuary",
       "icon": "🏰",
-      "kind": "guess",
-      "effect": "royalSafeNoTwos",
+      "kind": "live",
+      "effect": "royalTellNoTwos",
       "tier": "uncommon",
       "price": 6,
-      "description": "If your full deck has no 2s → royals (J/Q/K) are always safe in this column"
+      "description": "If your full deck has no 2s → when a royal (J/Q/K) lands in this column it shows a tell"
     },
     {
       "id": "absentSuitClubBury",
@@ -1838,23 +1839,24 @@
     },
     {
       "id": "rankShield",
-      "label": "Rank Shield",
+      "label": "Solo Shield",
       "icon": "🔰",
       "kind": "guess",
       "effect": "rankShield",
       "tier": "uncommon",
       "price": 6,
-      "description": "The most common rank in your full deck ({rank}) is always safe in this column"
+      "description": "If your full deck holds only 1 card of a rank → that rank is safe when it lands in this column"
     },
     {
       "id": "suitShield",
       "label": "Scarce Suit",
       "icon": "📉",
-      "kind": "guess",
-      "effect": "suitShieldDaily",
+      "kind": "live",
+      "effect": "suitScarceBury",
+      "digCount": 1,
       "tier": "uncommon",
       "price": 6,
-      "description": "The suit your full deck holds the fewest of is safe when it lands in this column (ties → every tied suit)"
+      "description": "The suit your full deck holds the fewest of buries 1 card under the pile it lands on in this column (ties → every tied suit)"
     },
     {
       "id": "purgeFlatFive",
@@ -1895,11 +1897,11 @@
       "label": "Pauper's Heart",
       "icon": "❤️‍🩹",
       "kind": "live",
-      "effect": "pauperHeartSafe",
+      "effect": "pauperHeartTell",
       "purseBelow": 10,
       "tier": "uncommon",
       "price": 6,
-      "description": "If purse <10 coins → when a ♥ lands in this column it is safe\nIf 0 coins → peek next card"
+      "description": "If purse <10 coins → when a ♥ lands in this column it shows a tell\nIf 0 coins → peek next card"
     },
     {
       "id": "pauperDiamond",
@@ -2597,7 +2599,7 @@
       "effect": "rankFlood",
       "tier": "uncommon",
       "price": 10,
-      "description": "Set the top card of every alive pile to this card's rank — a Joker on either side ranks them by the ranked card; Joker-on-Joker makes Aces"
+      "description": "Set this column's top cards to this card's rank — a Joker on either side ranks them by the ranked card; Joker-on-Joker makes Aces"
     }
   ],
   "packStickerOdds": [

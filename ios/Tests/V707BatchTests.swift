@@ -162,22 +162,22 @@ final class V707BatchTests: XCTestCase {
 
     // MARK: - 5. Scarce Suit: ties → every tied suit is safe
 
-    func testScarceSuitTiesShieldEveryTiedSuit() {
+    func testScarceSuitTiesQualifyEveryTiedSuit() {
         // Full deck ♠2 ♥1 ♦2 ♣1 → ♥ and ♣ tie for fewest.
         let e = IV.engine(tops: [spec(1, 9, "♠"), spec(2, 6, "♠"), spec(3, 7, "♥")],
                           deckOrder: [spec(50, 2, "♣"), spec(51, 9, "♦"), spec(52, 9, "♦")],
                           pillars: ["suitShield", nil, nil])
         XCTAssertEqual(Set((e.run.dailySuits?[0] ?? "").map(String.init)), ["♥", "♣"],
-                       "both tied suits are shielded")
-        e.guess(0, .higher)   // 2♣ on 9♠: wrong — but ♣ is a scarce suit → safe
-        XCTAssertTrue(e.board.isActive(0), "a tied scarce suit is safe in the column")
-        // Same composition, a ♦ carrier: not scarce → the wrong call kills.
+                       "both tied suits qualify")
+        e.guess(0, .lower)   // 2♣ on 9♠: correct — ♣ is a scarce suit → buries 1 (v7.15)
+        XCTAssertEqual(e.board.piles[0].cards.count, 3, "the landing plus 1 buried under the pile")
+        // Same composition, a ♦ carrier: not scarce → a plain landing.
         let d = IV.engine(tops: [spec(1, 9, "♠"), spec(2, 6, "♠"), spec(3, 7, "♥")],
                           deckOrder: [spec(50, 2, "♦"), spec(51, 9, "♦"), spec(52, 9, "♣")],
                           pillars: ["suitShield", nil, nil])
         XCTAssertEqual(Set((d.run.dailySuits?[0] ?? "").map(String.init)), ["♥", "♣"])
-        d.guess(0, .higher)
-        XCTAssertFalse(d.board.isActive(0), "a non-scarce suit gets no shield")
+        d.guess(0, .lower)
+        XCTAssertEqual(d.board.piles[0].cards.count, 2, "a non-scarce suit buries nothing")
     }
 
     // MARK: - 8. Debug: small, fully revealed packs

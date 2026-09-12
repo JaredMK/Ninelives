@@ -12,9 +12,11 @@ extension GameEngine {
     /// Same is promoted to a FULL correct Same by the caller, so it charges
     /// the Same Shield, fires the equipped Same-Power and counts as a correct
     /// Same in the stats. The `sameSuit` tolerance additionally shields ANY
-    /// call on a same-suit landing, not just a Same call. The shield pillars (Royal Sanctuary,
-    /// Rank Shield, Majority Rule, Daily Suit) read their composition
-    /// conditions against the FULL deck, live, here (R3).
+    /// call on a same-suit landing, not just a Same call. The shield pillars
+    /// (Solo Shield, Majority Rule) read their composition conditions against
+    /// the FULL deck, live, here (R3). v7.15: Royal Sanctuary, Scarce Suit,
+    /// Pauper's Heart and Rank Gap left this chain — they are live landing
+    /// effects now (tells and buries), in maybeLivePillarExtras.
     func landingSave(pillar: ItemDef, g: Guess, current: LiveCard, drawn: LiveCard, col: Int) -> String? {
         switch pillar.effect {
         case "sameTolerance":
@@ -37,15 +39,17 @@ extension GameEngine {
             default: return nil
             }
             return "sameTolerance"
-        case "royalSafeNoTwos":
-            // ROYAL SANCTUARY: no 2s anywhere in the full deck → a royal
-            // (J/Q/K) landing in this column is always safe.
-            guard (11...13).contains(drawn.value),
-                  (fullDeckRankCounts()[minRank] ?? 0) == 0 else { return nil }
-            return "royalSafeNoTwos"
         case "rankShield":
-            // RANK SHIELD: the shop-rolled rank landing here is always safe.
-            guard let rank = run.shopRolls[pillar.id]?.rank, drawn.value == rank else { return nil }
+            // SOLO SHIELD (v7.15, id/key unchanged): a rank the FULL deck holds
+            // exactly ONE of — read live at the landing — is safe here. The
+            // landing card IS that one copy, so the read is "no OTHER card of
+            // this rank": the campaign's full-deck hook still lists the
+            // in-flight card, the bare board+pile fallback no longer does,
+            // and excluding it by id makes both agree. Jokers/Blanks are
+            // rankless.
+            guard !drawn.joker, !drawn.blank else { return nil }
+            let others = fullDeckCards().filter { $0.id != drawn.id && !$0.joker && !$0.blank && $0.value == drawn.value }
+            guard others.isEmpty else { return nil }
             return "rankShield"
         case "suitMajoritySafe":
             // MAJORITY RULE (v7.13): a suit the full deck holds NONE of makes
@@ -57,35 +61,23 @@ extension GameEngine {
             guard !drawn.joker, !drawn.blank,
                   majorityRuleSafeSuits().contains(where: { matchesSuit(drawn, $0) }) else { return nil }
             return "suitMajoritySafe"
-        case "suitShieldDaily":
-            // SCARCE SUIT: the deal's scarce suit SET (v7.07: ties → several,
-            // joined "♠♦") is safe when ANY of them lands in this column.
-            guard let set = run.dailySuits?[col],
-                  set.contains(where: { matchesSuit(drawn, String($0)) }) else { return nil }
-            return "suitShieldDaily"
-        case "pauperHeartSafe":
-            // PAUPER'S HEART (v6.98): a ♥ landing is safe while the purse is
-            // under the ceiling — read LIVE, the family rule. (The flat-broke
-            // peek rides the correct-landing extras, not the save.)
-            guard matchesSuit(drawn, "♥"), purseBelow(pillar) else { return nil }
-            return "pauperHeartSafe"
-        case "rankGapSafe":
-            // RANK GAP (v6.98): safe when the full deck holds ZERO copies of
-            // the rank ABOVE or BELOW the landing card. EDGE RULE (documented
-            // in items.js): the rank line does NOT wrap and a non-existent
-            // boundary neighbour is NOT "absent" — a 2 qualifies only via its
-            // 3s, an Ace only via its Kings. Jokers/Blanks are rankless and
-            // never qualify.
-            guard !drawn.joker, !drawn.blank else { return nil }
-            let counts = fullDeckRankCounts()
-            let above = drawn.value + 1, below = drawn.value - 1
-            let gapAbove = above <= maxRank && (counts[above] ?? 0) == 0
-            let gapBelow = below >= minRank && (counts[below] ?? 0) == 0
-            guard gapAbove || gapBelow else { return nil }
-            return "rankGapSafe"
         default:
             return nil
         }
+    }
+
+    /// RANK GAP's read (v6.98; v7.15 a bury trigger): does the full deck hold
+    /// ZERO copies of the rank ABOVE or BELOW `card`? EDGE RULE (documented
+    /// in items.js): the rank line does NOT wrap and a non-existent boundary
+    /// neighbour is NOT "absent" — a 2 qualifies only via its 3s, an Ace only
+    /// via its Kings. Jokers/Blanks are rankless and never qualify.
+    func rankGapOpen(_ card: LiveCard) -> Bool {
+        guard !card.joker, !card.blank else { return false }
+        let counts = fullDeckRankCounts()
+        let above = card.value + 1, below = card.value - 1
+        let gapAbove = above <= maxRank && (counts[above] ?? 0) == 0
+        let gapBelow = below >= minRank && (counts[below] ?? 0) == 0
+        return gapAbove || gapBelow
     }
 
     // MARK: - Conditional stickers (v6.85)
@@ -334,15 +326,50 @@ extension GameEngine {
             recT("pillar", pillar.id, pillar.label, ["buried": Double(nb), "peeks": 1])
             logLine("\(pillar.label): a cursed landing — buried \(nb), peeking the next card")
 
-        case "pauperHeartSafe" where matchesSuit(drawn, "♥") && purseBroke():
-            // PAUPER'S HEART (v6.98): the SAFE half lives in landingSave —
-            // this is the deeper tier: a flat-broke purse (exactly 0) also
-            // peeks the next card on the ♥ landing. The v6.96 tell key
-            // retired with the tell.
-            run.revealNextActive = true
-            firePillar(col, "pauperHeartSafe", pillar.label, 0)
-            recT("pillar", pillar.id, pillar.label, ["peeks": 1])
-            logLine("\(pillar.label): flat broke — peeking the next card")
+        case "pauperHeartTell" where matchesSuit(drawn, "♥") && purseBelow(pillar):
+            // PAUPER'S HEART (v7.15): a ♥ landing while under the ceiling arms
+            // a TELL on its pile (Pauper's Spade's shape); flat broke (exactly
+            // 0) ALSO peeks the next card. The v6.98 landing shield is gone.
+            run.tellPiles.insert(index)
+            var values: [String: Double] = ["tells": 1]
+            if purseBroke() {
+                run.revealNextActive = true
+                values["peeks"] = 1
+                logLine("\(pillar.label): flat broke — a tell arms on pile \(index + 1) and the next card peeks")
+            } else {
+                logLine("\(pillar.label): a tell arms on pile \(index + 1)")
+            }
+            firePillar(col, "pauperHeartTell", pillar.label, 0)
+            recT("pillar", pillar.id, pillar.label, values)
+
+        case "royalTellNoTwos" where (11...13).contains(v) && (fullDeckRankCounts()[minRank] ?? 0) == 0:
+            // ROYAL SANCTUARY (v7.15): no 2s anywhere in the full deck → a
+            // royal (J/Q/K) landing here arms a TELL on its pile. The v6.76
+            // landing shield is gone.
+            run.tellPiles.insert(index)
+            firePillar(col, "royalTellNoTwos", pillar.label, 0)
+            recT("pillar", pillar.id, pillar.label, ["tells": 1])
+            logLine("\(pillar.label): no 2s held — a tell arms on pile \(index + 1)")
+
+        case "rankGapBury" where rankGapOpen(drawn):
+            // RANK GAP (v7.15): a landing whose rank above or below is absent
+            // from the full deck (rankGapOpen's no-wrap rule) buries digCount
+            // under its pile. The v6.98 landing shield is gone.
+            let nb = buryTribute(index, pillar.int("digCount", 1), pillar.label)
+            if nb > 0 {
+                firePillar(col, "rankGapBury", pillar.label, 0)
+                recT("pillar", pillar.id, pillar.label, ["buried": Double(nb)])
+            }
+
+        case "suitScarceBury" where (run.dailySuits?[col] ?? "").contains(where: { matchesSuit(drawn, String($0)) }):
+            // SCARCE SUIT (v7.15): a landing of the deal's scarce suit SET
+            // (v7.07 ties → several, joined "♠♦", read at Start Run) buries
+            // digCount under its pile. The v6.81 landing shield is gone.
+            let nb = buryTribute(index, pillar.int("digCount", 1), pillar.label)
+            if nb > 0 {
+                firePillar(col, "suitScarceBury", pillar.label, 0)
+                recT("pillar", pillar.id, pillar.label, ["buried": Double(nb)])
+            }
 
         case "heartZeroRanksCoin" where drawn.value == mostCopiedRank():
             // EMPTY RANKS COINS (v6.98 retrigger): `value` coins per

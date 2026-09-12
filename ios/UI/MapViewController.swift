@@ -518,6 +518,12 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
     // MARK: - Node art
 
     private func artFor(node n: MapNode, state: MapNodeView.State) -> UIImage {
+        // v7.15 DEBUG (mystery reveal): a revealed "?" wears the character's
+        // own card over the question mark — Just a Two / the Old Joker / the
+        // Beheaded Queen — half the nodes, seeded per node.
+        if n.type == "mystery", let who = campaign.mysteryRevealCharacter(n) {
+            return MapArt.mysteryCardRevealed(open: state == .here, character: who)
+        }
         if campaign.nodeHidden(n.id) || n.type == "mystery" {
             return MapArt.mysteryCard(open: state == .here)
         }

@@ -231,7 +231,7 @@ public final class DealController {
         // rebuilds with the histogram (the badges/LEDs re-sync in refreshAll).
         if case .campaign = mode, engine != nil, campaign.columnPillars.contains("suitMajoritySafe") {
             scene.setPillars(campaign.columnPillars, bases: campaign.columnBases,
-                             dailySuits: engine.run.dailySuits, rankShieldRank: rankShieldLabel(),
+                             dailySuits: engine.run.dailySuits,
                              rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
         }
         refreshAll()
@@ -299,7 +299,6 @@ public final class DealController {
         scene.isZen = false
         scene.buildBoard(pileCount: layout.piles, cols: layout.cols)
         scene.setPillars(pillars, bases: bases, dailySuits: engine.run.dailySuits,
-                         rankShieldRank: rankShieldLabel(),
                          rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
         refreshAll()
         startCascade()
@@ -405,10 +404,6 @@ public final class DealController {
             }
             resumeMidDeal = nil
         }
-        // RANK SHIELD (v6.78): adopt the deal's protected-rank pick as the
-        // climb's incumbent (after any snapshot restore, so a resumed deal
-        // adopts its true rank, not a fresh re-roll).
-        if isCampaign { campaign.adoptRankShieldPick(engine.run.shopRolls["rankShield"]) }
         scene.slotsVisible = !isZen   // Zen collapses the artifact slot rows
         scene.isZen = isZen
         // Every boot deals out (first deal AND reshuffle re-deals route
@@ -416,7 +411,6 @@ public final class DealController {
         assistGate.dealOutStarted()
         scene.buildBoard(pileCount: layout.piles, cols: layout.cols)
         scene.setPillars(pillars, bases: bases, dailySuits: engine.run.dailySuits,
-                         rankShieldRank: rankShieldLabel(),
                          rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
         refreshAll()
         onCheckpoint?(self)   // "run" durability point: a kill now resumes this deal
@@ -692,7 +686,6 @@ public final class DealController {
                 self.scene.setPillars(self.isZen ? [] : self.campaign.columnPillars,
                                       bases: self.isZen ? [] : self.campaign.columnBases,
                                       dailySuits: self.engine?.run.dailySuits ?? nil,
-                                      rankShieldRank: self.rankShieldLabel(),
                                       rankVariants: self.plaqueRankVariants(), majoritySafeSuits: self.plaqueMajoritySafeSuits())
                 done()
             }
@@ -1118,8 +1111,7 @@ public final class DealController {
                 if let old = res.demolishedPillar { _ = campaign.discardPillarFromInventory(old) }
                 scene.setPillars(campaign.columnPillars, bases: campaign.columnBases,
                                  dailySuits: engine?.run.dailySuits ?? nil,
-                                 rankShieldRank: rankShieldLabel(),
-                         rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
+                                 rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
             }
         case "shuffleColumn", "evenOut":
             // A column being reshuffled is still a SHUFFLE — the riffle's
@@ -1192,8 +1184,7 @@ public final class DealController {
                 }
                 scene.setPillars(campaign.columnPillars, bases: campaign.columnBases,
                                  dailySuits: engine?.run.dailySuits ?? nil,
-                                 rankShieldRank: rankShieldLabel(),
-                         rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
+                                 rankVariants: plaqueRankVariants(), majoritySafeSuits: plaqueMajoritySafeSuits())
             }
             if let target = res.index {
                 Sound.shared.bury()
@@ -2088,10 +2079,11 @@ public final class DealController {
         // v7.09: the live payout preview (Flat Purge / Bulk Rate / Rare
         // Hunter); v7.13: Majority Rule's live missing→safe readout too.
         if let preview = campaign.pillarLivePreview(def) { body += "\n\(preview)" }
-        if def.effect == "suitShieldDaily", let set = engine?.run.dailySuits?[col], !set.isEmpty {
-            // v7.07: ties → every tied suit is safe, and the hold names them all.
+        if def.effect == "suitScarceBury", let set = engine?.run.dailySuits?[col], !set.isEmpty {
+            // v7.07: ties → every tied suit qualifies, and the hold names them
+            // all. v7.15: the suit buries now, it no longer shields.
             let suits = set.map(String.init)
-            body += "\nThis deal shields \(suits.joined(separator: " and "))."
+            body += "\nThis deal buries for \(suits.joined(separator: " and "))."
         }
         return (def.label, body)
     }
@@ -2188,13 +2180,6 @@ public final class DealController {
         // revive offer survives the kill too.
         if let col = pendingReviveCol { blob["uiPendingReviveCol"] = .number(Double(col)) }
         sink(blob)
-    }
-
-    /// RANK SHIELD (v6.78): the label of the rank the shield protects this
-    /// deal — read off the engine's per-deal pick; nil when none was made.
-    private func rankShieldLabel() -> String? {
-        guard let r = engine?.run.shopRolls["rankShield"]?.rank else { return nil }
-        return DeckManager.ranks.first { $0.value == r }?.label
     }
 
     /// A Base description with LIVE template values (v6.89): Chorus's

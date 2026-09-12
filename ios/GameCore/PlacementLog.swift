@@ -170,14 +170,14 @@ public enum PlacementLog {
     /// Rank-keyed equipped effects: the item's behavior depends on card RANKS,
     /// so a rank sticker's home (or a card's rank) interacts with it.
     private static let rankEffects: Set<String> = [
-        "rankShield", "startPileSizeEight", "eightTell", "royalSafeNoTwos",
+        "rankShield", "startPileSizeEight", "eightTell", "royalTellNoTwos", "rankGapBury",
         "rankBury", "rankCoin", "prime", "wildAces", "purgeRank", "chorus",
         "rankFlood", "setValue", "clubZeroRanksBury", "diamondDupeSize",
         "highestHeart", "queensEye", "heartZeroRanksCoin", "diamondZeroRanksSize",
     ]
     /// Suit-keyed equipped effects (plus any def carrying a `suit` field).
     private static let suitEffects: Set<String> = [
-        "suitShieldDaily", "suitMajoritySafe", "absentSuitClubBury",
+        "suitScarceBury", "suitMajoritySafe", "absentSuitClubBury",
         "heavyDiamond", "diamondAnchor", "diamondDistribution",
         "diamondDupeSize", "shuffler", "clubTribute", "clubThin",
         "clubZeroRanksBury", "excavator", "highestHeart", "heartPiles",

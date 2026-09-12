@@ -203,15 +203,17 @@ final class V714BatchTests: XCTestCase {
         XCTAssertEqual(CardRules.callBlocks(on: e.board.piles[0].cards[0]), [.same, .higher])
     }
 
-    func testTheBlocksAreMildBandCursesAtWeightSix() {
+    func testTheBlocksRollLikeEveryOtherCurse() {
+        // v7.15: the flat pool — every curse weighs 1; the Blocks carry no
+        // pathway exclusion, so every pathway can hand them out.
         for id in ["blockHigher", "blockLower"] {
             let def = data.stickerTypes.get(id)!
-            XCTAssertTrue(def.cursed); XCTAssertEqual(def.curseWeight, 6, "\(id): below Mute's 10")
-            XCTAssertTrue(def.curseExclude.isEmpty, "\(id): mild band — no pathway exclusion")
+            XCTAssertTrue(def.cursed); XCTAssertEqual(def.curseWeight, 1, "\(id): the flat weight")
+            XCTAssertTrue(def.curseExclude.isEmpty, "\(id): no pathway exclusion")
             XCTAssertTrue(data.stickerTypes.cursePool(path: "sticker").contains { $0.id == id })
             XCTAssertTrue(data.stickerTypes.cursePool(path: "mystery").contains { $0.id == id })
             XCTAssertTrue(def.description.hasPrefix("Cursed. While top card →"), def.description)
         }
-        XCTAssertEqual(data.stickerTypes.get("mute")?.curseWeight, 10, "Mute unchanged")
+        XCTAssertEqual(data.stickerTypes.get("mute")?.curseWeight, 1, "Mute weighs the same")
     }
 }

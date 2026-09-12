@@ -438,6 +438,20 @@ final class DebugPanelViewController: UIViewController, UIGestureRecognizerDeleg
                     : "small revealed packs off")
                 self.build()
             },
+            // v7.15 — MYSTERY REVEAL experiment: half the ? nodes show which
+            // character holds them (Just a Two / Old Joker / Beheaded Queen),
+            // seeded per node. Persisted (ninelives.pref.debugMysteryReveal);
+            // OFF by default; the map re-renders on its next show.
+            Btn("mystery reveal: \(flow.campaign.debugMysteryRevealOn() ? "on" : "off")",
+                role: flow.campaign.debugMysteryRevealOn() ? .charged : .plain) { [weak self] in
+                guard let self else { return }
+                let c = self.flow.campaign
+                c.setDebugMysteryReveal(!c.debugMysteryRevealOn())
+                self.note(c.debugMysteryRevealOn()
+                    ? "mystery reveal on; half the ? nodes show their character from the next map render"
+                    : "mystery reveal off")
+                self.build()
+            },
         ], height: 32)
         y += 6
     }

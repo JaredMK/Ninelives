@@ -59,35 +59,25 @@ final class CurseTests: XCTestCase {
         }
     }
 
-    func testRollCurseFollowsTheHandTunedWeights() {
+    func testRollCurseIsUniformAcrossThePool() {
         let reg = data.stickerTypes
-        // Sweep the [0,1) roll space — the counts must land within 1 sample
-        // of weight/total for every curse (the roll is a straight CDF walk).
+        // v7.15 FLAT POOL: every curse carries the same weight (1), so a
+        // straight CDF sweep of [0,1) lands each within a sample of n/count.
+        // (The v6.48 mild/medium/severe bands are retired; only curseExclude
+        // shapes a pathway.)
         let pool = reg.cursePool(path: "mystery")
-        let total = pool.reduce(0.0) { $0 + $1.curseWeight }
+        XCTAssertEqual(pool.count, 15, "the 13 v6.48 curses + Higher/Lower Block")
+        XCTAssertTrue(pool.allSatisfy { $0.curseWeight == 1 }, "every curse weighs 1")
         let n = 10_000
         var counts: [String: Int] = [:]
         for i in 0..<n {
             let id = reg.rollCurse(path: "mystery", roll: (Double(i) + 0.5) / Double(n))!.id
             counts[id, default: 0] += 1
         }
+        let expected = Double(n) / Double(pool.count)
         for def in pool {
-            let expected = Double(n) * def.curseWeight / total
-            XCTAssertEqual(Double(counts[def.id] ?? 0), expected, accuracy: 2,
-                           "\(def.id): weight \(def.curseWeight) must yield ~\(expected)")
+            XCTAssertEqual(Double(counts[def.id] ?? 0), expected, accuracy: 2, "\(def.id): an equal share")
         }
-        // The band split — read off the registry's own weights, so a curse
-        // added to a band moves it by exactly its weight and nothing else.
-        // v6.48 approved 50/30/20 on a 100 total; v7.14 added Higher/Lower
-        // Block to the mild band at 6 each → 62/30/20 on 112.
-        let mildIds = ["leech", "shrink", "mute", "trapdoor", "spoiler", "drainShield",
-                       "blockHigher", "blockLower"]
-        let mildWeight = pool.filter { mildIds.contains($0.id) }.reduce(0.0) { $0 + $1.curseWeight }
-        let mild = mildIds.compactMap { counts[$0] }.reduce(0, +)
-        XCTAssertEqual(total, 112, "v7.14: the two Blocks at 6 each on the v6.48 hundred")
-        XCTAssertEqual(mildWeight, 62)
-        XCTAssertEqual(Double(mild) / Double(n), mildWeight / total, accuracy: 0.01)
-        XCTAssertEqual(Double(counts["saboteur"] ?? 0) / Double(n), 20 / total, accuracy: 0.01)
     }
 
     // MARK: - Board behaviors

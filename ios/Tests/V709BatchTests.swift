@@ -138,8 +138,8 @@ final class V709BatchTests: XCTestCase {
 
     // MARK: - 8. The feed states outcomes — end to end for the start-run pillars
 
-    func testScarceSuitAndRankShieldReportTheirOutcomeNotTheirFire() {
-        // Scarce Suit: ♥ and ♣ tie for fewest → "will save ♥♣ this deal".
+    func testScarceSuitReportsItsOutcomeAndSoloShieldFiresNoDealStartLine() {
+        // Scarce Suit: ♥ and ♣ tie for fewest → "buries for ♥♣ this deal" (v7.15).
         var captured: [(id: String, label: String, values: [String: Double])] = []
         let e = GameEngine(deckSpecs: [spec(1, 9, "♠"), spec(2, 6, "♠"), spec(3, 7, "♥"),
                                        spec(50, 2, "♣"), spec(51, 9, "♦"), spec(52, 9, "♦")],
@@ -150,11 +150,12 @@ final class V709BatchTests: XCTestCase {
         guard let scarce = captured.first(where: { $0.id == "suitShield" }) else { return XCTFail("no Scarce Suit recT") }
         let line = EventFeed.message(klass: "pillar", id: scarce.id, label: scarce.label, values: scarce.values)
         XCTAssertNotNil(line)
-        XCTAssertTrue(line!.hasPrefix("Scarce Suit will save "), "states the outcome — got \(line!)")
+        XCTAssertTrue(line!.hasPrefix("Scarce Suit buries for "), "states the outcome — got \(line!)")
         XCTAssertTrue(line!.hasSuffix(" this deal"))
         XCTAssertFalse(line!.contains("fired"))
         for s in ["♥", "♣"] { XCTAssertTrue(line!.contains(s), "names \(s)") }
-        // Rank Shield: 9s lead → "will save 9 this deal".
+        // Solo Shield (v7.15): nothing to announce at Start Run — it reads
+        // each landing live. Its save reports like any pillar save.
         var caught: [(id: String, label: String, values: [String: Double])] = []
         let r = GameEngine(deckSpecs: [spec(1, 9, "♠"), spec(2, 9, "♥"), spec(3, 7, "♦"),
                                        spec(50, 9, "♣"), spec(51, 2, "♦")],
@@ -162,9 +163,9 @@ final class V709BatchTests: XCTestCase {
         r.telemetry = { _, id, label, values in caught.append((id, label, values)) }
         r.start(seedOverride: 7)
         r.startRun(pillars: ["rankShield", nil, nil], bases: [nil, nil, nil], samePower: nil)
-        guard let shield = caught.first(where: { $0.id == "rankShield" }) else { return XCTFail("no Rank Shield recT") }
-        XCTAssertEqual(EventFeed.message(klass: "pillar", id: shield.id, label: shield.label, values: shield.values),
-                       "Rank Shield will save 9 this deal")
+        XCTAssertNil(caught.first { $0.id == "rankShield" }, "no deal-start recT any more")
+        XCTAssertEqual(EventFeed.message(klass: "pillar", id: "rankShield", label: "Solo Shield", values: ["saves": 1]),
+                       "Pile saved by Solo Shield")
     }
 
     func testNoEngineRecTFallsThroughToTheBareFireLine() {

@@ -1,6 +1,6 @@
 {
- "version": "v7.14",
- "generatedAt": "2026-09-11 23:12",
+ "version": "v7.16",
+ "generatedAt": "2026-09-12 19:41",
  "rows": [
   {
    "cls": "Stickers",
@@ -264,7 +264,7 @@
    "effectKey": "suitImmunity",
    "id": "suitImmunity",
    "label": "Guard",
-   "tier": "uncommon",
+   "tier": "rare",
    "price": 3,
    "unlockType": "behavior",
    "unlockStat": "spadesPlayed",
@@ -1359,12 +1359,12 @@
   {
    "cls": "Pillars",
    "inactive": false,
-   "outcome": "Safety & Saves",
+   "outcome": "Bury",
    "outcomeDetail": "neighbour rank at zero",
    "outcomeAlso": [
     "Deck Shaping"
    ],
-   "effectKey": "rankGapSafe",
+   "effectKey": "rankGapBury",
    "id": "rankGapSafe",
    "label": "Rank Gap",
    "tier": "uncommon",
@@ -1377,17 +1377,17 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If a card lands in this column and your full deck holds zero copies of the rank above or below it → it is safe",
+   "description": "If a card lands in this column and your full deck holds zero copies of the rank above or below it → bury 1 card under that pile",
    "flags": "",
    "flagNotes": ""
   },
   {
    "cls": "Pillars",
    "inactive": false,
-   "outcome": "Safety & Saves",
+   "outcome": "Tell",
    "outcomeDetail": "royals, if no 2s in deck",
    "outcomeAlso": [],
-   "effectKey": "royalSafeNoTwos",
+   "effectKey": "royalTellNoTwos",
    "id": "royalSanctuary",
    "label": "Royal Sanctuary",
    "tier": "uncommon",
@@ -1400,7 +1400,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If your full deck has no 2s → royals (J/Q/K) are always safe in this column",
+   "description": "If your full deck has no 2s → when a royal (J/Q/K) lands in this column it shows a tell",
    "flags": "",
    "flagNotes": ""
   },
@@ -1554,11 +1554,11 @@
    "cls": "Pillars",
    "inactive": false,
    "outcome": "Safety & Saves",
-   "outcomeDetail": "deck's commonest rank",
+   "outcomeDetail": "a rank held exactly once",
    "outcomeAlso": [],
    "effectKey": "rankShield",
    "id": "rankShield",
-   "label": "Rank Shield",
+   "label": "Solo Shield",
    "tier": "uncommon",
    "price": 6,
    "unlockType": "",
@@ -1569,17 +1569,17 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "The most common rank in your full deck ({rank}) is always safe in this column",
-   "flags": "TEMPLATE",
-   "flagNotes": "TEMPLATE: {rank} substituted live"
+   "description": "If your full deck holds only 1 card of a rank → that rank is safe when it lands in this column",
+   "flags": "",
+   "flagNotes": ""
   },
   {
    "cls": "Pillars",
    "inactive": false,
-   "outcome": "Safety & Saves",
+   "outcome": "Bury",
    "outcomeDetail": "deck's scarcest suit",
    "outcomeAlso": [],
-   "effectKey": "suitShieldDaily",
+   "effectKey": "suitScarceBury",
    "id": "suitShield",
    "label": "Scarce Suit",
    "tier": "uncommon",
@@ -1592,7 +1592,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "The suit your full deck holds the fewest of is safe when it lands in this column (ties → every tied suit)",
+   "description": "The suit your full deck holds the fewest of buries 1 card under the pile it lands on in this column (ties → every tied suit)",
    "flags": "",
    "flagNotes": ""
   },
@@ -1672,13 +1672,13 @@
   {
    "cls": "Pillars",
    "inactive": false,
-   "outcome": "Safety & Saves",
-   "outcomeDetail": "♥ while broke; flat broke peeks",
+   "outcome": "Tell",
+   "outcomeDetail": "♥ while broke tells; flat broke peeks",
    "outcomeAlso": [
     "Pauper",
     "Peek"
    ],
-   "effectKey": "pauperHeartSafe",
+   "effectKey": "pauperHeartTell",
    "id": "pauperHeart",
    "label": "Pauper's Heart",
    "tier": "uncommon",
@@ -1691,7 +1691,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If purse <10 coins → when a ♥ lands in this column it is safe\nIf 0 coins → peek next card",
+   "description": "If purse <10 coins → when a ♥ lands in this column it shows a tell\nIf 0 coins → peek next card",
    "flags": "",
    "flagNotes": ""
   },
@@ -2696,7 +2696,7 @@
    "cls": "Same-Powers",
    "inactive": false,
    "outcome": "Card Change",
-   "outcomeDetail": "every alive top → the called rank",
+   "outcomeDetail": "this column's tops → the called rank",
    "outcomeAlso": [],
    "effectKey": "rankFlood",
    "id": "rankFlood",
@@ -2711,7 +2711,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Set the top card of every alive pile to this card's rank — a Joker on either side ranks them by the ranked card; Joker-on-Joker makes Aces",
+   "description": "Set this column's top cards to this card's rank — a Joker on either side ranks them by the ranked card; Joker-on-Joker makes Aces",
    "flags": "",
    "flagNotes": ""
   },
