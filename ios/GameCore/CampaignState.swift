@@ -308,7 +308,13 @@ public final class CampaignState {
     /// old order let the generic fallback consume `{rank}` before the shop
     /// lock could name the real value.
     public func itemDescription(_ def: ItemDef) -> String {
-        var out = def.description
+        Keywords.plain(itemDescriptionMarkup(def))
+    }
+
+    /// The same substitution with the keyword MARKUP intact (v7.16) — what
+    /// every rich surface renders through KeywordText.
+    public func itemDescriptionMarkup(_ def: ItemDef) -> String {
+        var out = def.descriptionMarkup
         if let v = samePowerVariant(def.id) {
             out = out.replacingOccurrences(of: "{suit}", with: v)
                      .replacingOccurrences(of: "{color}", with: v)

@@ -595,6 +595,13 @@ public final class DealViewController: UIViewController {
         // informational layer never eats a touch aimed at a live control.
         if scene.isNoticeVisible { scene.dismissNotice() }
 
+        // KEYWORDS (v7.16): a tap on a keyword inside the help body opens its
+        // definition card over the board; the help stays up under it.
+        if scene.isHelpVisible, let hit = scene.helpKeyword(at: p) {
+            KeywordPopup.show(hit.id, from: view, rect: hit.viewRect)
+            return
+        }
+
         // A visible help panel collapses on the next tap — EXCEPT a tap on
         // a live control: a pile re-targets the info (v6.88), and a call
         // button or charged Base plaque FIRES on the first tap instead of

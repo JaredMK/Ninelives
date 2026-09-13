@@ -20,7 +20,8 @@ import GameCore
 /// never clip; hosts with a fixed shell embed it in a scroll view instead.
 enum CardInfo {
 
-    /// One sticker line: bold colored name, then its description.
+    /// One sticker line: bold colored name, then its description — keyword
+    /// MARKUP (v7.16), rendered through KeywordText.
     struct Row {
         let name: String
         let color: UIColor
@@ -69,7 +70,7 @@ enum CardInfo {
             let preview = CampaignState.stickerLandingPreview(def, snowball: c.snowball).map { "\n" + $0 } ?? ""
             return Row(name: def.label,
                        color: def.cursed ? CRT.suitRed : CRT.gold,
-                       desc: def.description + preview + provenance(rec))
+                       desc: def.descriptionMarkup + preview + provenance(rec))
         }
     }
 
@@ -83,7 +84,7 @@ enum CardInfo {
         var rows: [Row] = []
         for t in GameData.shared.stickerTypes.all() {
             guard let n = counts[t.id] else { continue }
-            var desc = t.description
+            var desc = t.descriptionMarkup
             // The live state line, when the sticker type carries one.
             if t.behavior == "suitImmunity", let suit = t.suit {
                 desc += "\nAlways safe when a \(suit) is involved"
@@ -129,7 +130,9 @@ enum CardInfo {
         }
         if let body, !body.isEmpty {
             if needsNewline { out.append(NSAttributedString(string: "\n")) }
-            append(CRTKit.attributed(body, size: descSize, color: CRT.cardFace),
+            // v7.16: body copy and every row carry keyword markup — the
+            // keywords render bold + gold and stay tappable (KeywordLabel).
+            append(KeywordText.attributed(body, size: descSize, color: CRT.cardFace),
                    after: rows.isEmpty ? 0 : 8)
             needsNewline = true
         }
@@ -138,8 +141,8 @@ enum CardInfo {
             let row = NSMutableAttributedString()
             row.append(CRTKit.attributed(r.name, size: nameSize, color: r.color,
                                          bold: true))
-            row.append(CRTKit.attributed("  \(r.desc)", size: descSize,
-                                         color: CRT.cardFace))
+            row.append(KeywordText.attributed("  \(r.desc)", size: descSize,
+                                              color: CRT.cardFace))
             append(row, after: i == rows.count - 1 ? 0 : 6)
             needsNewline = true
         }
@@ -152,7 +155,8 @@ enum CardInfo {
 /// is fixed.
 final class CardInfoView: UIView {
 
-    private let label = UILabel()
+    /// v7.16: a KeywordLabel — a tap on a keyword opens its definition.
+    private let label = KeywordLabel()
     private let alignment: NSTextAlignment
 
     init(alignment: NSTextAlignment = .center) {

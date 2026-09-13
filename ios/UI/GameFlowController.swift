@@ -294,7 +294,7 @@ public final class GameFlowController: UIViewController {
                 .max { $0.description.count < $1.description.count }
             if let def = gated {
                 presentOverlay(PhaseOverlayView.itemUnlock(
-                    title: "Unlocked", body: campaign.itemDescription(def), itemId: def.id,
+                    title: "Unlocked", body: campaign.itemDescriptionMarkup(def), itemId: def.id,
                     hint: campaign.itemUnlocks.hint(for: def)) { [weak self] in self?.dismissOverlay() })
             }
         default:
@@ -1269,7 +1269,7 @@ public final class GameFlowController: UIViewController {
             }
             let overlay = PhaseOverlayView.itemUnlock(
                 title: "\(PhaseOverlayView.itemLabel(u.id)) UNLOCKED",
-                body: PhaseOverlayView.itemDef(u.id).map { campaign.itemDescription($0) } ?? u.hint,
+                body: PhaseOverlayView.itemDef(u.id).map { campaign.itemDescriptionMarkup($0) } ?? u.hint,
                 itemId: u.id, hint: u.hint,
                 onSkipAll: skipAll) { [weak self] in
                 self?.dismissOverlay()
@@ -2407,7 +2407,7 @@ extension GameFlowController: MapScreenDelegate {
                          art: ItemArt.forSlot(kind: kind.rawValue, id: id,
                                               card: nil, deckId: campaign.deckId),
                          name: def?.label ?? id,
-                         desc: def.map { campaign.itemDescription($0) } ?? "")
+                         desc: def.map { campaign.itemDescriptionMarkup($0) } ?? "")
         }
         func coinGotSide(_ amount: Int) -> OldJokerView.CompareSide {
             .init(tag: "GOT", glyph: "◉", name: "+\(amount) coins", desc: "")
@@ -2448,8 +2448,7 @@ extension GameFlowController: MapScreenDelegate {
         var wellCaptions: [(String, String)] = []
         if r.key == "duplicate", let sid = r.leechSticker,
            let def = GameData.shared.stickerTypes.get(sid) {
-            wellCaptions = [(def.label,
-                             def.description.replacingOccurrences(of: "Cursed. ", with: ""))]
+            wellCaptions = [(def.label, Keywords.stripCursedPrefix(def.descriptionMarkup))]
         }
         let view = OldJokerView(title: OldJokerCopy.name,
                                 line: OldJokerCopy.closingLine(for: r),
@@ -2633,8 +2632,8 @@ extension GameFlowController: StoreScreenDelegate, CampaignCheckpointing {
             let name = CRTKit.label(def.label, size: 16, color: CRT.gold)
             name.frame = CGRect(x: x + 80, y: y, width: colW - 92, height: 20)
             panel.addSubview(name)
-            let desc = CRTKit.label(def.description.replacingOccurrences(of: "Cursed. ", with: ""),
-                                    size: 14, color: CRT.muted)
+            let desc = KeywordText.label(Keywords.stripCursedPrefix(def.descriptionMarkup),
+                                         size: 14, color: CRT.muted)
             desc.frame = CGRect(x: x + 80, y: y + 20, width: colW - 92, height: 96)
             panel.addSubview(desc)
             if i % 2 == 1 { y += 126 }

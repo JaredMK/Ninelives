@@ -184,6 +184,7 @@ public final class PhaseOverlayView: UIView {
             var v: UIView? = hit
             while let cur = v {
                 if cur is CurseCardCell { return }   // cell taps are the cell's business
+                if cur is KeywordLabel { return }    // v7.16: a keyword tap opens its definition, not the collapse
                 v = cur.superview
             }
         }
@@ -208,7 +209,7 @@ public final class PhaseOverlayView: UIView {
             title: CardInfo.title(for: cell.card), titleGlow: true,
             rows: cell.curses.map { def in
                 CardInfo.Row(name: def.label, color: CRT.suitRed,
-                             desc: def.description
+                             desc: def.descriptionMarkup
                                 + CardInfo.provenance(onType: def.id, of: cell.card.stickers))
             })
         // TOP, over the panel — the same place every other screen puts
@@ -276,7 +277,7 @@ public final class PhaseOverlayView: UIView {
     }
 
     private func addCentered(_ attr: NSAttributedString, spacingAfter: CGFloat = 8) {
-        let l = UILabel()
+        let l = KeywordLabel()   // v7.16: item copy's keywords open their definition
         l.attributedText = attr
         l.textAlignment = .center
         l.numberOfLines = 0
@@ -963,7 +964,7 @@ public final class PhaseOverlayView: UIView {
         guard let itemId, let def = itemDef(itemId) else {
             // No item context (the 4+ summary pop): the plain pop stays.
             v.addTitle(title, color: CRT.gold, size: 16)
-            v.addCentered(CRTKit.attributed(body, size: 16, color: CRT.cardFace), spacingAfter: 12)
+            v.addCentered(KeywordText.attributed(body, size: 16, color: CRT.cardFace), spacingAfter: 12)
             v.addButton("CONTINUE") { onContinue() }
             if let onSkipAll {
                 v.addButton("SKIP ALL", role: .plain, fontSize: 14) { onSkipAll() }
@@ -1222,7 +1223,7 @@ public final class PhaseOverlayView: UIView {
                 // One caption builder, two groupings: per unique curse (the
                 // Two's reveal) or per afflicted card (the Joker's purge).
                 func addCaption(_ cap: NSAttributedString) {
-                    let label = UILabel()
+                    let label = KeywordLabel()   // v7.16: keywords open their definition
                     label.attributedText = cap
                     label.textAlignment = .center
                     label.numberOfLines = 0
@@ -1241,8 +1242,8 @@ public final class PhaseOverlayView: UIView {
                                                          size: CardInfo.nameSize, color: CRT.gold, display: true))
                             cap.append(CRTKit.attributed(def.label + " · ",
                                                          size: CardInfo.nameSize, color: CRT.suitRed, display: true))
-                            cap.append(CRTKit.attributed(
-                                def.description.replacingOccurrences(of: "Cursed. ", with: "")
+                            cap.append(KeywordText.attributed(
+                                Keywords.stripCursedPrefix(def.descriptionMarkup)
                                     + CardInfo.provenance(onType: def.id, of: pair.card.stickers),
                                 size: CardInfo.descSize, color: CRT.cardFace))
                             addCaption(cap)
@@ -1254,8 +1255,8 @@ public final class PhaseOverlayView: UIView {
                         let cap = NSMutableAttributedString()
                         cap.append(CRTKit.attributed(def.label.uppercased() + " — ",
                                                      size: CardInfo.nameSize, color: CRT.suitRed, display: true))
-                        cap.append(CRTKit.attributed(
-                            def.description.replacingOccurrences(of: "Cursed. ", with: ""),
+                        cap.append(KeywordText.attributed(
+                            Keywords.stripCursedPrefix(def.descriptionMarkup),
                             size: CardInfo.descSize, color: CRT.cardFace))
                         addCaption(cap)
                     }
@@ -1281,8 +1282,8 @@ public final class PhaseOverlayView: UIView {
             t.append(CRTKit.attributed(def.label, size: CardInfo.nameSize,
                                        color: def.cursed ? CRT.suitRed : CRT.gold,
                                        display: true))
-            t.append(CRTKit.attributed("\n\(def.description)", size: CardInfo.descSize,
-                                       color: CRT.cardFace.withAlphaComponent(0.9)))
+            t.append(KeywordText.attributed("\n\(def.descriptionMarkup)", size: CardInfo.descSize,
+                                            color: CRT.cardFace.withAlphaComponent(0.9)))
             subText = t
         } else {
             subText = outcome.desc.isEmpty ? nil

@@ -159,6 +159,9 @@ public struct ItemData: Sendable {
     /// The hard ceiling on stickers per card (items.js `maxStickersPerCard`).
     /// Every grant path checks it; the pickers grey out a full card.
     public let maxStickersPerCard: Int
+    /// v7.16: the item-text keyword vocabulary (items.js `keywords`), also
+    /// installed into `Keywords` at decode.
+    public let keywords: [KeywordDef]
 
     public static let tiers = ["common", "uncommon", "rare"]
     static let suitSymbols = ["♠", "♥", "♦", "♣"]
@@ -173,6 +176,28 @@ public struct ItemData: Sendable {
             throw DataValidationError(file: "[items.js]", problems: ["[items.js] not valid JSON: \(error)"])
         }
         var problems: [String] = []
+
+        // ── keywords (v7.16) — the item-text vocabulary. Installed FIRST so
+        // an ItemDef's plain `description` can resolve a bare `[[id]]` to
+        // its term while the groups below are built.
+        var keywordDefs: [KeywordDef] = []
+        if let list = root["keywords"]?.asArray {
+            var seenKeywords = Set<String>()
+            for (i, v) in list.enumerated() {
+                guard let o = v.asObject,
+                      let id = o["id"]?.asString, !id.isEmpty,
+                      let term = o["term"]?.asString, !term.isEmpty,
+                      let definition = o["definition"]?.asString, !definition.isEmpty else {
+                    problems.append("[items.js] keywords[\(i)]: needs `id`, `term` and `definition` strings")
+                    continue
+                }
+                if !seenKeywords.insert(id).inserted { problems.append("[items.js] keywords '\(id)': duplicate id") }
+                keywordDefs.append(KeywordDef(id: id, term: term, definition: definition))
+            }
+        } else {
+            problems.append("[items.js] keywords: must be an array (the item-text vocabulary)")
+        }
+        Keywords.install(keywordDefs)
 
         // ── group validation (the shared entry shape + per-group `required`) ──
         func checkGroup(_ name: String, _ value: JSONValue?, required: [String]) -> [ItemDef] {
@@ -205,6 +230,10 @@ public struct ItemData: Sendable {
                     bad("`price` must be a non-negative number (got \(price.jsDescription))")
                 }
                 if (entry["description"]?.asString ?? "").isEmpty { bad("missing/invalid `description` (string)") }
+                // v7.16: every keyword the markup names must be in the vocabulary.
+                for kid in Keywords.ids(in: entry["description"]?.asString ?? "") where Keywords.entry(kid) == nil {
+                    bad("description names an unknown keyword [[\(kid)]] — add it to items.js `keywords`")
+                }
                 if let w = entry["weight"], !w.isNull, !(w.asNumber.map { $0 > 0 } ?? false) {
                     bad("`weight` must be a positive number when set")
                 }
@@ -487,6 +516,7 @@ public struct ItemData: Sendable {
                         samePowers: samePowers, packs: packs, store: store,
                         packStickerOdds: packStickerOdds, mystery: mystery,
                         oldJoker: oldJoker, economy: economy,
-                        maxStickersPerCard: Int(root["maxStickersPerCard"]?.asNumber ?? 4))
+                        maxStickersPerCard: Int(root["maxStickersPerCard"]?.asNumber ?? 4),
+                        keywords: keywordDefs)
     }
 }

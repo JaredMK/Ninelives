@@ -68,7 +68,7 @@ public final class CardPickerViewController: UIViewController {
     /// (ItemArt.suitCaption contract) — sticker modes only.
     private var bannerRestriction: UIImageView?
     private let bannerName = UILabel()
-    private let bannerDesc = UILabel()
+    private let bannerDesc = KeywordLabel()   // v7.16: keywords open their definition
     // Composition strip.
     private let histBars = UIView()
     private let legendRow = UIView()
@@ -360,7 +360,7 @@ public final class CardPickerViewController: UIViewController {
                                                       display: true, glow: glow)
         // The description is the thing being explained — label size (16) in
         // full cream, never the dim 14pt footnote it used to be (v6.74).
-        bannerDesc.attributedText = CRTKit.attributed(desc, size: 16, color: CRT.cardFace)
+        bannerDesc.attributedText = KeywordText.attributed(desc, size: 16, color: CRT.cardFace)   // v7.16
     }
 
     private func configureBanner() {
@@ -375,7 +375,7 @@ public final class CardPickerViewController: UIViewController {
                 // The Queen's Imprint picker (v6.64): a "Change to {suit}"
                 // sticker drops its "Change suit to {suit}" description —
                 // it only restated the heading.
-                let desc = queenGrantCopy && def.behavior == "changeSuitTo" ? "" : def.description
+                let desc = queenGrantCopy && def.behavior == "changeSuitTo" ? "" : def.descriptionMarkup
                 // CANONICAL STICKER NAME (v6.72/v6.74): description-sized
                 // (16), BOLD (display face), gold — suit-red for a curse.
                 // Never oversized.

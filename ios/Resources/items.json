@@ -62,6 +62,83 @@
       "rare": 3
     }
   },
+  "keywords": [
+    {
+      "id": "match",
+      "term": "Match",
+      "definition": "Another alive pile's top card shows this card's rank (a rank match) or suit (a suit match) at its landing"
+    },
+    {
+      "id": "cursable",
+      "term": "Cursable",
+      "definition": "If this card's landing kills its pile → the sticker turns into a random curse"
+    },
+    {
+      "id": "fullDeck",
+      "term": "Full deck",
+      "definition": "Every card you own: on the board, in the draw pile, and the cards this deal left out"
+    },
+    {
+      "id": "tell",
+      "term": "Tell",
+      "definition": "The pile shows whether the next card is higher, lower or the same. The next draw anywhere spends it"
+    },
+    {
+      "id": "peek",
+      "term": "Peek",
+      "definition": "The draw pile's next card turns face up until it is drawn"
+    },
+    {
+      "id": "bury",
+      "term": "Bury",
+      "definition": "Cards move from the bottom of the draw pile face down under the pile. They count toward pile size and never come up this deal"
+    },
+    {
+      "id": "purge",
+      "term": "Purge",
+      "definition": "Remove a card from your deck for the rest of the climb. The store's Purge slot sells one; its price climbs per use"
+    },
+    {
+      "id": "mostHeld",
+      "term": "Most-held",
+      "definition": "The rank your full deck has the most copies of (ties → the lowest rank)"
+    },
+    {
+      "id": "emptyRank",
+      "term": "Empty rank",
+      "definition": "A rank your full deck holds no copies of"
+    },
+    {
+      "id": "safe",
+      "term": "Safe",
+      "definition": "A wrong call on this landing does not kill the pile: the card lands and counts as correct"
+    },
+    {
+      "id": "dealEnd",
+      "term": "Deal end",
+      "definition": "Scored when the deal is over, from the piles still alive"
+    },
+    {
+      "id": "broke",
+      "term": "Broke",
+      "definition": "Your purse holds fewer than 10 coins"
+    },
+    {
+      "id": "flatBroke",
+      "term": "Flat broke",
+      "definition": "Your purse holds exactly 0 coins"
+    },
+    {
+      "id": "topCard",
+      "term": "Top card",
+      "definition": "While this card is the top card of its pile"
+    },
+    {
+      "id": "curse",
+      "term": "Curse",
+      "definition": "A sticker that hurts the card carrying it, rolled at random from the curse pool. A curse stays until it is cleansed or the card is purged"
+    }
+  ],
   "stickers": [
     {
       "id": "rankUp",
@@ -196,7 +273,7 @@
       "tier": "common",
       "price": 1,
       "killCurse": true,
-      "description": "If another pile shows this rank → safe\nIf this card kills its pile → this becomes a curse"
+      "description": "[[match|Rank match]] → [[safe]]\n[[cursable]]"
     },
     {
       "id": "suitImmunity",
@@ -212,7 +289,7 @@
       "tier": "rare",
       "price": 3,
       "killCurse": true,
-      "description": "If another pile shows this suit → safe\nIf this card kills its pile → this becomes a curse"
+      "description": "[[match|Suit match]] → [[safe]]\n[[cursable]]"
     },
     {
       "id": "heartGuard",
@@ -233,7 +310,7 @@
       ],
       "tier": "uncommon",
       "price": 5,
-      "description": "Safe if this card lands on a ♥, or a ♥ lands on this card"
+      "description": "[[safe|Safe]] if this card lands on a ♥, or a ♥ lands on this card\n[[cursable]]"
     },
     {
       "id": "diamondGuard",
@@ -254,7 +331,7 @@
       ],
       "tier": "uncommon",
       "price": 5,
-      "description": "Safe if this card lands on a ♦, or a ♦ lands on this card"
+      "description": "[[safe|Safe]] if this card lands on a ♦, or a ♦ lands on this card\n[[cursable]]"
     },
     {
       "id": "clubGuard",
@@ -275,7 +352,7 @@
       ],
       "tier": "uncommon",
       "price": 5,
-      "description": "Safe if this card lands on a ♣, or a ♣ lands on this card"
+      "description": "[[safe|Safe]] if this card lands on a ♣, or a ♣ lands on this card\n[[cursable]]"
     },
     {
       "id": "extraCoin",
@@ -291,7 +368,7 @@
       "value": 1,
       "tier": "uncommon",
       "price": 3,
-      "description": "At deal end if top card → earn coins equal to pile size"
+      "description": "[[dealEnd|At deal end]] if [[topCard|top card]] → earn coins equal to pile size"
     },
     {
       "id": "gainCoin",
@@ -303,7 +380,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "+1 coin\nIf this card kills its pile → this becomes a curse"
+      "description": "+1 coin\n[[cursable]]"
     },
     {
       "id": "anchor",
@@ -313,7 +390,7 @@
       "behavior": "anchor",
       "tier": "common",
       "price": 1,
-      "description": "At deal end if top card → exclude from smallest-pile size"
+      "description": "[[dealEnd|At deal end]] if [[topCard|top card]] → exclude from smallest-pile size"
     },
     {
       "id": "deathBounty",
@@ -341,7 +418,7 @@
       "tier": "uncommon",
       "price": 1,
       "killCurse": true,
-      "description": "If another pile shows this suit → +1 pile size to every pile whose top matches, including this one\nIf this card kills its pile → this becomes a curse"
+      "description": "If another pile shows this suit → +1 pile size to every pile whose top matches, including this one\n[[cursable]]"
     },
     {
       "id": "massive",
@@ -359,7 +436,7 @@
       "tier": "uncommon",
       "price": 2,
       "killCurse": true,
-      "description": "If another pile shows this suit → +2 pile size to every pile whose top matches, including this one\nIf this card kills its pile → this becomes a curse",
+      "description": "If another pile shows this suit → +2 pile size to every pile whose top matches, including this one\n[[cursable]]",
       "suits": [
         "♦"
       ]
@@ -458,7 +535,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Make all pile sizes equal\nIf this card kills its pile → this becomes a curse"
+      "description": "Make all pile sizes equal\n[[cursable]]"
     },
     {
       "id": "quickBury",
@@ -469,7 +546,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Bury 1 card under this pile\nIf this card kills its pile → this becomes a curse"
+      "description": "[[bury|Bury]] 1 under this pile\n[[cursable]]"
     },
     {
       "id": "twinSpark",
@@ -485,7 +562,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Peek next card\nIf this card kills its pile → this becomes a curse"
+      "description": "[[peek|Peek]]\n[[cursable]]"
     },
     {
       "id": "looseChange",
@@ -522,7 +599,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Bury X cards, X = times this card has landed correctly\nIf this card kills its pile → this becomes a curse"
+      "description": "[[bury|Bury]] X, X = times this card has landed correctly\n[[cursable]]"
     },
     {
       "id": "snowballCoins",
@@ -539,7 +616,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "+X coins, X = times this card has landed correctly\nIf this card kills its pile → this becomes a curse"
+      "description": "+X coins, X = times this card has landed correctly\n[[cursable]]"
     },
     {
       "id": "deepPockets",
@@ -575,7 +652,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "If in column with no Pillar → peek next card\nIf this card kills its pile → this becomes a curse"
+      "description": "If in column with no Pillar → [[peek]]\n[[cursable]]"
     },
     {
       "id": "baseScout",
@@ -591,7 +668,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "If in column with no Base → peek next card\nIf this card kills its pile → this becomes a curse"
+      "description": "If in column with no Base → [[peek]]\n[[cursable]]"
     },
     {
       "id": "suitSnob",
@@ -646,7 +723,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Optionally shuffle every pile topped by this suit\nIf this card kills its pile → this becomes a curse"
+      "description": "Optionally shuffle every pile topped by this suit\n[[cursable]]"
     },
     {
       "id": "clubSnob",
@@ -755,7 +832,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "This card shows a tell (higher/lower/same)\nIf this card kills its pile → this becomes a curse"
+      "description": "This card shows a [[tell]]\n[[cursable]]"
     },
     {
       "id": "rechargeSameShield",
@@ -771,7 +848,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Charge Same Shield\nIf this card kills its pile → this becomes a curse"
+      "description": "Charge Same Shield\n[[cursable]]"
     },
     {
       "id": "activateSamePower",
@@ -787,7 +864,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Fire Same-Power\nIf this card kills its pile → this becomes a curse"
+      "description": "Fire Same-Power\n[[cursable]]"
     },
     {
       "id": "leech",
@@ -800,7 +877,7 @@
       "price": 0,
       "cursed": true,
       "curseWeight": 1,
-      "description": "Cursed. −3 coins"
+      "description": "[[curse|Cursed]]. −3 coins"
     },
     {
       "id": "shrink",
@@ -813,7 +890,7 @@
       "price": 0,
       "cursed": true,
       "curseWeight": 1,
-      "description": "Cursed. Counts −1 toward pile size"
+      "description": "[[curse|Cursed]]. Counts −1 toward pile size"
     },
     {
       "id": "mute",
@@ -825,7 +902,7 @@
       "price": 0,
       "cursed": true,
       "curseWeight": 1,
-      "description": "Cursed. While top card → Same cannot be called on this pile"
+      "description": "[[curse|Cursed]]. While [[topCard|top card]] → Same cannot be called on this pile"
     },
     {
       "id": "blockHigher",
@@ -837,7 +914,7 @@
       "price": 0,
       "cursed": true,
       "curseWeight": 1,
-      "description": "Cursed. While top card → Higher cannot be called on this pile"
+      "description": "[[curse|Cursed]]. While [[topCard|top card]] → Higher cannot be called on this pile"
     },
     {
       "id": "blockLower",
@@ -849,7 +926,7 @@
       "price": 0,
       "cursed": true,
       "curseWeight": 1,
-      "description": "Cursed. While top card → Lower cannot be called on this pile"
+      "description": "[[curse|Cursed]]. While [[topCard|top card]] → Lower cannot be called on this pile"
     },
     {
       "id": "trapdoor",
@@ -861,7 +938,7 @@
       "price": 0,
       "cursed": true,
       "curseWeight": 1,
-      "description": "Cursed. On landing → the pile's bottom card returns to the deck"
+      "description": "[[curse|Cursed]]. On landing → the pile's bottom card returns to the deck"
     },
     {
       "id": "spoiler",
@@ -873,7 +950,7 @@
       "price": 0,
       "cursed": true,
       "curseWeight": 1,
-      "description": "Cursed. Reset bonus coins earned this deal to 0"
+      "description": "[[curse|Cursed]]. Reset bonus coins earned this deal to 0"
     },
     {
       "id": "drainShield",
@@ -885,7 +962,7 @@
       "price": 0,
       "cursed": true,
       "curseWeight": 1,
-      "description": "Cursed. Drain the Same Shield"
+      "description": "[[curse|Cursed]]. Drain the Same Shield"
     },
     {
       "id": "flatline",
@@ -900,7 +977,7 @@
       "curseExclude": [
         "duplicate"
       ],
-      "description": "Cursed. While top card → this pile's size is 1"
+      "description": "[[curse|Cursed]]. While [[topCard|top card]] → this pile's size is 1"
     },
     {
       "id": "magnet",
@@ -915,7 +992,7 @@
       "curseExclude": [
         "duplicate"
       ],
-      "description": "Cursed. While top card → your next guess must be played here"
+      "description": "[[curse|Cursed]]. While [[topCard|top card]] → your next guess must be played here"
     },
     {
       "id": "jammer",
@@ -930,7 +1007,7 @@
       "curseExclude": [
         "duplicate"
       ],
-      "description": "Cursed. While top card → the column's Pillar does not work"
+      "description": "[[curse|Cursed]]. While [[topCard|top card]] → the column's Pillar does not work"
     },
     {
       "id": "peeler",
@@ -945,7 +1022,7 @@
       "curseExclude": [
         "duplicate"
       ],
-      "description": "Cursed. A card landing on this card loses its stickers"
+      "description": "[[curse|Cursed]]. A card landing on this card loses its stickers"
     },
     {
       "id": "drainBase",
@@ -960,7 +1037,7 @@
       "curseExclude": [
         "duplicate"
       ],
-      "description": "Cursed. The column's Base is drained"
+      "description": "[[curse|Cursed]]. The column's Base is drained"
     },
     {
       "id": "malfunction",
@@ -976,7 +1053,7 @@
       "curseExclude": [
         "duplicate"
       ],
-      "description": "Cursed. 10% chance to kill the pile even on a correct guess"
+      "description": "[[curse|Cursed]]. 10% chance to kill the pile even on a correct guess"
     },
     {
       "id": "saboteur",
@@ -994,7 +1071,7 @@
         "duplicate",
         "sticker"
       ],
-      "description": "Cursed. 10% chance to destroy the column's Base or Pillar"
+      "description": "[[curse|Cursed]]. 10% chance to destroy the column's Base or Pillar"
     }
   ],
   "pillars": [
@@ -1023,7 +1100,7 @@
       "effect": "columnTieSafe",
       "tier": "uncommon",
       "price": 6,
-      "description": "Any tie is safe in this column"
+      "description": "Any tie is [[safe]] in this column"
     },
     {
       "id": "lastLicks",
@@ -1039,7 +1116,7 @@
       "value": 8,
       "tier": "uncommon",
       "price": 6,
-      "description": "At deal end if no pile in this column survived → +8 coins"
+      "description": "[[dealEnd|At deal end]] if no pile in this column survived → +8 coins"
     },
     {
       "id": "columnGuardian",
@@ -1050,7 +1127,7 @@
       "value": 4,
       "tier": "uncommon",
       "price": 6,
-      "description": "At deal end if every pile in this column survived → +4 coins"
+      "description": "[[dealEnd|At deal end]] if every pile in this column survived → +4 coins"
     },
     {
       "id": "clubTribute",
@@ -1102,7 +1179,7 @@
       "value": 2,
       "tier": "uncommon",
       "price": 6,
-      "description": "At deal end → +2 coins per pile in this column with a ♥"
+      "description": "[[dealEnd|At deal end]] → +2 coins per pile in this column with a ♥"
     },
     {
       "id": "streakBank",
@@ -1136,7 +1213,7 @@
       "digCount": 1,
       "tier": "uncommon",
       "price": 6,
-      "description": "From the 4th consecutive correct guess in this column → bury 1 card per guess — resets on a wrong guess or a guess in another column"
+      "description": "From the 4th consecutive correct guess in this column → [[bury]] 1 per guess — resets on a wrong guess or a guess in another column"
     },
     {
       "id": "streakCoin",
@@ -1192,7 +1269,7 @@
       "perCards": 5,
       "tier": "uncommon",
       "price": 6,
-      "description": "At deal end if only equipped pillar → +1 coin per 5 cards in your full deck"
+      "description": "[[dealEnd|At deal end]] if only equipped pillar → +1 coin per 5 cards in your [[fullDeck|full deck]]"
     },
     {
       "id": "highestEven",
@@ -1225,7 +1302,7 @@
       "digCount": 1,
       "tier": "uncommon",
       "price": 6,
-      "description": "When a card with 2+ stickers lands correctly in this column → bury 1 card under that pile"
+      "description": "When a card with 2+ stickers lands correctly in this column → [[bury]] 1 under that pile"
     },
     {
       "id": "revive",
@@ -1258,7 +1335,7 @@
       "payoutPurge": "price",
       "tier": "uncommon",
       "price": 6,
-      "description": "The store's Purge price climbs +1 per Purge instead of +2\nAt deal end → +X coins, X = the store's current Purge price"
+      "description": "The store's [[purge|Purge]] price climbs +1 per Purge instead of +2\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price"
     },
     {
       "id": "freebie",
@@ -1291,7 +1368,7 @@
       "payoutStickersBought": 1,
       "tier": "uncommon",
       "price": 6,
-      "description": "Rare items appear in the store twice as often\nAt deal end → +1 coin per sticker bought in the shop this climb"
+      "description": "Rare items appear in the store twice as often\n[[dealEnd|At deal end]] → +1 coin per sticker bought in the shop this climb"
     },
     {
       "id": "twoWard",
@@ -1307,7 +1384,7 @@
       "chance": 0.5,
       "tier": "uncommon",
       "price": 6,
-      "description": "50% chance to turn away a Just a Two mystery\n100% if your full deck has no 2s\nWhen a cursed card lands in this column → remove that curse from the card"
+      "description": "50% chance to turn away a Just a Two mystery\n100% if your [[fullDeck|full deck]] has no 2s\nWhen a [[curse|cursed]] card lands in this column → remove that curse from the card"
     },
     {
       "id": "queenFinder",
@@ -1324,7 +1401,7 @@
       "value": 1,
       "tier": "uncommon",
       "price": 6,
-      "description": "+50% chance to find a Beheaded Queen at a mystery node\n100% if Queens are your most-held rank\nWhen a Queen lands in this column → +1 coin"
+      "description": "+50% chance to find a Beheaded Queen at a mystery node\n100% if Queens are your [[mostHeld|most-held]] rank\nWhen a Queen lands in this column → +1 coin"
     },
     {
       "id": "flypaper",
@@ -1356,7 +1433,7 @@
       "digCount": 1,
       "tier": "uncommon",
       "price": 6,
-      "description": "When a {rank} lands in this column → bury 1 card under that pile"
+      "description": "When a {rank} lands in this column → [[bury]] 1 under that pile"
     },
     {
       "id": "crowdFavorite",
@@ -1388,7 +1465,7 @@
       "value": 8,
       "tier": "uncommon",
       "price": 6,
-      "description": "At deal end if only one pile is alive → +8 coins"
+      "description": "[[dealEnd|At deal end]] if only one pile is alive → +8 coins"
     },
     {
       "id": "ditto",
@@ -1443,7 +1520,7 @@
       "effect": "queensEye",
       "tier": "uncommon",
       "price": 6,
-      "description": "When a royal ♠ (J/Q/K) lands in this column → peek next card"
+      "description": "When a royal ♠ (J/Q/K) lands in this column → [[peek]]"
     },
     {
       "id": "royalCourt",
@@ -1504,7 +1581,7 @@
       "effect": "lastRites",
       "tier": "uncommon",
       "price": 6,
-      "description": "When a pile in this column dies → peek next card"
+      "description": "When a pile in this column dies → [[peek]]"
     },
     {
       "id": "static",
@@ -1552,7 +1629,7 @@
       "effect": "diamondAnchor",
       "tier": "uncommon",
       "price": 6,
-      "description": "At deal end → exclude each ♦-topped pile in this column from the smallest-pile score"
+      "description": "[[dealEnd|At deal end]] → exclude each ♦-topped pile in this column from the smallest-pile score"
     },
     {
       "id": "diamondDistribution",
@@ -1584,7 +1661,7 @@
       "effect": "clubZeroRanksBury",
       "tier": "uncommon",
       "price": 6,
-      "description": "When a ♣ lands in this column → bury 1 card under that pile per rank with zero copies in your full deck"
+      "description": "When a ♣ lands in this column → [[bury]] 1 under that pile per [[emptyRank|empty rank]]"
     },
     {
       "id": "heartZeroRanksCoin",
@@ -1600,7 +1677,7 @@
       "value": 2,
       "tier": "uncommon",
       "price": 6,
-      "description": "When your most-held rank ({rank}) lands in this column → +2 coins per rank with zero copies in your full deck"
+      "description": "When your [[mostHeld|most-held]] rank ({rank}) lands in this column → +2 coins per [[emptyRank|empty rank]]"
     },
     {
       "id": "mostHeldRankBury",
@@ -1615,7 +1692,7 @@
       "effect": "mostHeldRankBury",
       "tier": "uncommon",
       "price": 6,
-      "description": "When your most-held rank ({rank}) lands in this column → bury 1 card under that pile per rank with zero copies in your full deck"
+      "description": "When your [[mostHeld|most-held]] rank ({rank}) lands in this column → [[bury]] 1 under that pile per [[emptyRank|empty rank]]"
     },
     {
       "id": "mostHeldRankTell",
@@ -1630,7 +1707,7 @@
       "effect": "mostHeldRankTell",
       "tier": "rare",
       "price": 6,
-      "description": "When your most-held rank ({rank}) lands in this column → it shows a tell"
+      "description": "When your [[mostHeld|most-held]] rank ({rank}) lands in this column → it shows a [[tell]]"
     },
     {
       "id": "rankGapSafe",
@@ -1646,7 +1723,7 @@
       "digCount": 1,
       "tier": "uncommon",
       "price": 6,
-      "description": "If a card lands in this column and your full deck holds zero copies of the rank above or below it → bury 1 card under that pile"
+      "description": "If a card lands in this column and your [[fullDeck|full deck]] holds zero copies of the rank above or below it → [[bury]] 1 under that pile"
     },
     {
       "id": "diamondZeroRanksSize",
@@ -1694,7 +1771,7 @@
       "effect": "royalTellNoTwos",
       "tier": "uncommon",
       "price": 6,
-      "description": "If your full deck has no 2s → when a royal (J/Q/K) lands in this column it shows a tell"
+      "description": "If your [[fullDeck|full deck]] has no 2s → when a royal (J/Q/K) lands in this column it shows a [[tell]]"
     },
     {
       "id": "absentSuitClubBury",
@@ -1730,7 +1807,7 @@
       "storeGate": {
         "mamma": "final"
       },
-      "description": "If a suit is missing from your full deck → its same-color partner is safe when it lands in this column (♥↔♦, ♣↔♠)"
+      "description": "If a suit is missing from your [[fullDeck|full deck]] → its same-color partner is [[safe]] when it lands in this column (♥↔♦, ♣↔♠)"
     },
     {
       "id": "diamondDupeSize",
@@ -1761,7 +1838,7 @@
       "effect": "stickerCurseWard",
       "tier": "uncommon",
       "price": 6,
-      "description": "Stickers in this column never convert into curses"
+      "description": "Stickers in this column never convert into [[curse|curses]]"
     },
     {
       "id": "finalPilePurge",
@@ -1776,7 +1853,7 @@
       "effect": "finalPilePurge",
       "tier": "uncommon",
       "price": 6,
-      "description": "When the last pile in this column dies → permanently purge the card that killed it"
+      "description": "When the last pile in this column dies → [[purge]] the card that killed it"
     },
     {
       "id": "sameTolNear",
@@ -1793,7 +1870,7 @@
       "tol": "near",
       "tier": "uncommon",
       "price": 6,
-      "description": "Same calls are safe on cards ±1 in value in this column — a survived Same counts as a full correct Same (charges the Same Shield, fires your Same-Power)"
+      "description": "Same calls are [[safe]] on cards ±1 in value in this column — a survived Same counts as a full correct Same (charges the Same Shield, fires your Same-Power)"
     },
     {
       "id": "sameTolRoyal",
@@ -1835,7 +1912,7 @@
       "tol": "sameSuit",
       "tier": "uncommon",
       "price": 6,
-      "description": "A card landing on its own suit is safe in this column"
+      "description": "A card landing on its own suit is [[safe]] in this column"
     },
     {
       "id": "rankShield",
@@ -1845,7 +1922,7 @@
       "effect": "rankShield",
       "tier": "uncommon",
       "price": 6,
-      "description": "If your full deck holds only 1 card of a rank → that rank is safe when it lands in this column"
+      "description": "If your [[fullDeck|full deck]] holds only 1 card of a rank → that rank is [[safe]] when it lands in this column"
     },
     {
       "id": "suitShield",
@@ -1856,7 +1933,7 @@
       "digCount": 1,
       "tier": "uncommon",
       "price": 6,
-      "description": "The suit your full deck holds the fewest of buries 1 card under the pile it lands on in this column (ties → every tied suit)"
+      "description": "The suit your [[fullDeck|full deck]] holds the fewest of → [[bury|buries]] 1 under the pile it lands on in this column (ties → every tied suit)"
     },
     {
       "id": "purgeFlatFive",
@@ -1868,7 +1945,7 @@
       "payoutPurge": "price",
       "tier": "uncommon",
       "price": 6,
-      "description": "On purchase → halve the store's Purge price (minimum 3)\nAt deal end → +X coins, X = the store's current Purge price"
+      "description": "On purchase → halve the store's [[purge|Purge]] price (minimum 3)\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price"
     },
     {
       "id": "firstFree",
@@ -1879,7 +1956,7 @@
       "value": 2,
       "tier": "uncommon",
       "price": 6,
-      "description": "First restock of each store and first reshuffle of each deal are free. +2 coins at end of deal"
+      "description": "First restock of each store and first reshuffle of each deal are free\n[[dealEnd|At deal end]] → +2 coins"
     },
     {
       "id": "eightPeek",
@@ -1889,7 +1966,7 @@
       "effect": "eightTell",
       "tier": "uncommon",
       "price": 6,
-      "description": "When an 8 lands in this column → tell on that card"
+      "description": "When an 8 lands in this column → [[tell]] on that card"
     },
     {
       "id": "pauperHeart",
@@ -1901,7 +1978,7 @@
       "purseBelow": 10,
       "tier": "uncommon",
       "price": 6,
-      "description": "If purse <10 coins → when a ♥ lands in this column it shows a tell\nIf 0 coins → peek next card"
+      "description": "If [[broke]] → when a ♥ lands in this column it shows a [[tell]]\nIf [[flatBroke|flat broke]] → [[peek]]"
     },
     {
       "id": "pauperDiamond",
@@ -1926,7 +2003,7 @@
       "purseBelow": 10,
       "tier": "uncommon",
       "price": 6,
-      "description": "If purse <10 coins → when a ♠ lands in this column it shows a tell\nIf 0 coins → all piles show a tell"
+      "description": "If [[broke]] → when a ♠ lands in this column it shows a [[tell]]\nIf [[flatBroke|flat broke]] → all piles show a [[tell]]"
     },
     {
       "id": "pauperClub",
@@ -1940,7 +2017,7 @@
       "digCountBroke": 3,
       "tier": "uncommon",
       "price": 6,
-      "description": "If purse <10 coins → when a ♣ lands in this column bury 1\nIf 0 coins → bury 3"
+      "description": "If [[broke]] → when a ♣ lands in this column [[bury]] 1\nIf [[flatBroke|flat broke]] → [[bury]] 3"
     },
     {
       "id": "pauperDiamondEqualize",
@@ -1952,7 +2029,7 @@
       "purseBelow": 10,
       "tier": "uncommon",
       "price": 6,
-      "description": "If purse <10 coins → when a ♦ lands in this column make all piles the same size\nIf 0 coins → optionally purge the top card of any pile board-wide"
+      "description": "If [[broke]] → when a ♦ lands in this column make all piles the same size\nIf [[flatBroke|flat broke]] → optionally [[purge]] the top card of any pile board-wide"
     },
     {
       "id": "curseHarvest",
@@ -1963,7 +2040,7 @@
       "digCount": 1,
       "tier": "uncommon",
       "price": 6,
-      "description": "When a cursed card lands in this column → bury 1 card under that pile, then peek next card"
+      "description": "When a [[curse|cursed]] card lands in this column → [[bury]] 1 under that pile, then [[peek]]"
     },
     {
       "id": "clubThin",
@@ -2024,7 +2101,7 @@
       "peekCount": 2,
       "tier": "uncommon",
       "price": 6,
-      "description": "Kill a random ♠-topped pile in this column → peek the next 2 cards"
+      "description": "Kill a random ♠-topped pile in this column → [[peek]] the next 2 cards"
     },
     {
       "id": "spadePeek",
@@ -2040,7 +2117,7 @@
       "effect": "spadePeek",
       "tier": "uncommon",
       "price": 6,
-      "description": "Peek the next X cards, where X is the number of piles in this column with a ♠ top card"
+      "description": "[[peek|Peek]] the next X cards, X = piles in this column with a ♠ top card"
     },
     {
       "id": "shuffleColumn",
@@ -2132,7 +2209,7 @@
       "buryPerSticker": 2,
       "tier": "uncommon",
       "price": 6,
-      "description": "Choose a pile → bury 2 cards per sticker on its top card, then peel all those stickers"
+      "description": "Choose a pile → [[bury]] 2 per sticker on its top card, then peel all those stickers"
     },
     {
       "id": "refreshBases",
@@ -2164,7 +2241,7 @@
       "digCount": 1,
       "tier": "uncommon",
       "price": 6,
-      "description": "Bury 1 card under each ♣-topped pile in this column"
+      "description": "[[bury|Bury]] 1 under each ♣-topped pile in this column"
     },
     {
       "id": "demolish",
@@ -2180,7 +2257,7 @@
       "peekCount": 3,
       "tier": "uncommon",
       "price": 6,
-      "description": "Permanently destroy this column's Pillar → peek the next 3 cards"
+      "description": "Permanently destroy this column's Pillar → [[peek]] the next 3 cards"
     },
     {
       "id": "heartDemolish",
@@ -2255,7 +2332,7 @@
       "effect": "lastResort",
       "tier": "uncommon",
       "price": 6,
-      "description": "If not a boss deal → bury the whole deck under a pile in this column and win instantly (destroys itself and any adjacent Base)"
+      "description": "If not a boss deal → [[bury]] the whole deck under a pile in this column and win instantly (destroys itself and any adjacent Base)"
     },
     {
       "id": "emptyPurse",
@@ -2271,7 +2348,7 @@
       "perCoins": 5,
       "tier": "uncommon",
       "price": 6,
-      "description": "Spend all your coins → bury 1 card per 5 coins spent, then peek the next card"
+      "description": "Spend all your coins → [[bury]] 1 per 5 coins spent, then [[peek]]"
     },
     {
       "id": "sameTell",
@@ -2296,7 +2373,7 @@
       "effect": "lonePeek",
       "tier": "uncommon",
       "price": 6,
-      "description": "Peek the next card"
+      "description": "[[peek|Peek]]"
     },
     {
       "id": "clubOracle",
@@ -2312,7 +2389,7 @@
       "effect": "clubTell",
       "tier": "uncommon",
       "price": 6,
-      "description": "Tell each ♣-topped pile in this column for the next draw (higher/lower/same)"
+      "description": "[[tell|Tell]] each ♣-topped pile in this column for the next draw"
     },
     {
       "id": "ambushOut",
@@ -2345,7 +2422,7 @@
       "min": 3,
       "tier": "uncommon",
       "price": 6,
-      "description": "−1 to the store's Purge price per ♦-topped pile in this column (minimum 3)"
+      "description": "−1 to the store's [[purge|Purge]] price per ♦-topped pile in this column (minimum 3)"
     },
     {
       "id": "bonusResetPeek",
@@ -2361,7 +2438,7 @@
       "perCoins": 3,
       "tier": "uncommon",
       "price": 6,
-      "description": "Bury 1 card per 3 bonus coins earned this deal, spread across this column's piles → peek next card. Bonus coins earned this deal reset to 0"
+      "description": "[[bury|Bury]] 1 per 3 bonus coins earned this deal, spread across this column's piles → [[peek]]\nBonus coins earned this deal reset to 0"
     },
     {
       "id": "transmute",
@@ -2389,7 +2466,7 @@
       "target": "pile",
       "tier": "uncommon",
       "price": 6,
-      "description": "Choose a pile → purge its top card from your deck, then kill that pile"
+      "description": "Choose a pile → [[purge]] its top card, then kill that pile"
     },
     {
       "id": "devilsDeal",
@@ -2399,7 +2476,7 @@
       "effect": "devilsDeal",
       "tier": "uncommon",
       "price": 6,
-      "description": "Double bonus coins earned this deal → add a curse to a top card in this column"
+      "description": "Double bonus coins earned this deal → add a [[curse]] to a top card in this column"
     },
     {
       "id": "cleanseColumn",
@@ -2409,7 +2486,7 @@
       "effect": "cleanseColumn",
       "tier": "uncommon",
       "price": 6,
-      "description": "Remove all curses from this column's top cards"
+      "description": "Remove all [[curse|curses]] from this column's top cards"
     },
     {
       "id": "chorus",
@@ -2439,7 +2516,7 @@
       "effect": "missingRankDig",
       "tier": "uncommon",
       "price": 6,
-      "description": "For each pile in this column → bury 1 card per neighbor rank of its top card missing from your full deck"
+      "description": "For each pile in this column → [[bury]] 1 per neighbor rank of its top card that is an [[emptyRank|empty rank]]"
     },
     {
       "id": "diamondBoost",
@@ -2469,7 +2546,7 @@
       "tier": "uncommon",
       "price": 10,
       "allPiles": true,
-      "description": "Bury 1 card under every pile"
+      "description": "[[bury|Bury]] 1 under every pile"
     },
     {
       "id": "linkRevive",
@@ -2516,7 +2593,7 @@
       "effect": "sameCleanseAll",
       "tier": "uncommon",
       "price": 10,
-      "description": "Clear all curses from every top card on the board"
+      "description": "Clear all [[curse|curses]] from every top card on the board"
     },
     {
       "id": "samePeek",
@@ -2525,7 +2602,7 @@
       "effect": "samePeek",
       "tier": "uncommon",
       "price": 10,
-      "description": "Peek next card"
+      "description": "[[peek|Peek]]"
     },
     {
       "id": "linkTell",
@@ -2539,7 +2616,7 @@
       "effect": "linkTell",
       "tier": "uncommon",
       "price": 10,
-      "description": "Every alive pile gets a tell for the next draw (higher/lower/same)"
+      "description": "Every alive pile gets a [[tell]] for the next draw"
     },
     {
       "id": "linkSticker",
@@ -2568,7 +2645,7 @@
       "effect": "linkPurge",
       "tier": "uncommon",
       "price": 10,
-      "description": "Purge the card beneath the landed card from your deck"
+      "description": "[[purge|Purge]] the card beneath the landed card"
     },
     {
       "id": "linkHeavy",

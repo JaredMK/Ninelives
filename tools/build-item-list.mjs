@@ -44,6 +44,33 @@ const itemsSrc = fs.readFileSync(path.join(ROOT, "items.js"), "utf8");
 // file and then the bare identifier — the completion value IS the registry.
 const ITEMS = vm.runInNewContext(itemsSrc + "\nNINELIVES_ITEMS");
 
+// ── KEYWORDS (v7.16): the item-text vocabulary (items.js `keywords`) ───────
+// Descriptions carry `[[id]]` / `[[id|display]]` markup; the page renders a
+// keyword bold + gold with its definition as the hover title, the workbook
+// gets the plain display text, and an id missing from the vocabulary is a
+// lint error (the app's registry fails loud on the same thing).
+const KEYWORDS = new Map((ITEMS.keywords ?? []).map((k) => [k.id, k]));
+const KW_RE = /\[\[([A-Za-z0-9_]+)(?:\|([^\]]*))?\]\]/g;
+const plainDesc = (s) => String(s ?? "").replace(KW_RE, (_, id, display) => display ?? KEYWORDS.get(id)?.term ?? id);
+const unknownKeywords = (s) => [...String(s ?? "").matchAll(KW_RE)].map((m) => m[1]).filter((id) => !KEYWORDS.has(id));
+function renderDesc(s) {
+  // Escape first, then swap the (escape-safe) markup for the styled term.
+  return esc(s).replace(KW_RE, (_, id, display) => {
+    const k = KEYWORDS.get(id);
+    const shown = esc(display ?? k?.term ?? id);
+    return k ? `<b class="kw" title="${esc(k.definition)}">${shown}</b>` : `<b class="kw missing">${shown}</b>`;
+  }).replace(/\n/g, "<br>");
+}
+// The vocabulary itself, as its own section (the terms every row's bold
+// gold words point at).
+function keywordsSection() {
+  return `<h2 id="keywords">Keywords <span class="note">(${KEYWORDS.size})</span></h2>`
+    + `<p class="note">The item-text vocabulary (items.js <code>keywords</code>). In the app a keyword renders bold + gold and a tap shows its definition; here, hover one in any description.</p>`
+    + `<table class="kwtable"><tr><th>Term</th><th>id</th><th>Definition</th></tr>`
+    + [...KEYWORDS.values()].map((k) => `<tr><td>${esc(k.term)}</td><td><span class="id">${esc(k.id)}</span></td><td>${esc(k.definition)}</td></tr>`).join("")
+    + `</table>`;
+}
+
 // The build stamp, straight from the app's one version source.
 const stampSrc = fs.readFileSync(path.join(ROOT, "ios/UI/MenuScreens.swift"), "utf8");
 const VERSION = (stampSrc.match(/static let version = "([^"]+)"/) || [, "unknown"])[1];
@@ -91,6 +118,9 @@ function lint(item) {
     flags.push({ tag: "EMPTY", kind: "err", why: "placeholder help text" });
   if (/\broll(ed|s|ing)?\b/i.test(desc))
     flags.push({ tag: '"ROLLED"', kind: "err", why: "retired v6.78 wording — name the real value" });
+  const badKw = unknownKeywords(desc);
+  if (badKw.length)
+    flags.push({ tag: "KEYWORD", kind: "err", why: `[[${badKw.join("]], [[")}]] is not in items.js keywords` });
   const tokens = [...desc.matchAll(/\{(rank|suit|color)\}/g)].map((m) => m[1]);
   if (tokens.length) {
     const wired = wiredTokens(item);
@@ -368,7 +398,7 @@ for (const cls of CLASSES) {
       + `<td class="${esc(item.tier || "")}">${esc(item.tier || "—")}</td>`
       + `<td class="num">${priceCell(item)}</td>`
       + `<td class="unlock">${unlockCell(item)}</td>`
-      + `<td>${desc ? esc(desc).replace(/\n/g, "<br>") : '<span class="missing">(none)</span>'}</td>`
+      + `<td>${desc ? renderDesc(desc) : '<span class="missing">(none)</span>'}</td>`
       + `<td>${tags}</td></tr>`;
   }
   body += `</table>`;
@@ -402,6 +432,9 @@ const html = `<!doctype html><html><head><meta charset="utf-8">
 body{background:#101410;color:#e8e4d5;font:15px/1.5 ui-monospace,Menlo,monospace;max-width:1180px;margin:24px auto;padding:0 16px}
 h1{color:#ffd23f;font-size:22px;margin-bottom:2px}
 h2{color:#4ef08a;font-size:18px;margin:32px 0 6px;border-bottom:1px solid #2c3a2c;padding-bottom:4px}
+.kw{color:#ffd23f;font-weight:bold;cursor:help;border-bottom:1px dotted #8a7220}
+.kw.missing{color:#ff5d5d}
+table.kwtable td:first-child{color:#ffd23f;font-weight:bold;white-space:nowrap}
 h3{color:#ffd23f;font-size:15px;margin:0 0 8px}
 a{color:#8ecae6}
 table{border-collapse:collapse;width:100%;margin:6px 0 14px}
@@ -440,6 +473,7 @@ hold-help show.</p>
 ${exportNote ? `<div class="stale">⚠ ${exportNote}</div>` : ""}
 ${summary}
 ${lintBox}
+${keywordsSection()}
 ${matrix}
 ${body}
 <p class="note">Store config (shelf slots, class weights, the Purge slot, the Mystery Same-Power slot and the
@@ -477,7 +511,7 @@ for (const cls of CLASSES) {
       cursed: !!item.cursed,
       packSize: item.size ?? null,
       packKeep: item.keep ?? null,
-      description: String(item.description ?? "").trim(),
+      description: plainDesc(String(item.description ?? "").trim()),
       flags: flags.map((f) => f.tag).join(" "),
       flagNotes: flags.map((f) => `${f.tag}: ${f.why}`).join(" | "),
     });

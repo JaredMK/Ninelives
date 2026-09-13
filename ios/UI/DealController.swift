@@ -1848,7 +1848,7 @@ public final class DealController {
         guard engine.baseCanActivate(col) else {
             onBaseNotice?(engine.baseUnavailableReason(col)
                             ?? "\(def.label) can't do anything right now.",
-                          liveBaseDescription(def, col: col))
+                          Keywords.plain(liveBaseDescription(def, col: col)))
             return
         }
 
@@ -1883,7 +1883,7 @@ public final class DealController {
                 prompt = "\(def.label): tap a pile in this column."
             }
             guard !targets.isEmpty, let handler = onBaseTarget else {
-                onBaseNotice?("\(def.label) has nothing to target.", liveBaseDescription(def, col: col))
+                onBaseNotice?("\(def.label) has nothing to target.", Keywords.plain(liveBaseDescription(def, col: col)))
                 return
             }
             promptActive = true
@@ -1902,7 +1902,7 @@ public final class DealController {
             return
         }
         promptActive = true
-        var confirmDesc = liveBaseDescription(def, col: col)
+        var confirmDesc = Keywords.plain(liveBaseDescription(def, col: col))
         if def.effect == "emptyPurse" {
             // v7.08: ONE statement of the effect (the description above) —
             // this line is only the LIVE numbers, the Purge Coupon idiom. The
@@ -2075,7 +2075,7 @@ public final class DealController {
         // SCARCE SUIT (v6.81): the registry copy names the rule (fewest-held
         // suit, per deal) — the hold names THIS deal's read (the plaque
         // shows it too).
-        var body = campaign.itemDescription(def)
+        var body = campaign.itemDescriptionMarkup(def)   // v7.16: keywords render in the help
         // v7.09: the live payout preview (Flat Purge / Bulk Rate / Rare
         // Hunter); v7.13: Majority Rule's live missing→safe readout too.
         if let preview = campaign.pillarLivePreview(def) { body += "\n\(preview)" }
@@ -2143,7 +2143,7 @@ public final class DealController {
                 // v6.96: the EMPTY slot is a live chip too (tap or hold).
                 return ("Same Power", "None equipped")
             }
-            return (def.label, campaign.itemDescription(def))
+            return (def.label, campaign.itemDescriptionMarkup(def))
         case "dealStatus":
             return ("Reward & Score",
                     "Reward: base + bonus. The base is the flat coins this deal pays on a clear, set by its stage & difficulty (harder pays more), fixed for the deal. The bonus is what your items have piled on top so far (stickers, pillars, bases; live, and a Tribute can drag it negative). Score: surviving piles × the smallest surviving pile if you cleared right now. Personal bests only, never coins.")
@@ -2187,7 +2187,9 @@ public final class DealController {
     /// shows the text (confirm, amber notice, hold-help). Falls back to the
     /// generic wording when no engine is up.
     private func liveBaseDescription(_ def: ItemDef, col: Int? = nil) -> String {
-        var out = def.description
+        // v7.16: keyword MARKUP — the hold-help renders it; the prompt bar
+        // and the amber notice take Keywords.plain(...) of it.
+        var out = def.descriptionMarkup
         // PURGE COUPON (v6.93): the data text is token-free (a ♦-count needs
         // a live column), so the ladder preview is appended HERE — both
         // numbers read through removalPrice()'s own ladder: current = the
@@ -2651,7 +2653,7 @@ enum CardInfoText {
         var rows: [String] = []
         for t in GameData.shared.stickerTypes.all() {
             guard let n = counts[t.id] else { continue }
-            var row = t.label + (n > 1 ? " ×\(n)" : "") + " · " + t.description
+            var row = t.label + (n > 1 ? " ×\(n)" : "") + " · " + t.descriptionMarkup
                 + CardInfo.provenance(onType: t.id, of: card.stickers)
             // The live state line, when the sticker type carries one.
             if t.behavior == "suitImmunity", let suit = t.suit {

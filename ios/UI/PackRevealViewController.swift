@@ -414,7 +414,7 @@ public final class PackRevealViewController: UIViewController {
                 // in its canonical colours — gold, suit-red for a curse (v6.72).
                 infoView.show(title: t.label,
                               titleColor: t.cursed ? CRT.suitRed : CRT.gold,
-                              body: t.description)
+                              body: t.descriptionMarkup)
             }
         }
         infoPanel.isHidden = false

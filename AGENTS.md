@@ -73,11 +73,10 @@ text edit follows these rules — no more sweeps:
   words; drop articles where the meaning survives ("+1 rank (stops at Ace)",
   not "Adds +1 to the card's rank").
 - KILL→CURSE stickers (v7.07 — every sticker flagged `killCurse: true`) use
-  exactly two rows: `"{effect row}\nIf this card kills its pile → this
-  becomes a curse"`. The effect row is either a bare effect ("+1 coin") or a
-  gate + effect ("If another pile shows this rank → safe"). The second row is
-  ALWAYS "If this card kills its pile → this becomes a curse" — never any
-  other variant. (The pre-v7.07 "Otherwise → this becomes a curse" row is
+  exactly two rows: `"{effect row}\n[[cursable]]"`. The effect row is either
+  a bare effect ("+1 coin") or a gate + effect ("[[match|Rank match]] →
+  [[safe]]"). The second row is ALWAYS the bare `[[cursable]]` keyword —
+  never prose. (The pre-v7.07 "Otherwise → this becomes a curse" row is
   retired: failing a board condition no longer converts anything.)
 - Deal-end effects: "At deal end [if condition] → {effect}".
 - Column-scoped triggers: "When a {X} lands in this column → {effect}".
@@ -87,8 +86,41 @@ text edit follows these rules — no more sweeps:
   from board state.
 - Meta (store-side, non-deal) items end with "(no effect during deal)".
 - Class names are capitalized: Pillar, Base, Same Shield, Same-Power.
-- Curses lead with "Cursed. " then the same terse shape.
+- Curses lead with `[[curse|Cursed]]. ` then the same terse shape.
 - No trailing periods on single-clause descriptions.
+
+#### KEYWORDS (v7.16 — the item-text vocabulary)
+
+Recurring concepts are KEYWORDS: short terms the UI renders bold + gold
+with a tap-to-define popup (KeywordText / KeywordLabel / KeywordPopup;
+DealScene hit-tests its baked help the same way). The vocabulary lives in
+items.js `keywords` (id, term, definition) — the registry fails loud on a
+description naming an id that isn't there. MARKUP: `[[id]]` renders the
+term; `[[id|display]]` renders `display` (an inflection: "buries",
+"cursed", "Rank match") and still points at `id`. `ItemDef.description`
+is the PLAIN rendering (tests, the feed); `descriptionMarkup` is what the
+UI shows through `campaign.itemDescriptionMarkup(def)`. USE THE KEYWORD
+whenever the concept appears — never spell it out in prose again:
+
+| id | term | means |
+|---|---|---|
+| match | Match | another alive pile's top shows this card's rank (rank match) or suit (suit match) |
+| cursable | Cursable | the kill→curse row: this card killing its pile turns the sticker into a curse |
+| fullDeck | Full deck | every card you own: board, draw pile, and the cards this deal left out |
+| tell | Tell | the pile shows higher/lower/same for the next card; any draw spends it |
+| peek | Peek | the draw pile's next card turns face up until drawn |
+| bury | Bury | cards from the draw pile's bottom go face down under the pile |
+| purge | Purge | remove a card from the deck for the climb |
+| mostHeld | Most-held | the rank the full deck has most copies of (ties → lowest) |
+| emptyRank | Empty rank | a rank the full deck holds none of |
+| safe | Safe | a wrong call on this landing doesn't kill the pile |
+| dealEnd | Deal end | scored when the deal ends, from the alive piles |
+| broke / flatBroke | Broke / Flat broke | purse under 10 coins / exactly 0 |
+| topCard | Top card | while this card is its pile's top |
+| curse | Curse | a sticker that hurts its carrier, rolled from the curse pool |
+
+A new concept that three or more items share earns a new keyword: add it
+to items.js `keywords`, use it, and extend this table.
 
 ## Convention 2: performance invariants
 

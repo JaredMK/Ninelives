@@ -94,7 +94,7 @@ public final class TopShellView: UIView {
     @objc private func samePowerTapped() {
         if let pid = lastCampaign?.getSamePower(),
            let def = GameData.shared.samePowerTypes.get(pid) {
-            showHelp(title: def.label, body: lastCampaign?.itemDescription(def) ?? def.description)
+            showHelp(title: def.label, body: lastCampaign?.itemDescriptionMarkup(def) ?? def.descriptionMarkup)
         } else {
             showHelp(title: "Same Power", body: "None equipped")
         }
@@ -117,7 +117,8 @@ public final class TopShellView: UIView {
     /// with the bottom prompt bar, which read as a different idiom entirely.
     private let bandHelp = PixelPanelView(face: CRT.feltMid, border: CRT.phosphor)
     private let bandHelpTitle = UILabel()
-    private let bandHelpBody = UILabel()
+    /// v7.16: a KeywordLabel — item copy's keywords open their definition.
+    private let bandHelpBody = KeywordLabel()
 
     public var isHelpVisible: Bool { !bandHelp.isHidden }
 
@@ -139,7 +140,10 @@ public final class TopShellView: UIView {
             helpCatcher = c
         }
         if bandHelp.superview == nil {
-            bandHelp.isUserInteractionEnabled = false
+            // v7.16: the body's keywords take taps (KeywordLabel); the panel
+            // itself stays inert so a tap on prose falls to the catcher.
+            bandHelp.isUserInteractionEnabled = true
+            bandHelpTitle.isUserInteractionEnabled = false
             // Help must WRAP, not clip — a long node or item description was
             // being cut at three lines with no way to see the rest.
             bandHelpTitle.numberOfLines = 2
@@ -149,7 +153,7 @@ public final class TopShellView: UIView {
             band.addSubview(bandHelp)
         }
         bandHelpTitle.attributedText = CRTKit.attributed(title, size: 18, color: CRT.phosphor, glow: true)
-        bandHelpBody.attributedText = CRTKit.attributed(body, size: 16, color: CRT.cardFace)
+        bandHelpBody.attributedText = KeywordText.attributed(body, size: 16, color: CRT.cardFace)
         bandArt.isHidden = true
         bandHelp.isHidden = false
         band.bringSubviewToFront(bandHelp)

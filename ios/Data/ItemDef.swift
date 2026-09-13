@@ -26,7 +26,14 @@ public struct ItemDef: Equatable, Sendable {
     public let behavior: String?
     public let tier: String
     public let price: Double
+    /// The description as PLAIN prose — every `[[keyword]]` rendered by its
+    /// display text. What a plain-text surface shows (the feed, telemetry,
+    /// tests); the UI renders `descriptionMarkup` instead (v7.16).
     public let description: String
+    /// The description as written in items.js, keyword markup intact —
+    /// `[[id]]` / `[[id|display]]` (see Keywords). The UI's KeywordText
+    /// turns the markup into bold, coloured, tappable terms.
+    public let descriptionMarkup: String
     /// The description OUTSIDE a climb (the Collection), where a variant
     /// template ({suit} / {color}) has no run to resolve against: it reads
     /// generically instead of leaking the placeholder.
@@ -94,7 +101,8 @@ public struct ItemDef: Equatable, Sendable {
         self.behavior = raw["behavior"]?.asString
         self.tier = raw["tier"]?.asString ?? ""
         self.price = raw["price"]?.asNumber ?? 0
-        self.description = raw["description"]?.asString ?? ""
+        self.descriptionMarkup = raw["description"]?.asString ?? ""
+        self.description = Keywords.plain(self.descriptionMarkup)
         self.weight = raw["weight"]?.asNumber
         self.suit = raw["suit"]?.asString
         self.suits = raw["suits"]?.asArray?.compactMap(\.asString)

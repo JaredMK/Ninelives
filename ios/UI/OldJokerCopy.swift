@@ -177,7 +177,7 @@ enum OldJokerCopy {
         func add(kind: OldJoker.Holding.Kind, id: String) {
             let h = OldJoker.Holding(kind: kind, id: id)
             guard let def = c.holdingDef(h), seen.insert("\(kind.rawValue).\(id)").inserted else { return }
-            let text = def.description.isEmpty ? "No description." : c.itemDescription(def)
+            let text = def.description.isEmpty ? "No description." : c.itemDescriptionMarkup(def)
             out.append((def.label, text))
         }
         func add(_ h: OldJoker.Holding) { add(kind: h.kind, id: h.id) }
@@ -221,7 +221,7 @@ enum OldJokerCopy {
                          art: ItemArt.forSlot(kind: h.kind.rawValue, id: h.id,
                                               card: nil, deckId: c.deckId),
                          name: def?.label ?? h.id,
-                         desc: def.map { c.itemDescription($0) } ?? "")
+                         desc: def.map { c.itemDescriptionMarkup($0) } ?? "")
         }
         func itemSide(kind: OldJoker.Holding.Kind, id: String, tag: String) -> OldJokerView.CompareSide {
             itemSide(OldJoker.Holding(kind: kind, id: id), tag: tag)

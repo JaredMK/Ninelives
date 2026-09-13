@@ -159,6 +159,31 @@ const NINELIVES_ITEMS = {
      PRICING (v6.98): flat by rarity — common 1, uncommon 3, rare 5. (The
      old suit-timing convention retired with the suit-locked stickers.)
   -------------------------------------------------------------------- */
+  // ── KEYWORDS (v7.16) — the item-text vocabulary ────────────────────────
+  // Every description compresses its recurring concepts into these terms.
+  // MARKUP in a description: [[id]] renders the term; [[id|display]] renders
+  // `display` (an inflection — "buries", "cursed") and still points at id.
+  // The app renders them bold + gold with a tap-to-define popup; a
+  // plain-text surface (the feed, tests) reads the display text. The
+  // registry FAILS LOUD on a description naming an id that isn't here.
+  // Definitions are house style: one or two terse sentences.
+  keywords: [
+    { id: "match",     term: "Match",      definition: "Another alive pile's top card shows this card's rank (a rank match) or suit (a suit match) at its landing" },
+    { id: "cursable",  term: "Cursable",   definition: "If this card's landing kills its pile → the sticker turns into a random curse" },
+    { id: "fullDeck",  term: "Full deck",  definition: "Every card you own: on the board, in the draw pile, and the cards this deal left out" },
+    { id: "tell",      term: "Tell",       definition: "The pile shows whether the next card is higher, lower or the same. The next draw anywhere spends it" },
+    { id: "peek",      term: "Peek",       definition: "The draw pile's next card turns face up until it is drawn" },
+    { id: "bury",      term: "Bury",       definition: "Cards move from the bottom of the draw pile face down under the pile. They count toward pile size and never come up this deal" },
+    { id: "purge",     term: "Purge",      definition: "Remove a card from your deck for the rest of the climb. The store's Purge slot sells one; its price climbs per use" },
+    { id: "mostHeld",  term: "Most-held",  definition: "The rank your full deck has the most copies of (ties → the lowest rank)" },
+    { id: "emptyRank", term: "Empty rank", definition: "A rank your full deck holds no copies of" },
+    { id: "safe",      term: "Safe",       definition: "A wrong call on this landing does not kill the pile: the card lands and counts as correct" },
+    { id: "dealEnd",   term: "Deal end",   definition: "Scored when the deal is over, from the piles still alive" },
+    { id: "broke",     term: "Broke",      definition: "Your purse holds fewer than 10 coins" },
+    { id: "flatBroke", term: "Flat broke", definition: "Your purse holds exactly 0 coins" },
+    { id: "topCard",   term: "Top card",   definition: "While this card is the top card of its pile" },
+    { id: "curse",     term: "Curse",      definition: "A sticker that hurts the card carrying it, rolled at random from the curse pool. A curse stays until it is cleansed or the card is purged" },
+  ],
   stickers: [
     /* ═══ THE KILL→CURSE MODEL (v7.07, replacing the v6.85 conditional bets) ══
        `killCurse: true` — the ONE conversion trigger. A sticker carrying the
@@ -205,28 +230,28 @@ const NINELIVES_ITEMS = {
     // top showing this rank; a missed bet saves nothing and converts nothing
     // (v7.07: only a kill converts).
     { id: "tieSafe",    label: "Same-Safe",   icon: "🛡️", kind: "behavior", behavior: "tieSafe", tier: "common", price: 1, killCurse: true,
-      description: "If another pile shows this rank → safe\nIf this card kills its pile → this becomes a curse" },
+      description: "[[match|Rank match]] → [[safe]]\n[[cursable]]" },
     // GUARD (v6.85, was "Spade Guard" — id stays suitImmunity): suit-agnostic,
     // and a KEEPER — the save reads the CARRIER's own suit against the OTHER
     // pile tops at its landing; a missed bet saves nothing and converts
     // nothing (v7.07: only a kill converts).
     { id: "suitImmunity", unlock: { type: "behavior", stat: "spadesPlayed", count: 150 }, label: "Guard", icon: "🪬", kind: "behavior", behavior: "suitImmunity", tier: "rare", price: 3, killCurse: true,
-      description: "If another pile shows this suit → safe\nIf this card kills its pile → this becomes a curse" },
+      description: "[[match|Suit match]] → [[safe]]\n[[cursable]]" },
     { id: "heartGuard", inactive: true, killCurse: true, unlock: { type: "milestone", stat: "dealsSurvived", count: 25 }, label: "Heart Guard", icon: "♥️🪬", kind: "behavior", behavior: "suitImmunity", suit: "♥", suits: ["♥"], tier: "uncommon", price: 5,
-      description: "Safe if this card lands on a ♥, or a ♥ lands on this card" },
+      description: "[[safe|Safe]] if this card lands on a ♥, or a ♥ lands on this card\n[[cursable]]" },
     { id: "diamondGuard", inactive: true, killCurse: true, unlock: { type: "milestone", stat: "bestCoinsInClimb", count: 100 }, label: "Diamond Guard", icon: "♦️🪬", kind: "behavior", behavior: "suitImmunity", suit: "♦", suits: ["♦"], tier: "uncommon", price: 5,
-      description: "Safe if this card lands on a ♦, or a ♦ lands on this card" },
+      description: "[[safe|Safe]] if this card lands on a ♦, or a ♦ lands on this card\n[[cursable]]" },
     { id: "clubGuard", inactive: true, killCurse: true, unlock: { type: "behavior", stat: "cardsBuried", count: 120 }, label: "Club Guard",  icon: "♣️🪬", kind: "behavior", behavior: "suitImmunity", suit: "♣", suits: ["♣"], tier: "uncommon", price: 5,
-      description: "Safe if this card lands on a ♣, or a ♣ lands on this card" },
+      description: "[[safe|Safe]] if this card lands on a ♣, or a ♣ lands on this card\n[[cursable]]" },
     // value = coins per Extra Coin UNIT (units = stickers on the alive top card
     // × cards in that pile; Economy multiplies units by this value).
     // v6.95: the cover punish is GONE — Payout is a pure deal-end sticker.
     { id: "extraCoin",  unlock: { type: "behavior", stat: "perfectDeals", count: 1 }, label: "Payout",      icon: "💰", kind: "behavior", behavior: "extraCoin", value: 1, tier: "uncommon", price: 3,
-      description: "At deal end if top card → earn coins equal to pile size" },
+      description: "[[dealEnd|At deal end]] if [[topCard|top card]] → earn coins equal to pile size" },
     { id: "gainCoin",   label: "Bonus Coin",  icon: "🍀", kind: "behavior", behavior: "gainCoin", value: 1, tier: "uncommon", price: 3, killCurse: true,
-      description: "+1 coin\nIf this card kills its pile → this becomes a curse" },
+      description: "+1 coin\n[[cursable]]" },
     { id: "anchor",     label: "Anchor",      icon: "⚓", kind: "behavior", behavior: "anchor", tier: "common", price: 1,
-      description: "At deal end if top card → exclude from smallest-pile size" },
+      description: "[[dealEnd|At deal end]] if [[topCard|top card]] → exclude from smallest-pile size" },
     { id: "deathBounty", inactive: true, label: "Last Coin",  icon: "💀", kind: "behavior", behavior: "deathBounty", value: 3, tier: "common", price: 2,
       description: "+3 coins if it kills a pile", suits: ["♥"] },
     // v6.94: the flat pile-size family is RETIRED (inactive) — Heavy, Streak
@@ -237,9 +262,9 @@ const NINELIVES_ITEMS = {
     // value = pile size added to each matching pile on a hit (v6.85: a
     // LANDING effect now, latched via sizeBonus — no longer a passive weight).
     { id: "heavy", inactive: true, label: "Heavy",       icon: "🧱", kind: "behavior", behavior: "heavy", value: 1, tier: "uncommon", price: 1, killCurse: true,
-      description: "If another pile shows this suit → +1 pile size to every pile whose top matches, including this one\nIf this card kills its pile → this becomes a curse" },
+      description: "If another pile shows this suit → +1 pile size to every pile whose top matches, including this one\n[[cursable]]" },
      { id: "massive", inactive: true, unlock: { type: "behavior", stat: "stickersApplied", count: 10 }, label: "Massive",       icon: "🧱", kind: "behavior", behavior: "heavy", value: 2, tier: "uncommon", price: 2, killCurse: true,
-      description: "If another pile shows this suit → +2 pile size to every pile whose top matches, including this one\nIf this card kills its pile → this becomes a curse", suits: ["♦"] },
+      description: "If another pile shows this suit → +2 pile size to every pile whose top matches, including this one\n[[cursable]]", suits: ["♦"] },
     { id: "collector", inactive: true, unlock: { type: "behavior", stat: "stickersApplied", count: 90 }, label: "Collector",   icon: "🧲", kind: "behavior", behavior: "collector", value: 1, tier: "uncommon", price: 1,
       description: "+1 coin per other sticker on this card", suits: ["♥"] },
     // step = coins the payout grows per correct placement (pays 0 on the first).
@@ -253,14 +278,14 @@ const NINELIVES_ITEMS = {
       description: "Optionally shuffle the pile", suits: ["♦"]  },
     // A DROPPER (v7.07): equalises EVERY alive pile (board-wide) on every landing.
     { id: "donate",     label: "Donate",      icon: "🤝", kind: "behavior", behavior: "donate", count: 1, tier: "uncommon", price: 3, killCurse: true,
-      description: "Make all pile sizes equal\nIf this card kills its pile → this becomes a curse" },
+      description: "Make all pile sizes equal\n[[cursable]]" },
     // UNGATED on purpose: with Bury 1 retired, Quick Bury is the cardsBuried
     // unlock ladder's only seed source (chicken-and-egg otherwise).
     // A DROPPER (v7.07): buries on every landing.
     { id: "quickBury", label: "Quick Bury",  icon: "⚡", kind: "behavior", behavior: "quickBury", tier: "uncommon", price: 3, killCurse: true,
-      description: "Bury 1 card under this pile\nIf this card kills its pile → this becomes a curse" },
+      description: "[[bury|Bury]] 1 under this pile\n[[cursable]]" },
     { id: "twinSpark", unlock: { type: "behavior", stat: "zenGamesPlayed", count: 4 }, label: "Twin Spark",  icon: "✨", kind: "behavior", behavior: "twinSpark", tier: "uncommon", price: 3, killCurse: true,
-      description: "Peek next card\nIf this card kills its pile → this becomes a curse" },
+      description: "[[peek|Peek]]\n[[cursable]]" },
     // max = the top of the random 0–max coin roll.
     { id: "looseChange", inactive: true, unlock: { type: "milestone", stat: "bestCoinsInClimb", count: 60 }, label: "Loose Change", icon: "🪙", kind: "behavior", behavior: "looseChange", max: 3, tier: "uncommon", price: 2,
       description: "+0–3 coins (random)", suits: ["♥"] },
@@ -269,16 +294,16 @@ const NINELIVES_ITEMS = {
     // this card's correct landings so far. step = how much X grows per
     // correct landing of the card; a wrong placement of the card resets it.
     { id: "snowball", unlock: { type: "behavior", stat: "perfectDeals", count: 6 }, label: "Snowball Bury", icon: "☃️", kind: "behavior", behavior: "snowball", step: 1, tier: "uncommon", price: 3, killCurse: true,
-      description: "Bury X cards, X = times this card has landed correctly\nIf this card kills its pile → this becomes a curse" },
+      description: "[[bury|Bury]] X, X = times this card has landed correctly\n[[cursable]]" },
     { id: "snowballCoins", unlock: { type: "behavior", stat: "perfectDeals", count: 10 }, label: "Snowball Coins", icon: "❄️", kind: "behavior", behavior: "snowballCoins", step: 1, tier: "uncommon", price: 3, killCurse: true,
-      description: "+X coins, X = times this card has landed correctly\nIf this card kills its pile → this becomes a curse" },
+      description: "+X coins, X = times this card has landed correctly\n[[cursable]]" },
     // per = deck cards per +1 coin (floor(deck remaining ÷ per)).
     { id: "deepPockets", inactive: true, unlock: { type: "milestone", stat: "bestCoinsInClimb", count: 140 }, label: "Deep Pockets", icon: "👛", kind: "behavior", behavior: "deepPockets", per: 10, tier: "uncommon", price: 3,
       description: "+1 coin per 10 cards left in the deck", suits: ["♥"]},
     { id: "pillarScout", unlock: { type: "behavior", stat: "pillarsPlaced", count: 12 }, label: "Pillar Scout", icon: "🔭", kind: "behavior", behavior: "pillarScout", tier: "uncommon", price: 3, killCurse: true,
-      description: "If in column with no Pillar → peek next card\nIf this card kills its pile → this becomes a curse" },
+      description: "If in column with no Pillar → [[peek]]\n[[cursable]]" },
     { id: "baseScout", unlock: { type: "behavior", stat: "basesPlaced", count: 12 }, label: "Base Scout",  icon: "🔎", kind: "behavior", behavior: "baseScout", tier: "uncommon", price: 3, killCurse: true,
-      description: "If in column with no Base → peek next card\nIf this card kills its pile → this becomes a curse" },
+      description: "If in column with no Base → [[peek]]\n[[cursable]]" },
     // ---- the Snob family: BIDIRECTIONAL — fires when a matching-suit card lands on
      // this card, AND when this card lands on a matching-suit pile top ----
     { id: "suitSnob", inactive: true, unlock: { type: "behavior", stat: "spadesPlayed", count: 60 }, label: "Spade Snob",  icon: "🧐", kind: "behavior", behavior: "suitSnob", tier: "uncommon", price: 4,
@@ -290,7 +315,7 @@ const NINELIVES_ITEMS = {
     // stable keys): a DROPPER (v7.07) — the shuffle of every pile topped by
     // the carrier's suit is OFFERED on every landing.
     { id: "diamondSnob", unlock: { type: "behavior", stat: "removalsUsed", count: 18 }, label: "Ripple", icon: "🌊", kind: "behavior", behavior: "diamondSnob", tier: "uncommon", price: 3, killCurse: true,
-      description: "Optionally shuffle every pile topped by this suit\nIf this card kills its pile → this becomes a curse" },
+      description: "Optionally shuffle every pile topped by this suit\n[[cursable]]" },
     // digCount = deck cards buried under the pile per Club Snob.
     { id: "clubSnob", inactive: true, unlock: { type: "behavior", stat: "pilesLost", count: 40 }, label: "Club Snob",   icon: "🍀", kind: "behavior", behavior: "clubSnob", digCount: 1, tier: "uncommon", price: 10,
       description: "When a ♣ lands on this card, or this card lands on a ♣ → bury 1 deck card under the pile", suits: ["♣"] },
@@ -313,15 +338,15 @@ const NINELIVES_ITEMS = {
       description: "The next X cards show a hint (higher/lower/same), where X = other piles with a ♠ top card", suits: ["♠"] },
     // step = coins X grows per correct placement (resets to 0 on a wrong one).
     { id: "tell", label: "Tell",        icon: "🔮", kind: "behavior", behavior: "tell", tier: "uncommon", price: 3, killCurse: true,
-      description: "This card shows a tell (higher/lower/same)\nIf this card kills its pile → this becomes a curse" },
+      description: "This card shows a [[tell]]\n[[cursable]]" },
     // ---- Same-charge / Same-power stickers ---------------------------------
     // DROPPERS (v7.07): the v6.90 rank bet is gone — Recharge Shield banks
     // the Same Shield and Tap Power fires the equipped Same-Power on every
     // landing; only a kill converts them.
     { id: "rechargeSameShield", unlock: { type: "behavior", stat: "correctSames", count: 10 }, label: "Recharge Shield", icon: "🛡️", kind: "behavior", behavior: "rechargeSameShield", tier: "uncommon", price: 3, killCurse: true,
-      description: "Charge Same Shield\nIf this card kills its pile → this becomes a curse" },
+      description: "Charge Same Shield\n[[cursable]]" },
     { id: "activateSamePower", unlock: { type: "behavior", stat: "correctSames", count: 34 }, label: "Tap Power", icon: "🔗", kind: "behavior", behavior: "activateSamePower", tier: "uncommon", price: 3, killCurse: true,
-      description: "Fire Same-Power\nIf this card kills its pile → this becomes a curse" },
+      description: "Fire Same-Power\n[[cursable]]" },
     // ---- CURSED stickers -----------------------------------------------------
     // cursed: true keeps a sticker OUT of every normal grant pool (store offers,
     // sticker packs, pack-card generation, Mr. Smith's grants, Wild Sticker).
@@ -340,11 +365,11 @@ const NINELIVES_ITEMS = {
     //                  pile can never also destroy a Pillar or Base).
     // price: 0 (never sold).
     { id: "leech",      label: "Leech",       icon: "🪱", kind: "behavior", behavior: "tributeCoin", value: 3, tier: "common", price: 0, cursed: true, curseWeight: 1,
-      description: "Cursed. −3 coins" },
+      description: "[[curse|Cursed]]. −3 coins" },
     { id: "shrink",     label: "Shrink",      icon: "🪆", kind: "behavior", behavior: "shrink", value: 1, tier: "common", price: 0, cursed: true, curseWeight: 1,
-      description: "Cursed. Counts −1 toward pile size" },
+      description: "[[curse|Cursed]]. Counts −1 toward pile size" },
     { id: "mute",       label: "Mute",        icon: "🤐", kind: "behavior", behavior: "mute", tier: "common", price: 0, cursed: true, curseWeight: 1,
-      description: "Cursed. While top card → Same cannot be called on this pile" },
+      description: "[[curse|Cursed]]. While [[topCard|top card]] → Same cannot be called on this pile" },
     // HIGHER / LOWER BLOCK (v7.14): Mute's directional siblings (v7.15: the
     // flat pool — every curse rolls at the same weight).
     // CALL-BLOCK CAP: at most TWO of {Mute, Higher Block, Lower Block}
@@ -352,31 +377,31 @@ const NINELIVES_ITEMS = {
     // every application path; a hand-built third is ignored in sticker
     // order) — one call always stays callable, a pile is never dead by curse.
     { id: "blockHigher", label: "Higher Block", icon: "⛔", kind: "behavior", behavior: "blockHigher", tier: "common", price: 0, cursed: true, curseWeight: 1,
-      description: "Cursed. While top card → Higher cannot be called on this pile" },
+      description: "[[curse|Cursed]]. While [[topCard|top card]] → Higher cannot be called on this pile" },
     { id: "blockLower",  label: "Lower Block",  icon: "⛔", kind: "behavior", behavior: "blockLower", tier: "common", price: 0, cursed: true, curseWeight: 1,
-      description: "Cursed. While top card → Lower cannot be called on this pile" },
+      description: "[[curse|Cursed]]. While [[topCard|top card]] → Lower cannot be called on this pile" },
     { id: "trapdoor",   label: "Trapdoor",    icon: "🕳", kind: "behavior", behavior: "trapdoor", tier: "common", price: 0, cursed: true, curseWeight: 1,
-      description: "Cursed. On landing → the pile's bottom card returns to the deck" },
+      description: "[[curse|Cursed]]. On landing → the pile's bottom card returns to the deck" },
     { id: "spoiler",    label: "Spoiler",     icon: "🍂", kind: "behavior", behavior: "spoiler", tier: "common", price: 0, cursed: true, curseWeight: 1,
-      description: "Cursed. Reset bonus coins earned this deal to 0" },
+      description: "[[curse|Cursed]]. Reset bonus coins earned this deal to 0" },
     { id: "drainShield", label: "Shield Drain", icon: "🫗", kind: "behavior", behavior: "drainShield", tier: "common", price: 0, cursed: true, curseWeight: 1,
-      description: "Cursed. Drain the Same Shield" },
+      description: "[[curse|Cursed]]. Drain the Same Shield" },
     // ---- excluded from DUPLICATE by curseExclude (the copy's curse stays gentle) ----
     { id: "flatline",   label: "Flatline",    icon: "📉", kind: "behavior", behavior: "flatline", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
-      description: "Cursed. While top card → this pile's size is 1" },
+      description: "[[curse|Cursed]]. While [[topCard|top card]] → this pile's size is 1" },
     { id: "magnet",     label: "Magnet",      icon: "🧲", kind: "behavior", behavior: "magnet", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
-      description: "Cursed. While top card → your next guess must be played here" },
+      description: "[[curse|Cursed]]. While [[topCard|top card]] → your next guess must be played here" },
     { id: "jammer",     label: "Jammer",      icon: "🔇", kind: "behavior", behavior: "jammer", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
-      description: "Cursed. While top card → the column's Pillar does not work" },
+      description: "[[curse|Cursed]]. While [[topCard|top card]] → the column's Pillar does not work" },
     { id: "peeler",     label: "Peeler",      icon: "🥔", kind: "behavior", behavior: "peeler", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
-      description: "Cursed. A card landing on this card loses its stickers" },
+      description: "[[curse|Cursed]]. A card landing on this card loses its stickers" },
     { id: "drainBase",  label: "Base Drain",  icon: "🪫", kind: "behavior", behavior: "drainBase", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
-      description: "Cursed. The column's Base is drained" },
+      description: "[[curse|Cursed]]. The column's Base is drained" },
     { id: "malfunction", label: "Malfunction", icon: "💥", kind: "behavior", behavior: "malfunction", chance: 0.1, tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
-      description: "Cursed. 10% chance to kill the pile even on a correct guess" },
+      description: "[[curse|Cursed]]. 10% chance to kill the pile even on a correct guess" },
     // ---- severe: item destruction. NEVER from Purge or Duplicate -----------
     { id: "saboteur",   label: "Saboteur",    icon: "🧨", kind: "behavior", behavior: "saboteur", chance: 0.1, tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["purge", "duplicate", "sticker"],
-      description: "Cursed. 10% chance to destroy the column's Base or Pillar" },
+      description: "[[curse|Cursed]]. 10% chance to destroy the column's Base or Pillar" },
   ],
 
   /* --------------------------------------------------------------------
@@ -392,15 +417,15 @@ const NINELIVES_ITEMS = {
       description: "When a ♥ lands in this column → +1 coin" },
     { id: "columnTieSafe", unlock: { type: "behavior", stat: "samesCalled", count: 12 }, label: "Column Tie-Safe", icon: "🛡️",
       kind: "guess", effect: "columnTieSafe", tier: "uncommon", price: 6,
-      description: "Any tie is safe in this column" },
+      description: "Any tie is [[safe]] in this column" },
     // value = coins paid when the column is completely WIPED OUT at deal end
     // (the mirror of Guardian). Pays nothing if a single pile survives.
     { id: "lastLicks", unlock: { type: "behavior", stat: "pilesLost", count: 18 }, label: "Last Licks", icon: "🪦",
       kind: "scoring", effect: "columnNoneAlive", value: 8, tier: "uncommon", price: 6,
-      description: "At deal end if no pile in this column survived → +8 coins" },
+      description: "[[dealEnd|At deal end]] if no pile in this column survived → +8 coins" },
     { id: "columnGuardian", label: "Guardian", icon: "🏛️",
       kind: "scoring", effect: "columnAllAlive", value: 4, tier: "uncommon", price: 6,
-      description: "At deal end if every pile in this column survived → +4 coins" },
+      description: "[[dealEnd|At deal end]] if every pile in this column survived → +4 coins" },
     // digCount = deck cards buried per qualifying (sticker-free ♣) landing.
     { id: "clubTribute", inactive: true, unlock: { type: "behavior", stat: "clubsPlayed", count: 150 }, label: "Clean Bury", icon: "🧹",
       kind: "composition", effect: "clubTribute", digCount: 1, tier: "rare", price: 10,
@@ -411,7 +436,7 @@ const NINELIVES_ITEMS = {
     // value = coins per alive ♥-topped pile in this column at end of deal.
     { id: "envy", iconSuit: "♥", unlock: { type: "milestone", stat: "runsPlayed", count: 5 }, label: "Envy", icon: "💚",
       kind: "scoring", effect: "heartPiles", value: 2, tier: "uncommon", price: 6,
-      description: "At deal end → +2 coins per pile in this column with a ♥" },
+      description: "[[dealEnd|At deal end]] → +2 coins per pile in this column with a ♥" },
     // threshold = the in-column streak step the bonus starts at (+1 size per
     // step from there on; resets on a wrong guess or any other-column guess).
     { id: "streakBank", inactive: true, unlock: { type: "behavior", stat: "perfectDeals", count: 2 }, label: "Streak Size", icon: "🏦",
@@ -421,7 +446,7 @@ const NINELIVES_ITEMS = {
     // per correct in-column guess from that step onward (flat, no escalation).
     { id: "streakTribute", unlock: { type: "behavior", stat: "cardsBuried", count: 90 }, label: "Streak Bury", icon: "🔥",
       kind: "composition", effect: "streakTribute", threshold: 4, digCount: 1, tier: "uncommon", price: 6,
-      description: "From the 4th consecutive correct guess in this column → bury 1 card per guess — resets on a wrong guess or a guess in another column" },
+      description: "From the 4th consecutive correct guess in this column → [[bury]] 1 per guess — resets on a wrong guess or a guess in another column" },
     // STREAK COIN (v7.01): Streak Bury's coin twin — same threshold, same
     // resets, `value` coins per in-streak guess.
     { id: "streakCoin", label: "Streak Coin", icon: "🪙",
@@ -443,7 +468,7 @@ const NINELIVES_ITEMS = {
     // per chunk; perCards = the deck-size chunk that pays one chunk.
     { id: "greedy", unlock: { type: "milestone", stat: "dealsSurvived", count: 6 }, label: "Greedy", icon: "🤑",
       kind: "scoring", effect: "greedy", value: 1, perCards: 5, tier: "uncommon", price: 6,
-      description: "At deal end if only equipped pillar → +1 coin per 5 cards in your full deck" },
+      description: "[[dealEnd|At deal end]] if only equipped pillar → +1 coin per 5 cards in your [[fullDeck|full deck]]" },
     { id: "highestEven", inactive: true, unlock: { type: "milestone", stat: "bestCampaignScore", count: 220 }, label: "Highest Heart", icon: "💗",
       kind: "scoring", effect: "highestHeart", tier: "rare", price: 8,
       description: "At deal end → earn coins equal to the highest numbered ♥ top card in this column (2–10 face value, Ace pays 1, royals pay 0)" },
@@ -451,7 +476,7 @@ const NINELIVES_ITEMS = {
     // the ♣ gate is gone); digCount = cards buried.
     { id: "denseBury", unlock: { type: "behavior", stat: "stickersApplied", count: 140 }, label: "Dense Bury", icon: "🧊",
       kind: "composition", effect: "denseBury", minStickers: 2, digCount: 1, tier: "uncommon", price: 6,
-      description: "When a card with 2+ stickers lands correctly in this column → bury 1 card under that pile" },
+      description: "When a card with 2+ stickers lands correctly in this column → [[bury]] 1 under that pile" },
     // trigger = the pile size (cards) that arms the one-shot revive offer.
     { id: "revive", unlock: { type: "milestone", stat: "dealsWonLegendary", count: 4 }, label: "Revive", icon: "♻️",
       kind: "guess", effect: "revive", trigger: 10, tier: "uncommon", price: 6,
@@ -464,7 +489,7 @@ const NINELIVES_ITEMS = {
     // clause as Flat Purge — they differ in the ladder each one leaves.
     { id: "bulkRate", unlock: { type: "behavior", stat: "removalsUsed", count: 16 }, label: "Bulk Rate", icon: "🏷️",
       kind: "meta", effect: "purgeStepDiscount", value: 1, payoutPurge: "price", tier: "uncommon", price: 6,
-      description: "The store's Purge price climbs +1 per Purge instead of +2\nAt deal end → +X coins, X = the store's current Purge price" },
+      description: "The store's [[purge|Purge]] price climbs +1 per Purge instead of +2\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price" },
     // FREEBIE: one random shelf item per store visit costs 0 — rolled from
     // the same seeded store stream, so a reload shows the same gift.
     // v7.08: meta items gain an IN-DEAL leg. stickerLandCoin = coins per
@@ -479,7 +504,7 @@ const NINELIVES_ITEMS = {
     // climb, paid at deal end (standalone sticker purchases; packs don't count).
     { id: "rareHunter", unlock: { type: "behavior", stat: "pillarsPlaced", count: 25 }, label: "Rare Hunter", icon: "🦅",
       kind: "meta", effect: "rareHunter", value: 2, payoutStickersBought: 1, tier: "uncommon", price: 6,
-      description: "Rare items appear in the store twice as often\nAt deal end → +1 coin per sticker bought in the shop this climb" },
+      description: "Rare items appear in the store twice as often\n[[dealEnd|At deal end]] → +1 coin per sticker bought in the shop this climb" },
     // BOUNCER: a campaign-level ward — 30% to turn JUST A TWO away at a ?
     // node; CERTAIN when the deck holds no 2s at all (v6.87 — reads the
     // full deck at the node). He still appears, says "Ah, nothing for you
@@ -490,7 +515,7 @@ const NINELIVES_ITEMS = {
     // the landing is dormant (freshCurses) and survives it.
     { id: "twoWard", unlock: { type: "behavior", stat: "jokersPlayed", count: 4 }, label: "Bouncer", icon: "🚪",
       kind: "meta", effect: "twoWard", chance: 0.5, tier: "uncommon", price: 6,
-      description: "50% chance to turn away a Just a Two mystery\n100% if your full deck has no 2s\nWhen a cursed card lands in this column → remove that curse from the card" },
+      description: "50% chance to turn away a Just a Two mystery\n100% if your [[fullDeck|full deck]] has no 2s\nWhen a [[curse|cursed]] card lands in this column → remove that curse from the card" },
     // QUEEN-FINDER (v6.87): the Bouncer's twin on the QUEEN side of the
     // mystery split. Rolls ride their OWN salted substream (queenFinderSalt)
     // so the main mystery key stream never shifts; the 100% branch (Queens
@@ -504,7 +529,7 @@ const NINELIVES_ITEMS = {
     // in-deal too. The "(no effect during deal)" suffix retired with it.
     { id: "queenFinder", unlock: { type: "behavior", stat: "jokersPlayed", count: 6 }, label: "Queen-Finder", icon: "👑",
       kind: "meta", effect: "queenFinder", chance: 0.5, value: 1, tier: "uncommon", price: 6,
-      description: "+50% chance to find a Beheaded Queen at a mystery node\n100% if Queens are your most-held rank\nWhen a Queen lands in this column → +1 coin" },
+      description: "+50% chance to find a Beheaded Queen at a mystery node\n100% if Queens are your [[mostHeld|most-held]] rank\nWhen a Queen lands in this column → +1 coin" },
     // FLYPAPER: sticky column — a small chance each landing picks up a
     // random sticker, permanently.
     { id: "flypaper", unlock: { type: "behavior", stat: "stickersApplied", count: 25 }, label: "Flypaper", icon: "🪤",
@@ -515,14 +540,14 @@ const NINELIVES_ITEMS = {
     // Favorite its most common (random tiebreak) — and holds all climb.
     { id: "underdog", unlock: { type: "behavior", stat: "cardsBuried", count: 40 }, label: "Underdog", icon: "🐜",
       kind: "composition", effect: "rankBury", digCount: 1, tier: "uncommon", price: 6,
-      description: "When a {rank} lands in this column → bury 1 card under that pile" },
+      description: "When a {rank} lands in this column → [[bury]] 1 under that pile" },
     { id: "crowdFavorite", unlock: { type: "milestone", stat: "dealsSurvived", count: 18 }, label: "Crowd Favorite", icon: "📣",
       kind: "live", effect: "rankCoin", value: 3, tier: "uncommon", price: 6,
       description: "When a {rank} lands correctly in this column → +3 coins" },
     // ---- expansion Pillars ------------------------------------------------
     { id: "insurance", unlock: { type: "behavior", stat: "pilesLost", count: 55 }, label: "Insurance", icon: "🛟",
       kind: "scoring", effect: "insurance", value: 8, tier: "uncommon", price: 6,
-      description: "At deal end if only one pile is alive → +8 coins" },
+      description: "[[dealEnd|At deal end]] if only one pile is alive → +8 coins" },
     { id: "ditto", unlock: { type: "milestone", stat: "runsWon", count: 1 }, label: "Ditto", icon: "🪞",
       kind: "meta", effect: "ditto", tier: "uncommon", price: 6,
       description: "Mirror the center column's Pillar" },
@@ -536,7 +561,7 @@ const NINELIVES_ITEMS = {
       description: "When a prime-rank card (2/3/5/7) lands correctly in this column → +1 coin" },
     { id: "queensEye", iconSuit: "♠", label: "Queen's Eye", icon: "👁️",
       kind: "live", effect: "queensEye", tier: "uncommon", price: 6,
-      description: "When a royal ♠ (J/Q/K) lands in this column → peek next card" },
+      description: "When a royal ♠ (J/Q/K) lands in this column → [[peek]]" },
     // v6.99: shuffles EVERY pile in the column, the landing pile included
     // (was "the other piles"); still an offer — tap-away declines.
     { id: "royalCourt", iconSuit: "♦", label: "Shuffler", icon: "👑",
@@ -552,7 +577,7 @@ const NINELIVES_ITEMS = {
       description: "At deal end → 50/50: +3 coins or nothing" },
     { id: "lastRites", unlock: { type: "behavior", stat: "dealsWonLegendary", count: 1 }, label: "Last Rites", icon: "🕯️",
       kind: "live", effect: "lastRites", tier: "uncommon", price: 6,
-      description: "When a pile in this column dies → peek next card" },
+      description: "When a pile in this column dies → [[peek]]" },
     // selfDestruct = probability (0–1) the Pillar destroys itself each deal end.
     // chance = probability the ♠ landing actually fires the peek.
     { id: "static", inactive: true, unlock: { type: "behavior", stat: "zenMediumWon", count: 2 }, label: "Static", icon: "🔌",
@@ -563,7 +588,7 @@ const NINELIVES_ITEMS = {
       description: "Aces count as high or low in this column" },
     { id: "diamondAnchor", iconSuit: "♦", unlock: { type: "behavior", stat: "diamondsPlayed", count: 200 }, label: "Diamond Anchor", icon: "⚓",
       kind: "modifier", effect: "diamondAnchor", tier: "uncommon", price: 6,
-      description: "At deal end → exclude each ♦-topped pile in this column from the smallest-pile score" },
+      description: "[[dealEnd|At deal end]] → exclude each ♦-topped pile in this column from the smallest-pile score" },
     { id: "diamondDistribution", iconSuit: "♦", unlock: { type: "behavior", stat: "removalsUsed", count: 10 }, label: "Diamond Distribution", icon: "⚖️",
       kind: "guess", effect: "diamondDistribution", tier: "uncommon", price: 6,
       description: "When a ♦ lands in this column → make this column's piles equal size" },
@@ -584,14 +609,14 @@ const NINELIVES_ITEMS = {
     // batch report.
     { id: "zeroRanksBury", iconSuit: "♣", unlock: { type: "behavior", stat: "removalsUsed", count: 40 }, label: "Empty Ranks Bury", icon: "🈳",
       kind: "live", effect: "clubZeroRanksBury", tier: "uncommon", price: 6,
-      description: "When a ♣ lands in this column → bury 1 card under that pile per rank with zero copies in your full deck" },
+      description: "When a ♣ lands in this column → [[bury]] 1 under that pile per [[emptyRank|empty rank]]" },
     // v6.98 RETRIGGER: fires on the MOST-HELD rank (live, ties → lowest —
     // the Chorus rule), not on ♥ — the Rank Focus bench's coin leg. The
     // effect key is STABLE (the clubRoots rename precedent); {rank} names
     // the live leader wherever a deck exists.
     { id: "heartZeroRanksCoin", unlock: { type: "behavior", stat: "removalsUsed", count: 50 }, label: "Empty Ranks Coins", icon: "🉐",
       kind: "live", effect: "heartZeroRanksCoin", value: 2, tier: "uncommon", price: 6,
-      description: "When your most-held rank ({rank}) lands in this column → +2 coins per rank with zero copies in your full deck" },
+      description: "When your [[mostHeld|most-held]] rank ({rank}) lands in this column → +2 coins per [[emptyRank|empty rank]]" },
 
     /* ---- RANK FOCUS bench (v6.98) — the most-held-rank trigger family.
        The trigger rank is DERIVED LIVE at every landing (full owned deck,
@@ -603,12 +628,12 @@ const NINELIVES_ITEMS = {
     // UNCAPPED — the scaling model is in the v6.98 batch report.
     { id: "mostHeldRankBury", unlock: { type: "behavior", stat: "removalsUsed", count: 45 }, label: "Most-Held Bury", icon: "🀄",
       kind: "composition", effect: "mostHeldRankBury", tier: "uncommon", price: 6,
-      description: "When your most-held rank ({rank}) lands in this column → bury 1 card under that pile per rank with zero copies in your full deck" },
+      description: "When your [[mostHeld|most-held]] rank ({rank}) lands in this column → [[bury]] 1 under that pile per [[emptyRank|empty rank]]" },
     // Tell leg (v7.01: the 3+-missing peek clause retired — text and
     // behavior; rare now).
     { id: "mostHeldRankTell", unlock: { type: "behavior", stat: "removalsUsed", count: 25 }, label: "Most-Held Tell", icon: "🎴",
       kind: "live", effect: "mostHeldRankTell", tier: "rare", price: 6,
-      description: "When your most-held rank ({rank}) lands in this column → it shows a tell" },
+      description: "When your [[mostHeld|most-held]] rank ({rank}) lands in this column → it shows a [[tell]]" },
     // RANK GAP: a landing is safe when the full deck holds ZERO copies of a
     // NEIGHBOURING rank. EDGE RULE (v6.98, documented choice): the rank line
     // does NOT wrap and a non-existent neighbour is NOT "absent" — a 2
@@ -620,7 +645,7 @@ const NINELIVES_ITEMS = {
     // digCount = cards buried under the landing pile.
     { id: "rankGapSafe", unlock: { type: "behavior", stat: "removalsUsed", count: 20 }, label: "Rank Gap", icon: "🕳️",
       kind: "live", effect: "rankGapBury", digCount: 1, tier: "uncommon", price: 6,
-      description: "If a card lands in this column and your full deck holds zero copies of the rank above or below it → bury 1 card under that pile" },
+      description: "If a card lands in this column and your [[fullDeck|full deck]] holds zero copies of the rank above or below it → [[bury]] 1 under that pile" },
     { id: "diamondZeroRanksSize", inactive: true, unlock: { type: "behavior", stat: "removalsUsed", count: 60 }, label: "Empty Ranks Heavy", icon: "🈵",
       kind: "live", effect: "diamondZeroRanksSize", value: 1, tier: "uncommon", price: 8,
       description: "When a ♦ lands in this column → +1 pile size per rank with zero copies in your full deck" },
@@ -637,7 +662,7 @@ const NINELIVES_ITEMS = {
     // is retired with its key, royalSafeNoTwos).
     { id: "royalSanctuary", unlock: { type: "behavior", stat: "removalsUsed", count: 30 }, label: "Royal Sanctuary", icon: "🏰",
       kind: "live", effect: "royalTellNoTwos", tier: "uncommon", price: 6,
-      description: "If your full deck has no 2s → when a royal (J/Q/K) lands in this column it shows a tell" },
+      description: "If your [[fullDeck|full deck]] has no 2s → when a royal (J/Q/K) lands in this column it shows a [[tell]]" },
     // VOID TRIBUTE: {suit} pillar — the suit locks the FIRST time the pillar
     // shows in a shop this climb and holds all climb (shopRoll: "suit").
     // buryCount = cards buried per qualifying ♣ landing.
@@ -657,7 +682,7 @@ const NINELIVES_ITEMS = {
     { id: "suitMajoritySafe", unlock: { type: "milestone", stat: "bossesBeaten", count: 6 }, label: "Majority Rule", icon: "🗳️",
       kind: "guess", effect: "suitMajoritySafe", tier: "uncommon", price: 6,
       storeGate: { mamma: "final" },
-      description: "If a suit is missing from your full deck → its same-color partner is safe when it lands in this column (♥↔♦, ♣↔♠)" },
+      description: "If a suit is missing from your [[fullDeck|full deck]] → its same-color partner is [[safe]] when it lands in this column (♥↔♦, ♣↔♠)" },
     // DIAMOND ECHO: the size bonus is DERIVED — +1 per duplicate of the
     // landing card's rank in the full deck — so there is no count knob.
     // TUNE: price 6 proposed (R4).
@@ -672,14 +697,14 @@ const NINELIVES_ITEMS = {
     // Rarity/cost/unlock proposed — STOP-FLAGGED in the batch report.
     { id: "stickerCurseWard", unlock: { type: "behavior", stat: "stickersApplied", count: 40 }, label: "Curse Ward", icon: "🧿",
       kind: "live", effect: "stickerCurseWard", tier: "uncommon", price: 6,
-      description: "Stickers in this column never convert into curses" },
+      description: "Stickers in this column never convert into [[curse|curses]]" },
     // FINAL CUT (v6.88): deck-shaping PAYOFF — when this column's LAST
     // alive pile falls, the killer is permanently purged from the deck
     // (removeDeckCard, so it also feeds the removalsUsed unlock ladder).
     // Jokers/Blanks can't be purged. Proposal STOP-FLAGGED in the report.
     { id: "finalPilePurge", unlock: { type: "behavior", stat: "pilesLost", count: 50 }, label: "Final Cut", icon: "🎬",
       kind: "live", effect: "finalPilePurge", tier: "uncommon", price: 6,
-      description: "When the last pile in this column dies → permanently purge the card that killed it" },
+      description: "When the last pile in this column dies → [[purge]] the card that killed it" },
 
     // ---- SAME-TOLERANCE family (family: "sameTolerance") -----------------
     // Four relaxations of what survives a SAME call in this column; `tol`
@@ -691,7 +716,7 @@ const NINELIVES_ITEMS = {
     // TUNE: price 9 proposed (R4).
     { id: "sameTolNear", unlock: { type: "behavior", stat: "correctSames", count: 52 }, label: "Close Call", icon: "🤏",
       kind: "guess", effect: "sameTolerance", family: "sameTolerance", tol: "near", tier: "uncommon", price: 6,
-      description: "Same calls are safe on cards ±1 in value in this column — a survived Same counts as a full correct Same (charges the Same Shield, fires your Same-Power)" },
+      description: "Same calls are [[safe]] on cards ±1 in value in this column — a survived Same counts as a full correct Same (charges the Same Shield, fires your Same-Power)" },
     // TUNE: price 7 proposed (R4).
     { id: "sameTolRoyal", unlock: { type: "behavior", stat: "samesCalled", count: 40 }, label: "Royal Pair", icon: "🤴",
       kind: "guess", effect: "sameTolerance", family: "sameTolerance", tol: "royalPair", tier: "uncommon", price: 6,
@@ -707,7 +732,7 @@ const NINELIVES_ITEMS = {
     // TUNE: price 6 proposed (R4).
     { id: "sameTolSuit", label: "Same Suit Safe", icon: "🧥",
       kind: "guess", effect: "sameTolerance", family: "sameTolerance", tol: "sameSuit", tier: "uncommon", price: 6,
-      description: "A card landing on its own suit is safe in this column" },
+      description: "A card landing on its own suit is [[safe]] in this column" },
 
     // ---- SHIELDS ----------------------------------------------------------
     // RANK SHIELD (dynamic, v6.78): at the START of each deal the shield
@@ -724,7 +749,7 @@ const NINELIVES_ITEMS = {
     // the landing.
     { id: "rankShield", label: "Solo Shield", icon: "🔰",
       kind: "guess", effect: "rankShield", tier: "uncommon", price: 6,
-      description: "If your full deck holds only 1 card of a rank → that rank is safe when it lands in this column" },
+      description: "If your [[fullDeck|full deck]] holds only 1 card of a rank → that rank is [[safe]] when it lands in this column" },
     // SCARCE SUIT (v6.81, was "Daily Suit"; v7.15 a BURY): each deal start
     // reads the FULL deck for the suit it holds the FEWEST of — a suit at
     // ZERO is the scarcest and IS chosen (v6.82); v7.07 ties → every tied
@@ -734,7 +759,7 @@ const NINELIVES_ITEMS = {
     // it); the plaque still shows the qualifying suit(s).
     { id: "suitShield", label: "Scarce Suit", icon: "📉",
       kind: "live", effect: "suitScarceBury", digCount: 1, tier: "uncommon", price: 6,
-      description: "The suit your full deck holds the fewest of buries 1 card under the pile it lands on in this column (ties → every tied suit)" },
+      description: "The suit your [[fullDeck|full deck]] holds the fewest of → [[bury|buries]] 1 under the pile it lands on in this column (ties → every tied suit)" },
 
     // ---- ECONOMY / STORE --------------------------------------------------
     // FLAT PURGE (v6.87 rework): an ON-PURCHASE one-shot — the Purge
@@ -747,13 +772,13 @@ const NINELIVES_ITEMS = {
     // store's CURRENT Purge price, "count" the Purges bought this climb.
     { id: "purgeFlatFive", label: "Flat Purge", icon: "✋",
       kind: "meta", effect: "purgeHalve", value: 3, payoutPurge: "price", tier: "uncommon", price: 6,
-      description: "On purchase → halve the store's Purge price (minimum 3)\nAt deal end → +X coins, X = the store's current Purge price" },
+      description: "On purchase → halve the store's [[purge|Purge]] price (minimum 3)\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price" },
     // ON THE HOUSE: covers the FIRST restock per store visit AND the FIRST
     // reshuffle per deal, and pays `value` coins at each cleared deal's end
     // (v7.05 — the coin leg is new; a flat deal-end bonus, no condition).
     { id: "firstFree", label: "On the House", icon: "🆓",
       kind: "meta", effect: "firstFree", value: 2, tier: "uncommon", price: 6,
-      description: "First restock of each store and first reshuffle of each deal are free. +2 coins at end of deal" },
+      description: "First restock of each store and first reshuffle of each deal are free\n[[dealEnd|At deal end]] → +2 coins" },
     // EIGHT BALL (v6.97): a TELL trigger on an 8 landing — the tell arms on
     // the landing pile, reading the next draw's direction. No knobs. The peek
     // retired with the old `eightPeek` effect key (the item id is STABLE —
@@ -761,7 +786,7 @@ const NINELIVES_ITEMS = {
     // TUNE: price 3 proposed (R4).
     { id: "eightPeek", label: "Eight Ball", icon: "🎱",
       kind: "live", effect: "eightTell", tier: "uncommon", price: 6,
-      description: "When an 8 lands in this column → tell on that card" },
+      description: "When an 8 lands in this column → [[tell]] on that card" },
 
     // ---- PAUPER family -----------------------------------------------------
     // PAUPER: all four gate on a LIGHT purse — purseBelow = the exclusive
@@ -774,7 +799,7 @@ const NINELIVES_ITEMS = {
     // shield is retired with its key (pauperHeartSafe).
     { id: "pauperHeart", iconSuit: "♥", label: "Pauper's Heart", icon: "❤️‍🩹",
       kind: "live", effect: "pauperHeartTell", purseBelow: 10, tier: "uncommon", price: 6,
-      description: "If purse <10 coins → when a ♥ lands in this column it shows a tell\nIf 0 coins → peek next card" },
+      description: "If [[broke]] → when a ♥ lands in this column it shows a [[tell]]\nIf [[flatBroke|flat broke]] → [[peek]]" },
     // value = the pile size a ♦ counts toward (board-wide) while broke,
     // replacing the normal +1.
     // TUNE: price 3 proposed (R4).
@@ -786,13 +811,13 @@ const NINELIVES_ITEMS = {
     // Pauper effect and priced like the weakest).
     { id: "pauperSpade", iconSuit: "♠", label: "Pauper's Spade", icon: "🥄",
       kind: "live", effect: "pauperSpadeTell", purseBelow: 10, tier: "uncommon", price: 6,
-      description: "If purse <10 coins → when a ♠ lands in this column it shows a tell\nIf 0 coins → all piles show a tell" },
+      description: "If [[broke]] → when a ♠ lands in this column it shows a [[tell]]\nIf [[flatBroke|flat broke]] → all piles show a [[tell]]" },
     // digCount = cards buried per qualifying ♣ landing while under the
     // purse ceiling; digCountBroke REPLACES it at exactly 0 coins (v6.98 —
     // the two-tier Pauper bench: broke is good, flat broke is better).
     { id: "pauperClub", iconSuit: "♣", label: "Pauper's Fattening", icon: "🍀",
       kind: "live", effect: "pauperClubBury", purseBelow: 10, digCount: 1, digCountBroke: 3, tier: "uncommon", price: 6,
-      description: "If purse <10 coins → when a ♣ lands in this column bury 1\nIf 0 coins → bury 3" },
+      description: "If [[broke]] → when a ♣ lands in this column [[bury]] 1\nIf [[flatBroke|flat broke]] → [[bury]] 3" },
 
     // PAUPER'S DIAMOND (v6.98, id pauperDiamondEqualize): a NEW item — the
     // pile-size pauperDiamond retired in the v6.94 cull and stays retired.
@@ -804,7 +829,7 @@ const NINELIVES_ITEMS = {
     // one-card pile dies with its card).
     { id: "pauperDiamondEqualize", iconSuit: "♦", label: "Pauper's Diamond", icon: "💎",
       kind: "live", effect: "pauperDiamondEqualize", purseBelow: 10, tier: "uncommon", price: 6,
-      description: "If purse <10 coins → when a ♦ lands in this column make all piles the same size\nIf 0 coins → optionally purge the top card of any pile board-wide" },
+      description: "If [[broke]] → when a ♦ lands in this column make all piles the same size\nIf [[flatBroke|flat broke]] → optionally [[purge]] the top card of any pile board-wide" },
 
     // ---- CURSE + THINNING ---------------------------------------------------
     // CURSE HARVEST: turns a cursed landing into value. digCount = cards
@@ -812,7 +837,7 @@ const NINELIVES_ITEMS = {
     // TUNE: price 7 proposed (R4).
     { id: "curseHarvest", label: "Curse Harvest", icon: "🧺",
       kind: "live", effect: "curseBuryPeek", digCount: 1, tier: "uncommon", price: 6,
-      description: "When a cursed card lands in this column → bury 1 card under that pile, then peek next card" },
+      description: "When a [[curse|cursed]] card lands in this column → [[bury]] 1 under that pile, then [[peek]]" },
     // CLUB THIN: per = the deck-remaining step the bury scales on;
     // digCount = cards buried per full step.
     // TUNE: price 6 proposed (R4).
@@ -848,11 +873,11 @@ const NINELIVES_ITEMS = {
     // peekCount = upcoming cards peeked after the sacrifice.
     { id: "kamikaze", iconSuit: "♠", unlock: { type: "milestone", stat: "dealsWonLegendary", count: 2 }, label: "Kamikaze", icon: "💥",
       kind: "active", effect: "kamikaze", peekCount: 2, tier: "uncommon", price: 6,
-      description: "Kill a random ♠-topped pile in this column → peek the next 2 cards" },
+      description: "Kill a random ♠-topped pile in this column → [[peek]] the next 2 cards" },
     // v7.01: the all-♠ gate retired — X scales with the ♠ tops instead.
     { id: "spadePeek", iconSuit: "♠", unlock: { type: "behavior", stat: "zenHardWon", count: 1 }, label: "Spade Peeker", icon: "🔦",
       kind: "active", effect: "spadePeek", tier: "uncommon", price: 6,
-      description: "Peek the next X cards, where X is the number of piles in this column with a ♠ top card" },
+      description: "[[peek|Peek]] the next X cards, X = piles in this column with a ♠ top card" },
     { id: "shuffleColumn", label: "Upheaval", icon: "🌀",
       kind: "active", effect: "shuffleColumn", tier: "uncommon", price: 6,
       description: "Shuffle every pile in this column" },
@@ -876,7 +901,7 @@ const NINELIVES_ITEMS = {
     // buryPerSticker = deck cards buried per sticker peeled off the pile card.
     { id: "stickerHarvest", unlock: { type: "behavior", stat: "stickersApplied", count: 115 }, label: "Sticker Harvest", icon: "🌾",
       kind: "active", effect: "stickerHarvest", target: "pile", buryPerSticker: 2, tier: "uncommon", price: 6,
-      description: "Choose a pile → bury 2 cards per sticker on its top card, then peel all those stickers" },
+      description: "Choose a pile → [[bury]] 2 per sticker on its top card, then peel all those stickers" },
     { id: "refreshBases", unlock: { type: "behavior", stat: "basesPlaced", count: 25 }, label: "Reactor", icon: "⚛️",
       kind: "active", effect: "refreshBases", tier: "uncommon", price: 6,
       description: "Recharge your other two Bases" },
@@ -884,12 +909,12 @@ const NINELIVES_ITEMS = {
     // digCount = cards buried under each matching-suit-topped pile.
     { id: "clubDig", unlock: { type: "behavior", stat: "clubsPlayed", count: 250 }, label: "Club Dig", icon: "♣️",
       kind: "active", effect: "suitDig", suit: "♣", digCount: 1, tier: "uncommon", price: 6,
-      description: "Bury 1 card under each ♣-topped pile in this column" },
+      description: "[[bury|Bury]] 1 under each ♣-topped pile in this column" },
     // peekCount = upcoming cards peeked after the demolition. Destroys THIS
     // column's pillar; with no pillar here the base stays yellow.
     { id: "demolish", unlock: { type: "behavior", stat: "pillarsPlaced", count: 18 }, label: "Demolish", icon: "🔨",
       kind: "active", effect: "demolish", peekCount: 3, tier: "uncommon", price: 6,
-      description: "Permanently destroy this column's Pillar → peek the next 3 cards" },
+      description: "Permanently destroy this column's Pillar → [[peek]] the next 3 cards" },
     // coinPerPile = coins gained per ♥-topped pile destroyed.
     { id: "heartDemolish", iconSuit: "♥", unlock: { type: "behavior", stat: "heartsPlayed", count: 90 }, label: "Heart Demolish", icon: "💔",
       kind: "active", effect: "heartDemolish", coinPerPile: 4, tier: "uncommon", price: 6,
@@ -910,13 +935,13 @@ const NINELIVES_ITEMS = {
     // boss deal. It blows itself up AND any base beside it on use.
     { id: "lastResort", unlock: { type: "behavior", stat: "pilesLost", count: 75 }, label: "Last Resort", icon: "🧨",
       kind: "active", effect: "lastResort", tier: "uncommon", price: 6,
-      description: "If not a boss deal → bury the whole deck under a pile in this column and win instantly (destroys itself and any adjacent Base)" },
+      description: "If not a boss deal → [[bury]] the whole deck under a pile in this column and win instantly (destroys itself and any adjacent Base)" },
     // EMPTY PURSE (v7.01 rework): the spend BURIES now — 1 card per
     // `perCoins` spent, spread round-robin across this column's alive piles
     // (deck-limited), then one peek regardless of the spend.
     { id: "emptyPurse", unlock: { type: "milestone", stat: "coinsEarnedLifetime", count: 150 }, label: "Empty Purse", icon: "👛",
       kind: "active", effect: "emptyPurse", perCoins: 5, tier: "uncommon", price: 6,
-      description: "Spend all your coins → bury 1 card per 5 coins spent, then peek the next card" },
+      description: "Spend all your coins → [[bury]] 1 per 5 coins spent, then [[peek]]" },
     // SAME TELL: answers exactly one question — is the next card the same
     // rank as a top card ANYWHERE on the board? A match gets the = mark;
     // no match, no word. (v6.62: board-wide, was this-column-only.)
@@ -927,11 +952,11 @@ const NINELIVES_ITEMS = {
     // "only while no Same-Power is equipped" condition was removed.)
     { id: "lonePeek", unlock: { type: "behavior", stat: "samesCalled", count: 8 }, label: "Lone Eye", icon: "👁",
       kind: "active", effect: "lonePeek", tier: "uncommon", price: 6,
-      description: "Peek the next card" },
+      description: "[[peek|Peek]]" },
     // CLUB ORACLE: reads the next card against EVERY ♣ top in its column.
     { id: "clubOracle", iconSuit: "♣", unlock: { type: "behavior", stat: "clubsPlayed", count: 90 }, label: "Club Oracle", icon: "🔮",
       kind: "active", effect: "clubTell", tier: "uncommon", price: 6,
-      description: "Tell each ♣-topped pile in this column for the next draw (higher/lower/same)" },
+      description: "[[tell|Tell]] each ♣-topped pile in this column for the next draw" },
     // AMBUSH ONLY. Its light is green during an ambush and red every other
     // deal — it is a panic button you carry for the deals you did not choose.
     { id: "ambushOut", unlock: { type: "behavior", stat: "ambushesWon", count: 3 }, label: "Escape Hatch", icon: "🚪",
@@ -954,7 +979,7 @@ const NINELIVES_ITEMS = {
     // TUNE: price 5 proposed (R4).
     { id: "purgeDiscount", iconSuit: "♦", unlock: { type: "behavior", stat: "removalsUsed", count: 3 }, label: "Purge Coupon", icon: "🎟️",
       kind: "active", effect: "purgeDiscount", perDiamond: 1, min: 3, tier: "uncommon", price: 6,
-      description: "−1 to the store's Purge price per ♦-topped pile in this column (minimum 3)" },
+      description: "−1 to the store's [[purge|Purge]] price per ♦-topped pile in this column (minimum 3)" },
     // BONUS RESET (v6.88): trade the deal's banked bonus coins for sight.
     // Only fireable while MORE than 1 bonus coin is banked and the deck
     // still holds a card to show. Rarity/cost/unlock proposed — STOP-FLAGGED
@@ -964,7 +989,7 @@ const NINELIVES_ITEMS = {
     // piles — before the peek; the >1-coin gate is unchanged).
     { id: "bonusResetPeek", unlock: { type: "milestone", stat: "coinsEarnedLifetime", count: 80 }, label: "Bonus Reset", icon: "🔄",
       kind: "active", effect: "bonusResetPeek", perCoins: 3, tier: "uncommon", price: 6,
-      description: "Bury 1 card per 3 bonus coins earned this deal, spread across this column's piles → peek next card. Bonus coins earned this deal reset to 0" },
+      description: "[[bury|Bury]] 1 per 3 bonus coins earned this deal, spread across this column's piles → [[peek]]\nBonus coins earned this deal reset to 0" },
     // TRANSMUTE: an ON-PURCHASE base — it fires at BUY time and never in a
     // deal. Its target {rank} is DERIVED LIVE — the rank your full deck
     // holds the most copies of at buy time (ties → lowest; recomputed for
@@ -980,7 +1005,7 @@ const NINELIVES_ITEMS = {
     // TUNE: price 6 proposed (R4).
     { id: "sacrifice", label: "Sacrifice", icon: "🩸",
       kind: "active", effect: "sacrifice", target: "pile", tier: "uncommon", price: 6,
-      description: "Choose a pile → purge its top card from your deck, then kill that pile" },
+      description: "Choose a pile → [[purge]] its top card, then kill that pile" },
     // DEVIL'S DEAL: doubles run.bonusCoins (this deal's bonus tally), then
     // inflicts a curse on a top card in this column. No knobs — the trade is
     // the mechanic. Stays AMBER until at least 1 bonus coin is banked
@@ -989,12 +1014,12 @@ const NINELIVES_ITEMS = {
     // TUNE: price 8 proposed (R4).
     { id: "devilsDeal", label: "Devil's Deal", icon: "😈",
       kind: "active", effect: "devilsDeal", tier: "uncommon", price: 6,
-      description: "Double bonus coins earned this deal → add a curse to a top card in this column" },
+      description: "Double bonus coins earned this deal → add a [[curse]] to a top card in this column" },
     // CLEANSE: strips every curse off this column's top cards. No knobs.
     // TUNE: price 5 proposed (R4).
     { id: "cleanseColumn", label: "Cleanse", icon: "🧼",
       kind: "active", effect: "cleanseColumn", tier: "uncommon", price: 6,
-      description: "Remove all curses from this column's top cards" },
+      description: "Remove all [[curse|curses]] from this column's top cards" },
     // CHORUS: the target rank is DERIVED — the rank your full deck holds the
     // most copies of — so there is no rank knob.
     // TUNE: price 8 proposed (R4).
@@ -1013,7 +1038,7 @@ const NINELIVES_ITEMS = {
     // only its 3, an Ace only its King, so an edge card buries at most 1.
     { id: "missingRankDig", unlock: { type: "behavior", stat: "removalsUsed", count: 35 }, label: "Missing Rank Dig", icon: "⛏️",
       kind: "active", effect: "missingRankDig", tier: "uncommon", price: 6,
-      description: "For each pile in this column → bury 1 card per neighbor rank of its top card missing from your full deck" },
+      description: "For each pile in this column → [[bury]] 1 per neighbor rank of its top card that is an [[emptyRank|empty rank]]" },
     // DIAMOND BOOST (v6.78: column-wide, no target pick) — value = the pile
     // size added to EVERY ♦-topped pile in the column.
     // TUNE: price 3 proposed (R4).
@@ -1036,7 +1061,7 @@ const NINELIVES_ITEMS = {
     // rolled suit; native substitutes it live).
     { id: "linkBury", unlock: { type: "behavior", stat: "samesCalled", count: 30 }, label: "Burrow", icon: "🦫",
       effect: "linkBury", value: 1, tier: "uncommon", price: 10, allPiles: true,
-      description: "Bury 1 card under every pile" },
+      description: "[[bury|Bury]] 1 under every pile" },
     { id: "linkRevive", unlock: { type: "behavior", stat: "correctSames", count: 24 }, label: "Rekindle", icon: "🌱",
       effect: "linkRevive", tier: "uncommon", price: 10,
       description: "Revive a dead pile" },
@@ -1052,16 +1077,16 @@ const NINELIVES_ITEMS = {
     // top, durably (.cursePeeled). Distinctness vs the Base reported.
     { id: "sameCleanseAll", unlock: { type: "behavior", stat: "correctSames", count: 40 }, label: "Cleanse All", icon: "🫧",
       effect: "sameCleanseAll", tier: "uncommon", price: 10,
-      description: "Clear all curses from every top card on the board" },
+      description: "Clear all [[curse|curses]] from every top card on the board" },
     { id: "samePeek", label: "Same Peeker", icon: "👁️",
       effect: "samePeek", tier: "uncommon", price: 10,
-      description: "Peek next card" },
+      description: "[[peek|Peek]]" },
     // SECOND SIGHT (v6.78): ONE draw of total vision — every alive pile
     // shows its tell (higher/lower/same) for the next draw only, then the
     // draw consumes them all (the Club Oracle window mechanic, board-wide).
     { id: "linkTell", unlock: { type: "behavior", stat: "correctSames", count: 16 }, label: "Second Sight", icon: "🔮",
       effect: "linkTell", tier: "uncommon", price: 10,
-      description: "Every alive pile gets a tell for the next draw (higher/lower/same)" },
+      description: "Every alive pile gets a [[tell]] for the next draw" },
     // Sprays the CALLED pile's whole column. Each sticker is rolled from the
     // grantable pool and is PERMANENT — it stays on the card after the deal.
     // v7.07 EXPERIMENT — allPiles: true sprays EVERY top card on the board.
@@ -1077,7 +1102,7 @@ const NINELIVES_ITEMS = {
     // a Joker/Blank beneath can't be cut (nothing happens).
     { id: "linkPurge", unlock: { type: "behavior", stat: "removalsUsed", count: 14 }, label: "Long Odds", icon: "🎯",
       effect: "linkPurge", tier: "uncommon", price: 10,
-      description: "Purge the card beneath the landed card from your deck" },
+      description: "[[purge|Purge]] the card beneath the landed card" },
     { id: "linkHeavy", inactive: true, unlock: { type: "behavior", stat: "perfectDeals", count: 4 }, label: "Same Heavy", icon: "🧱",
       effect: "linkHeavy", value: 1, hubValue: 3, tier: "rare", price: 9,
       description: "Add +1 pile size to every pile, and +3 to the pile you called Same on" },

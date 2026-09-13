@@ -1442,6 +1442,12 @@ public final class DealScene: SKScene {
     /// the board's help reads identically to the deck view's. The plain
     /// `showHelp(title:body:)` below still serves every single-colour help
     /// (pillars, bases, HUD chips, buttons).
+    /// v7.16: the help body as laid out, for keyword hit-testing — the
+    /// attributed block, its top-left in scene space, and its wrap width.
+    private var helpBodyRich: NSAttributedString?
+    private var helpBodyOrigin = CGPoint.zero
+    private var helpBodyWidth: CGFloat = 0
+
     public func showHelp(title: String, rich: NSAttributedString) {
         helpPanel.removeAllChildren()
         helpPanel.isHidden = false
@@ -1467,46 +1473,34 @@ public final class DealScene: SKScene {
         body.zPosition = 1
         body.position = CGPoint(x: 8, y: -34)
         helpPanel.addChild(body)
+        helpBodyRich = rich
+        helpBodyOrigin = CGPoint(x: helpPanel.position.x + 8, y: helpPanel.position.y - 34)
+        helpBodyWidth = textW
     }
 
+    /// The plain overload — v7.16: the body is keyword MARKUP. It becomes one
+    /// attributed block (bold gold keywords, tagged for hit-testing) and rides
+    /// the rich path, so every help panel lays out and hit-tests one way.
+    /// HELP READS AT ARM'S LENGTH: the body face is 18, and the panel GROWS to
+    /// fit its text — nothing is ever cut mid-sentence.
     public func showHelp(title: String, body: String) {
-        helpPanel.removeAllChildren()
-        helpPanel.isHidden = false
-        helpReceiptText = title + "|" + body
-        let w = size.width - 16
-        // Wrap the body by hand — one baked texture per line, no layout engine.
-        // Paragraphs (sticker rows) wrap independently. The panel then GROWS to
-        // fit: it used to be pinned at 78pt with a hard 3-line cap, so anything
-        // longer was silently cut mid-sentence — the help would state a cost or
-        // a condition and stop before saying what it applied to.
-        let maxLines = 12
-        var lines: [String] = []
-        for para in body.split(separator: "\n", omittingEmptySubsequences: true) {
-            for line in DealScene.wrap(String(para), maxWidth: w - 16, size: helpBodySize, maxLines: maxLines - lines.count) {
-                lines.append(line)
-            }
-            if lines.count >= maxLines { break }
-        }
-        // HELP READS AT ARM'S LENGTH. 14/16 was the smallest type in the game
-        // on the panel whose entire job is to be read.
-        let lineH: CGFloat = 22
-        let h = max(58, 34 + CGFloat(lines.count) * lineH + 10)
-        let bg = PixelTexture.panelNode(size: CGSize(width: w, height: h), face: CRT.feltMid, border: CRT.phosphor)
-        bg.zPosition = 0
-        helpPanel.addChild(bg)
-        helpPanel.position = deckPanel.position
-        let t = PixelTexture.label(title, size: 20, color: CRT.phosphor, glow: true)
-        t.anchorPoint = CGPoint(x: 0, y: 1)
-        t.zPosition = 1
-        t.position = CGPoint(x: 8, y: -6)
-        helpPanel.addChild(t)
-        for (i, line) in lines.enumerated() {
-            let l = PixelTexture.label(line, size: helpBodySize, color: CRT.cardFace)
-            l.anchorPoint = CGPoint(x: 0, y: 1)
-            l.zPosition = 1
-            l.position = CGPoint(x: 8, y: -34 - CGFloat(i) * lineH)
-            helpPanel.addChild(l)
-        }
+        showHelp(title: title, rich: KeywordText.attributed(body, size: helpBodySize, color: CRT.cardFace))
+        helpReceiptText = title + "|" + Keywords.plain(body)
+    }
+
+    /// The keyword under a scene point inside the help body (v7.16), with its
+    /// frame in the VIEW's coordinate space (the scene's top-left frame with
+    /// y flipped — DealViewController.scenePoint's inverse). Nil off a keyword.
+    public func helpKeyword(at p: CGPoint) -> (id: String, viewRect: CGRect)? {
+        guard !helpPanel.isHidden, let rich = helpBodyRich else { return nil }
+        // Into the block's own top-left-origin, y-down space.
+        let local = CGPoint(x: p.x - helpBodyOrigin.x, y: helpBodyOrigin.y - p.y)
+        let layout = KeywordText.Layout(rich, width: helpBodyWidth)
+        guard let idx = layout.characterIndex(at: local),
+              let hit = KeywordText.keyword(at: idx, in: rich) else { return nil }
+        let r = layout.rect(for: hit.range)
+        return (hit.id, CGRect(x: helpBodyOrigin.x + r.minX, y: -helpBodyOrigin.y + r.minY,
+                               width: r.width, height: r.height))
     }
 
     // MARK: - Notices (every engine-raised message)
@@ -1618,7 +1612,10 @@ public final class DealScene: SKScene {
         ]), withKey: "notice")
     }
 
-    public func hideHelp() { helpPanel.isHidden = true; helpPanel.removeAllChildren(); helpReceiptText = "" }
+    public func hideHelp() {
+        helpPanel.isHidden = true; helpPanel.removeAllChildren(); helpReceiptText = ""
+        helpBodyRich = nil
+    }
     public var isHelpVisible: Bool { !helpPanel.isHidden }
 
     /// `-helpReceipt 1` (SameShieldUITests, v6.96): the help panel is pure

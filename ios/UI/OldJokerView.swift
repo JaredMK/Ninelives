@@ -146,8 +146,8 @@ final class OldJokerView: UIView {
             let cap = NSMutableAttributedString()
             cap.append(CRTKit.attributed(name.uppercased() + " — ",
                                          size: 14, color: CRT.suitRed, display: true))
-            cap.append(CRTKit.attributed(desc, size: 14, color: CRT.cardFace))
-            let l = UILabel()
+            cap.append(KeywordText.attributed(desc, size: 14, color: CRT.cardFace))
+            let l = KeywordLabel()   // v7.16: keywords open their definition
             l.attributedText = cap
             l.textAlignment = .center
             l.numberOfLines = 0

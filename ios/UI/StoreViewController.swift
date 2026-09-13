@@ -495,7 +495,7 @@ public final class StoreViewController: UIViewController {
         holdHelp.removeFromSuperview()
         holdHelp = PixelPanelView(face: CRT.feltDeep, border: CRT.phosphor)
         let t = CRTKit.label(title, size: 18, color: CRT.phosphor, display: true, glow: true)
-        let b = CRTKit.label(body, size: 16, color: CRT.cardFace)
+        let b = KeywordText.label(body, size: 16, color: CRT.cardFace)   // v7.16: keywords render (a hold — no tap)
         t.textAlignment = .center
         b.textAlignment = .center
         t.numberOfLines = 0
@@ -545,7 +545,7 @@ public final class StoreViewController: UIViewController {
                 : kind == "samepower" ? data.samePowerTypes.get(id)
                 : data.stickerTypes.get(id)
             guard let def else { return }
-            title = def.label; tier = def.tier; desc = campaign.itemDescription(def)
+            title = def.label; tier = def.tier; desc = campaign.itemDescriptionMarkup(def)
             // v7.09: a pillar's live payout preview (Flat Purge / Bulk Rate /
             // Rare Hunter) reads off the campaign's current store numbers.
             if kind == "pillar", let preview = campaign.pillarLivePreview(def) { desc += "\n\(preview)" }

@@ -1,6 +1,6 @@
 {
- "version": "v7.16",
- "generatedAt": "2026-09-12 19:41",
+ "version": "v7.17",
+ "generatedAt": "2026-09-13 05:26",
  "rows": [
   {
    "cls": "Stickers",
@@ -251,7 +251,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If another pile shows this rank → safe\nIf this card kills its pile → this becomes a curse",
+   "description": "Rank match → Safe\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -274,7 +274,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If another pile shows this suit → safe\nIf this card kills its pile → this becomes a curse",
+   "description": "Suit match → Safe\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -320,7 +320,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "+1 coin\nIf this card kills its pile → this becomes a curse",
+   "description": "+1 coin\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -366,7 +366,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Make all pile sizes equal\nIf this card kills its pile → this becomes a curse",
+   "description": "Make all pile sizes equal\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -389,7 +389,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Bury 1 card under this pile\nIf this card kills its pile → this becomes a curse",
+   "description": "Bury 1 under this pile\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -412,7 +412,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Peek next card\nIf this card kills its pile → this becomes a curse",
+   "description": "Peek\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -435,7 +435,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Bury X cards, X = times this card has landed correctly\nIf this card kills its pile → this becomes a curse",
+   "description": "Bury X, X = times this card has landed correctly\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -458,7 +458,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "+X coins, X = times this card has landed correctly\nIf this card kills its pile → this becomes a curse",
+   "description": "+X coins, X = times this card has landed correctly\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -481,7 +481,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If in column with no Pillar → peek next card\nIf this card kills its pile → this becomes a curse",
+   "description": "If in column with no Pillar → Peek\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -504,7 +504,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If in column with no Base → peek next card\nIf this card kills its pile → this becomes a curse",
+   "description": "If in column with no Base → Peek\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -527,7 +527,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Optionally shuffle every pile topped by this suit\nIf this card kills its pile → this becomes a curse",
+   "description": "Optionally shuffle every pile topped by this suit\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -550,7 +550,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "This card shows a tell (higher/lower/same)\nIf this card kills its pile → this becomes a curse",
+   "description": "This card shows a Tell\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -573,7 +573,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Charge Same Shield\nIf this card kills its pile → this becomes a curse",
+   "description": "Charge Same Shield\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -596,7 +596,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Fire Same-Power\nIf this card kills its pile → this becomes a curse",
+   "description": "Fire Same-Power\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -642,7 +642,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Any tie is safe in this column",
+   "description": "Any tie is Safe in this column",
    "flags": "",
    "flagNotes": ""
   },
@@ -734,7 +734,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "From the 4th consecutive correct guess in this column → bury 1 card per guess — resets on a wrong guess or a guess in another column",
+   "description": "From the 4th consecutive correct guess in this column → Bury 1 per guess — resets on a wrong guess or a guess in another column",
    "flags": "",
    "flagNotes": ""
   },
@@ -851,7 +851,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When a card with 2+ stickers lands correctly in this column → bury 1 card under that pile",
+   "description": "When a card with 2+ stickers lands correctly in this column → Bury 1 under that pile",
    "flags": "",
    "flagNotes": ""
   },
@@ -1045,7 +1045,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When a {rank} lands in this column → bury 1 card under that pile",
+   "description": "When a {rank} lands in this column → Bury 1 under that pile",
    "flags": "TEMPLATE",
    "flagNotes": "TEMPLATE: {rank} substituted live"
   },
@@ -1137,7 +1137,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When a royal ♠ (J/Q/K) lands in this column → peek next card",
+   "description": "When a royal ♠ (J/Q/K) lands in this column → Peek",
    "flags": "",
    "flagNotes": ""
   },
@@ -1183,7 +1183,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When a pile in this column dies → peek next card",
+   "description": "When a pile in this column dies → Peek",
    "flags": "",
    "flagNotes": ""
   },
@@ -1277,7 +1277,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When a ♣ lands in this column → bury 1 card under that pile per rank with zero copies in your full deck",
+   "description": "When a ♣ lands in this column → Bury 1 under that pile per empty rank",
    "flags": "",
    "flagNotes": ""
   },
@@ -1302,7 +1302,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When your most-held rank ({rank}) lands in this column → +2 coins per rank with zero copies in your full deck",
+   "description": "When your most-held rank ({rank}) lands in this column → +2 coins per empty rank",
    "flags": "TEMPLATE",
    "flagNotes": "TEMPLATE: {rank} substituted live"
   },
@@ -1327,7 +1327,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When your most-held rank ({rank}) lands in this column → bury 1 card under that pile per rank with zero copies in your full deck",
+   "description": "When your most-held rank ({rank}) lands in this column → Bury 1 under that pile per empty rank",
    "flags": "TEMPLATE",
    "flagNotes": "TEMPLATE: {rank} substituted live"
   },
@@ -1352,7 +1352,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When your most-held rank ({rank}) lands in this column → it shows a tell",
+   "description": "When your most-held rank ({rank}) lands in this column → it shows a Tell",
    "flags": "TEMPLATE",
    "flagNotes": "TEMPLATE: {rank} substituted live"
   },
@@ -1377,7 +1377,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If a card lands in this column and your full deck holds zero copies of the rank above or below it → bury 1 card under that pile",
+   "description": "If a card lands in this column and your full deck holds zero copies of the rank above or below it → Bury 1 under that pile",
    "flags": "",
    "flagNotes": ""
   },
@@ -1400,7 +1400,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If your full deck has no 2s → when a royal (J/Q/K) lands in this column it shows a tell",
+   "description": "If your full deck has no 2s → when a royal (J/Q/K) lands in this column it shows a Tell",
    "flags": "",
    "flagNotes": ""
   },
@@ -1423,7 +1423,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If a suit is missing from your full deck → its same-color partner is safe when it lands in this column (♥↔♦, ♣↔♠)",
+   "description": "If a suit is missing from your full deck → its same-color partner is Safe when it lands in this column (♥↔♦, ♣↔♠)",
    "flags": "",
    "flagNotes": ""
   },
@@ -1471,7 +1471,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When the last pile in this column dies → permanently purge the card that killed it",
+   "description": "When the last pile in this column dies → Purge the card that killed it",
    "flags": "",
    "flagNotes": ""
   },
@@ -1496,7 +1496,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Same calls are safe on cards ±1 in value in this column — a survived Same counts as a full correct Same (charges the Same Shield, fires your Same-Power)",
+   "description": "Same calls are Safe on cards ±1 in value in this column — a survived Same counts as a full correct Same (charges the Same Shield, fires your Same-Power)",
    "flags": "",
    "flagNotes": ""
   },
@@ -1546,7 +1546,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "A card landing on its own suit is safe in this column",
+   "description": "A card landing on its own suit is Safe in this column",
    "flags": "",
    "flagNotes": ""
   },
@@ -1569,7 +1569,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If your full deck holds only 1 card of a rank → that rank is safe when it lands in this column",
+   "description": "If your full deck holds only 1 card of a rank → that rank is Safe when it lands in this column",
    "flags": "",
    "flagNotes": ""
   },
@@ -1592,7 +1592,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "The suit your full deck holds the fewest of buries 1 card under the pile it lands on in this column (ties → every tied suit)",
+   "description": "The suit your full deck holds the fewest of → buries 1 under the pile it lands on in this column (ties → every tied suit)",
    "flags": "",
    "flagNotes": ""
   },
@@ -1642,7 +1642,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "First restock of each store and first reshuffle of each deal are free. +2 coins at end of deal",
+   "description": "First restock of each store and first reshuffle of each deal are free\nAt deal end → +2 coins",
    "flags": "",
    "flagNotes": ""
   },
@@ -1665,7 +1665,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When an 8 lands in this column → tell on that card",
+   "description": "When an 8 lands in this column → Tell on that card",
    "flags": "",
    "flagNotes": ""
   },
@@ -1691,7 +1691,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If purse <10 coins → when a ♥ lands in this column it shows a tell\nIf 0 coins → peek next card",
+   "description": "If Broke → when a ♥ lands in this column it shows a Tell\nIf flat broke → Peek",
    "flags": "",
    "flagNotes": ""
   },
@@ -1716,7 +1716,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If purse <10 coins → when a ♠ lands in this column it shows a tell\nIf 0 coins → all piles show a tell",
+   "description": "If Broke → when a ♠ lands in this column it shows a Tell\nIf flat broke → all piles show a Tell",
    "flags": "",
    "flagNotes": ""
   },
@@ -1741,7 +1741,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If purse <10 coins → when a ♣ lands in this column bury 1\nIf 0 coins → bury 3",
+   "description": "If Broke → when a ♣ lands in this column Bury 1\nIf flat broke → Bury 3",
    "flags": "",
    "flagNotes": ""
   },
@@ -1767,7 +1767,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If purse <10 coins → when a ♦ lands in this column make all piles the same size\nIf 0 coins → optionally purge the top card of any pile board-wide",
+   "description": "If Broke → when a ♦ lands in this column make all piles the same size\nIf flat broke → optionally Purge the top card of any pile board-wide",
    "flags": "",
    "flagNotes": ""
   },
@@ -1793,7 +1793,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When a cursed card lands in this column → bury 1 card under that pile, then peek next card",
+   "description": "When a cursed card lands in this column → Bury 1 under that pile, then Peek",
    "flags": "",
    "flagNotes": ""
   },
@@ -1818,7 +1818,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Kill a random ♠-topped pile in this column → peek the next 2 cards",
+   "description": "Kill a random ♠-topped pile in this column → Peek the next 2 cards",
    "flags": "",
    "flagNotes": ""
   },
@@ -1841,7 +1841,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Peek the next X cards, where X is the number of piles in this column with a ♠ top card",
+   "description": "Peek the next X cards, X = piles in this column with a ♠ top card",
    "flags": "",
    "flagNotes": ""
   },
@@ -2004,7 +2004,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Choose a pile → bury 2 cards per sticker on its top card, then peel all those stickers",
+   "description": "Choose a pile → Bury 2 per sticker on its top card, then peel all those stickers",
    "flags": "",
    "flagNotes": ""
   },
@@ -2050,7 +2050,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Bury 1 card under each ♣-topped pile in this column",
+   "description": "Bury 1 under each ♣-topped pile in this column",
    "flags": "",
    "flagNotes": ""
   },
@@ -2075,7 +2075,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Permanently destroy this column's Pillar → peek the next 3 cards",
+   "description": "Permanently destroy this column's Pillar → Peek the next 3 cards",
    "flags": "",
    "flagNotes": ""
   },
@@ -2194,7 +2194,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If not a boss deal → bury the whole deck under a pile in this column and win instantly (destroys itself and any adjacent Base)",
+   "description": "If not a boss deal → Bury the whole deck under a pile in this column and win instantly (destroys itself and any adjacent Base)",
    "flags": "",
    "flagNotes": ""
   },
@@ -2217,7 +2217,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Spend all your coins → bury 1 card per 5 coins spent, then peek the next card",
+   "description": "Spend all your coins → Bury 1 per 5 coins spent, then Peek",
    "flags": "",
    "flagNotes": ""
   },
@@ -2263,7 +2263,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Peek the next card",
+   "description": "Peek",
    "flags": "",
    "flagNotes": ""
   },
@@ -2286,7 +2286,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Tell each ♣-topped pile in this column for the next draw (higher/lower/same)",
+   "description": "Tell each ♣-topped pile in this column for the next draw",
    "flags": "",
    "flagNotes": ""
   },
@@ -2358,7 +2358,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Bury 1 card per 3 bonus coins earned this deal, spread across this column's piles → peek next card. Bonus coins earned this deal reset to 0",
+   "description": "Bury 1 per 3 bonus coins earned this deal, spread across this column's piles → Peek\nBonus coins earned this deal reset to 0",
    "flags": "",
    "flagNotes": ""
   },
@@ -2383,7 +2383,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Choose a pile → purge its top card from your deck, then kill that pile",
+   "description": "Choose a pile → Purge its top card, then kill that pile",
    "flags": "",
    "flagNotes": ""
   },
@@ -2408,7 +2408,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Double bonus coins earned this deal → add a curse to a top card in this column",
+   "description": "Double bonus coins earned this deal → add a Curse to a top card in this column",
    "flags": "",
    "flagNotes": ""
   },
@@ -2479,7 +2479,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "For each pile in this column → bury 1 card per neighbor rank of its top card missing from your full deck",
+   "description": "For each pile in this column → Bury 1 per neighbor rank of its top card that is an empty rank",
    "flags": "",
    "flagNotes": ""
   },
@@ -2502,7 +2502,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Bury 1 card under every pile",
+   "description": "Bury 1 under every pile",
    "flags": "",
    "flagNotes": ""
   },
@@ -2619,7 +2619,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Peek next card",
+   "description": "Peek",
    "flags": "",
    "flagNotes": ""
   },
@@ -2642,7 +2642,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Every alive pile gets a tell for the next draw (higher/lower/same)",
+   "description": "Every alive pile gets a Tell for the next draw",
    "flags": "",
    "flagNotes": ""
   },
@@ -2688,7 +2688,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Purge the card beneath the landed card from your deck",
+   "description": "Purge the card beneath the landed card",
    "flags": "",
    "flagNotes": ""
   },
@@ -3269,7 +3269,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If another pile shows this suit → +1 pile size to every pile whose top matches, including this one\nIf this card kills its pile → this becomes a curse",
+   "description": "If another pile shows this suit → +1 pile size to every pile whose top matches, including this one\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -3292,7 +3292,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If another pile shows this suit → +2 pile size to every pile whose top matches, including this one\nIf this card kills its pile → this becomes a curse",
+   "description": "If another pile shows this suit → +2 pile size to every pile whose top matches, including this one\nCursable",
    "flags": "",
    "flagNotes": ""
   },

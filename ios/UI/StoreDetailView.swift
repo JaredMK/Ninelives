@@ -24,7 +24,7 @@ final class StoreDetailView: UIView {
     /// The SHOP-ROLLED line (v6.76, R2): the climb-locked {rank}/{suit} this
     /// item carries, named BEFORE the buy — a shopRoll item is never blind.
     private let rolledLabel = UILabel()
-    private let descLabel = UILabel()
+    private let descLabel = KeywordLabel()   // v7.16: keywords open their definition
     private let placeDivider = UIView()
     private let placeHeader = UILabel()
     private var colButtons: [ColButton] = []
@@ -329,8 +329,8 @@ final class StoreDetailView: UIView {
             // dropped the "Trigger: …\nEffect: …" preamble).
             // The REVEAL reads at label size (16): it is the one moment the
             // description IS the content, not fine print (v6.52).
-            descLabel.attributedText = CRTKit.attributed(campaign.itemDescription(d), size: isReveal ? 16 : 14,
-                                                         color: CRT.cardFace.withAlphaComponent(0.86))
+            descLabel.attributedText = KeywordText.attributed(campaign.itemDescriptionMarkup(d), size: isReveal ? 16 : 14,
+                                                              color: CRT.cardFace.withAlphaComponent(0.86))
         }
 
         // Placement chooser (pillars / bases / Same-Power). A mystery offer
@@ -436,13 +436,13 @@ final class StoreDetailView: UIView {
         let old = replacingOldId().flatMap { reg.get($0) }
         if let old {
             cmpOld.show(art: ItemArt.forSlot(kind: kind, id: old.id, card: nil, deckId: campaign.deckId),
-                        name: old.label, desc: campaign.itemDescription(old))
+                        name: old.label, desc: campaign.itemDescriptionMarkup(old))
         } else {
             cmpOld.showEmpty(name: "None equipped",
                              desc: kind == "samepower" ? "No Same-Power equipped yet." : "This slot is empty.")
         }
         cmpNew.show(art: ItemArt.forSlot(kind: kind, id: nt.id, card: nil, deckId: campaign.deckId),
-                    name: nt.label, desc: campaign.itemDescription(nt))
+                    name: nt.label, desc: campaign.itemDescriptionMarkup(nt))
         comparePanel.isHidden = false
 
         // `.sd-replace-q` — the names read gold, the rest dim cream.

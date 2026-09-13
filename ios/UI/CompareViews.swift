@@ -15,7 +15,7 @@ final class CompareSideView: UIView {
     private let emptyBox = UIView()
     private let dash = CAShapeLayer()
     private let nameL = UILabel()
-    private let descL = UILabel()
+    private let descL = KeywordLabel()   // v7.16: keywords open their definition
     private let emptySize: CGSize
 
     init(tag: String, isNew: Bool, emptySize: CGSize = CGSize(width: 46, height: 54)) {
@@ -56,7 +56,7 @@ final class CompareSideView: UIView {
         glyphL.isHidden = true
         emptyBox.isHidden = true
         nameL.attributedText = CRTKit.attributed(name, size: 14, color: CRT.cardFace)
-        descL.attributedText = CRTKit.attributed(desc, size: 14, color: CRT.muted)
+        descL.attributedText = KeywordText.attributed(desc, size: 14, color: CRT.muted)   // v7.16
     }
 
     func showEmpty(name: String, desc: String) {
@@ -67,7 +67,7 @@ final class CompareSideView: UIView {
         // `.sdc-none`: the "None equipped" line recedes to muted (italic in the
         // web — the pixel faces have no italic cut, muted carries it).
         nameL.attributedText = CRTKit.attributed(name, size: 14, color: CRT.muted)
-        descL.attributedText = CRTKit.attributed(desc, size: 14, color: CRT.muted)
+        descL.attributedText = KeywordText.attributed(desc, size: 14, color: CRT.muted)   // v7.16
     }
 
     /// A side with no object to draw: the Old Joker's coins, or the blind
@@ -79,7 +79,7 @@ final class CompareSideView: UIView {
         glyphL.isHidden = false
         glyphL.attributedText = CRTKit.attributed(glyph, size: 34, color: color, display: true)
         nameL.attributedText = CRTKit.attributed(name, size: 14, color: CRT.cardFace)
-        descL.attributedText = CRTKit.attributed(desc, size: 14, color: CRT.muted)
+        descL.attributedText = KeywordText.attributed(desc, size: 14, color: CRT.muted)   // v7.16
     }
 
     /// Lays the side out inside a fixed width; returns the height it needs.
