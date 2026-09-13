@@ -837,14 +837,25 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         case "pass":    title = "Trail"
         default:        title = "Card"
         }
-        // A mystery says ONE thing, revealed or not: you don't know.
+        // A mystery says ONE thing: you don't know — unless Mystery Sight (or
+        // the debug reveal) has already shown WHO is waiting (v7.18).
         let body = n.type == "mystery" || campaign.nodeHidden(n.id)
-            ? "Anything could be waiting"
+            ? (campaign.mysteryRevealCharacter(n).map(Self.revealedMysteryBody) ?? "Anything could be waiting")
             : nodeLabel(n)
         // Takes over the histogram band: a hold keeps it while the finger is
         // down, a tap (v7.12) keeps it until the next tap anywhere — the
         // same idiom as the deal board.
         shell.showHelp(title: title, body: body)
+    }
+
+    /// v7.18: the help line for a mystery whose character is showing.
+    static func revealedMysteryBody(_ who: String) -> String {
+        switch who {
+        case "joker":  return "The Old Joker is waiting here"
+        case "queen":  return "The Beheaded Queen is waiting here"
+        case "kowboy": return "The Kowboy is waiting here — Red or Black"
+        default:       return "Just a Two is waiting here"
+        }
     }
 
     /// The node's one-line label, ported verbatim from the web's mapNodeLabel.

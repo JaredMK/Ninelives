@@ -102,6 +102,9 @@ public struct MysteryConfig: Sendable {
     /// [min,max] integer card grant.
     public let cardGrantRange: [Int]
     public let ambush: AmbushConfig
+    /// v7.18 THE KOWBOY's Red or Black: how many piles his game deals
+    /// (`mystery.redOrBlack.piles`).
+    public let redOrBlackPiles: Int
     public let raw: [String: JSONValue]
     /// The mystery outcome keys, in the fixed order the validator enforces —
     /// which is also the order the weighted roll walks them in.
@@ -110,11 +113,13 @@ public struct MysteryConfig: Sendable {
         "joker", "store", "cursedSticker", "coinLoss", "ambush",
         "stickerTheft", "itemTheft", "priceDouble", "shieldDrain",
         "priceOne", "freeRefresh", "freeRedeal", "shieldCharge",
-        "coinDouble", "giftCard", "mammaLie", "twoGame",
+        "coinDouble", "giftCard", "mammaLie", "twoGame", "redOrBlack",
     ]
     /// The characterWeights keys, in the fixed order the character roll
-    /// walks them.
-    public static let characterKeys = ["oldJoker", "queen", "two"]
+    /// walks them. v7.18: the Kowboy joins the three.
+    public static let characterKeys = ["oldJoker", "queen", "two", "kowboy"]
+    /// THE KOWBOY's pool (v7.18) — one action: his Red or Black game.
+    public static let kowboyKeys = ["redOrBlack"]
     /// THE BEHEADED QUEEN's pool — every boon except the Windfall.
     public static let queenKeys = [
         "coinBonus", "stickerPack", "freeRemoval", "stickerStrip",
@@ -383,7 +388,8 @@ public struct ItemData: Sendable {
         // ── mystery ──────────────────────────────────────────────────────────
         var mystery = MysteryConfig(weights: [:], characterWeights: [:],
                                     coinRangeByStage: [], cardGrantRange: [1, 1],
-                                    ambush: AmbushConfig(cards: 0, piles: 0, bounty: 0), raw: [:])
+                                    ambush: AmbushConfig(cards: 0, piles: 0, bounty: 0),
+                                    redOrBlackPiles: 3, raw: [:])
         if let my = root["mystery"]?.asObject {
             let mw = my["weights"]?.asObject ?? [:]
             for k in MysteryConfig.outcomeKeys where !((mw[k]?.asNumber ?? 0) > 0) {
@@ -397,10 +403,12 @@ public struct ItemData: Sendable {
             // key in neither pool would be unrollable, a key in both double-
             // counted. Checked here so a future outcome can't be added to
             // outcomeKeys without being assigned a deliverer.
-            let pooled = Set(MysteryConfig.queenKeys + MysteryConfig.twoKeys)
+            // v7.18: three pools — the Kowboy's joins the Queen's and the Two's.
+            let pooled = Set(MysteryConfig.queenKeys + MysteryConfig.twoKeys + MysteryConfig.kowboyKeys)
             if pooled.count != MysteryConfig.queenKeys.count + MysteryConfig.twoKeys.count
+                    + MysteryConfig.kowboyKeys.count
                 || pooled != Set(MysteryConfig.outcomeKeys) {
-                problems.append("[ItemData] mystery pools: queenKeys + twoKeys must partition outcomeKeys exactly")
+                problems.append("[ItemData] mystery pools: queenKeys + twoKeys + kowboyKeys must partition outcomeKeys exactly")
             }
             var coinRange: [[Double]] = []
             if let cr = my["coinRangeByStage"]?.asArray, !cr.isEmpty {
@@ -427,6 +435,12 @@ public struct ItemData: Sendable {
             let am = my["ambush"]?.asObject ?? [:]
             for k in ["cards", "piles", "bounty"] where !((am[k]?.asNumber ?? 0) > 0) {
                 problems.append("[items.js] mystery.ambush.\(k): must be a positive number")
+            }
+            // v7.18 THE KOWBOY's game shape: a whole positive pile count.
+            let rob = my["redOrBlack"]?.asObject ?? [:]
+            let robPiles = rob["piles"]?.asNumber ?? 0
+            if !(robPiles >= 1 && robPiles.rounded(.down) == robPiles) {
+                problems.append("[items.js] mystery.redOrBlack.piles: must be a positive integer")
             }
             // The shared curse roll draws from the stickers flagged `cursed:
             // true`. Fail loud on a malformed pool: every curse needs a
@@ -457,6 +471,7 @@ public struct ItemData: Sendable {
                 ambush: AmbushConfig(cards: am["cards"]?.asNumber ?? 0,
                                      piles: am["piles"]?.asNumber ?? 0,
                                      bounty: am["bounty"]?.asNumber ?? 0),
+                redOrBlackPiles: max(1, Int(robPiles)),
                 raw: my)
         } else {
             problems.append("[items.js] mystery: missing config object")

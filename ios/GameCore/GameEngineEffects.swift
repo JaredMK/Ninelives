@@ -168,6 +168,9 @@ extension GameEngine {
     /// didn't fire. Rank/suit changers and every unflagged sticker are
     /// untouched: the flag, not the behavior, decides.
     func convertKillCurses(_ index: Int, _ drawn: LiveCard) {
+        // RED OR BLACK (v7.18): the Kowboy's game never mints a curse — a
+        // killing carrier keeps its stickers exactly as they were.
+        guard !runConfig.redOrBlack else { return }
         let victims = drawn.stickers.compactMap { st -> ItemDef? in
             guard let t = stickerTypes.get(st.type), t.raw["killCurse"]?.asBool == true else { return nil }
             return t
@@ -1081,6 +1084,20 @@ extension GameEngine {
                     bonus += amt
                     lines.append(PayoutLine(label: m.label,
                                             detail: mode == "price" ? "purge price" : "purges bought",
+                                            amount: amt, col: col))
+                }
+            }
+            // v7.18 MYSTERY SIGHT (meta kind): `value` coins per Just a Two
+            // encounter RESOLVED this climb, read live through its own
+            // provider (nil → dormant, the purse's rule).
+            if let m = resolvePillarDef(col), m.effect == "mysterySight",
+               let n = twosResolvedProvider?(), n > 0 {
+                let per = m.num("value", 1)
+                let amt = per * Double(n)
+                if amt > 0 {
+                    bonus += amt
+                    lines.append(PayoutLine(label: m.label,
+                                            detail: "\(n) Just a Two\(n == 1 ? "" : "s") resolved",
                                             amount: amt, col: col))
                 }
             }

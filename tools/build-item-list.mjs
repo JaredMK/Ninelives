@@ -270,6 +270,7 @@ const OUTCOMES = {
   refreshBases: ["Loadout & Meta", [], "recharges the other bases"],
   twoWard: ["Loadout & Meta", ["Curse Removal"], "wards a Two; cleanses cursed landings"],
   queenFinder: ["Loadout & Meta", ["Coin Gain"], "finds the Queen; Queens pay on landing"],
+  mysterySight: ["Loadout & Meta", ["Coin Gain"], "every ? node shows its character; deal-end +1 per Just a Two resolved"],
 
   // Deal Control.
   lastResort: ["Deal Control", ["Bury"], "buries the deck, wins the deal"],

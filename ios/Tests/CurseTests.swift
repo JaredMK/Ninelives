@@ -393,8 +393,13 @@ final class CurseTests: XCTestCase {
         guard case .duplicate(let sticker)? = c.rollOldJoker(9) else {
             return XCTFail("no duplicate offer")
         }
-        XCTAssertTrue(["leech", "shrink", "mute", "trapdoor", "spoiler", "drainShield"]
-            .contains(sticker), "duplicate draws mild-only, got \(sticker)")
+        // v7.18: the pathway's own exclusion list is the invariant — the old
+        // hand-written "mild" list predated the v7.14 call blocks and the flat
+        // pool, and the unseeded climb made the miss a coin flip.
+        let def = GameData.shared.stickerTypes.get(sticker)
+        XCTAssertEqual(def?.cursed, true, "duplicate draws a curse, got \(sticker)")
+        XCTAssertFalse(def?.curseExclude.contains("duplicate") ?? true,
+                       "duplicate never draws a curse excluded from its pathway, got \(sticker)")
     }
 
     func testAppliedJokerCursesLandOnDistinctCards() {

@@ -325,6 +325,17 @@ public final class GameEngine {
     /// the purse; a nil provider (bare engines, Zen) pays nothing — the
     /// purse's own nil-dormancy rule.
     public var storeInfoProvider: (() -> (purgePrice: Int, purgesBought: Int, stickersBought: Int))?
+    /// v7.18 MYSTERY SIGHT's deal-end leg: the Just a Two encounters RESOLVED
+    /// this climb (CampaignState.twosResolved), read live at payout. nil
+    /// (bare engines, Zen) pays nothing — the same dormancy rule.
+    public var twosResolvedProvider: (() -> Int)?
+
+    /// RED OR BLACK (v7.18): the card count of every pile — dead piles keep
+    /// their cards, so this is the whole game's tally — and the LARGEST of
+    /// them, which is exactly the Kowboy's payout. Literal card counts: no
+    /// size bonus, no pillar hook (neither exists in his game).
+    public func pileCardCounts() -> [Int] { board.piles.map { $0.cards.count } }
+    public func largestPileCount() -> Int { pileCardCounts().max() ?? 0 }
     /// Is the purse under this def's `purseBelow` ceiling RIGHT NOW?
     func purseBelow(_ def: ItemDef) -> Bool {
         guard let provider = purseCoinsProvider else { return false }
@@ -691,6 +702,10 @@ public final class GameEngine {
         // call is refused outright. The draw must not be consumed by a
         // refused call, so both gates sit before it.
         if blockedCalls(index).contains(g) { return }
+        // RED OR BLACK (v7.18): a colour deal takes ONLY colour calls, and an
+        // ordinary deal takes none — a mismatched call is refused before the
+        // draw, like a blocked one.
+        if g.isColorCall != runConfig.redOrBlack { return }
 
         // v6.85: a new landing — last landing's fresh-curse ledger expires.
         run.freshCurses.removeAll()
@@ -720,6 +735,11 @@ public final class GameEngine {
         case .higher: correct = drawn.value > current.value
         case .lower:  correct = drawn.value < current.value
         case .same:   correct = drawn.value == current.value
+        // RED OR BLACK (v7.18): the call is the DRAWN card's colour — ♥♦ red,
+        // ♠♣ black. A ★ Joker or a ∅ Blank has no colour: never wrong, the
+        // Joker rule below (a Blank is caught here).
+        case .red:    correct = drawn.red || drawn.blank
+        case .black:  correct = !drawn.red || drawn.blank
         }
         // Wild Aces: an Ace landing in this column counts as HIGH or LOW — pick
         // the value(s) for any Ace involved that make the guess correct.
@@ -732,6 +752,7 @@ public final class GameEngine {
             case .same:   correct = (dAce && cAce) ? true
                                   : (dAce ? (current.value == 14 || current.value == 1)
                                           : (drawn.value == 14 || drawn.value == 1))
+            case .red, .black: break   // a colour call has no rank to flip (pillars never run here anyway)
             }
             // The FLIP is shown (v6.50): an Ace playing low without a cue
             // read as a rules glitch, the one silent save in the audit.
@@ -1184,7 +1205,18 @@ public final class GameEngine {
         run.cardsDrawn = deck.drawn() - run.dealDraws
         // Death is checked BEFORE the end-of-deck clear: if the final deck card
         // kills the last alive pile, all-piles-dead is a LOSS — never a clear.
-        if !board.anyAlive() {
+        if !board.anyAlive(), runConfig.redOrBlack {
+            // RED OR BLACK (v7.18): the last pile falling is how the Kowboy's
+            // game ENDS — a completion, never a loss. Reported through the
+            // won seam so the flow's clear path (not the climb-death path)
+            // takes it; the payout is the largest pile, read by the flow via
+            // largestPileCount().
+            status = "won"
+            run.phase = "ended"
+            run.result = "win"
+            logAction("RED OR BLACK OVER — every pile is dead; largest pile \(largestPileCount()) cards")
+            emit(.won(pillarPayout: PillarPayout(bonus: 0, lines: [])))
+        } else if !board.anyAlive() {
             status = "lost"
             run.phase = "ended"
             run.result = "loss"

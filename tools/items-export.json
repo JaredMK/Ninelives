@@ -1,6 +1,6 @@
 {
- "version": "v7.17",
- "generatedAt": "2026-09-13 05:26",
+ "version": "v7.18",
+ "generatedAt": "2026-09-13 06:40",
  "rows": [
   {
    "cls": "Stickers",
@@ -1000,6 +1000,31 @@
    "packSize": null,
    "packKeep": null,
    "description": "+50% chance to find a Beheaded Queen at a mystery node\n100% if Queens are your most-held rank\nWhen a Queen lands in this column → +1 coin",
+   "flags": "",
+   "flagNotes": ""
+  },
+  {
+   "cls": "Pillars",
+   "inactive": false,
+   "outcome": "Loadout & Meta",
+   "outcomeDetail": "every ? node shows its character; deal-end +1 per Just a Two resolved",
+   "outcomeAlso": [
+    "Coin Gain"
+   ],
+   "effectKey": "mysterySight",
+   "id": "mysterySight",
+   "label": "Mystery Sight",
+   "tier": "uncommon",
+   "price": 6,
+   "unlockType": "milestone",
+   "unlockStat": "ambushesWon",
+   "unlockCount": 1,
+   "gated": true,
+   "suits": "",
+   "cursed": false,
+   "packSize": null,
+   "packKeep": null,
+   "description": "See what each mystery node holds — the character's symbol shows on the map instead of a ?\nAt deal end → +1 coin per Just a Two you engaged with this climb",
    "flags": "",
    "flagNotes": ""
   },
@@ -3177,7 +3202,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Safe if this card lands on a ♥, or a ♥ lands on this card",
+   "description": "Safe if this card lands on a ♥, or a ♥ lands on this card\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -3200,7 +3225,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Safe if this card lands on a ♦, or a ♦ lands on this card",
+   "description": "Safe if this card lands on a ♦, or a ♦ lands on this card\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -3223,7 +3248,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Safe if this card lands on a ♣, or a ♣ lands on this card",
+   "description": "Safe if this card lands on a ♣, or a ♣ lands on this card\nCursable",
    "flags": "",
    "flagNotes": ""
   },

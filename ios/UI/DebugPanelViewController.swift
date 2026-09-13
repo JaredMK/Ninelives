@@ -614,9 +614,10 @@ final class DebugPanelViewController: UIViewController, UIGestureRecognizerDeleg
     /// Arming one skips the Old Joker's takeover roll, and the state each
     /// outcome guards on is primed so it lands instead of folding to a Toll.
     private func buildMysterySection() {
-        header("Beheaded Queen & Just a Two")
+        header("Queen, Two & Kowboy")
         let keys = MysteryConfig.queenKeys.map { ("♛", $0) }
                  + MysteryConfig.twoKeys.map { ("2", $0) }
+                 + MysteryConfig.kowboyKeys.map { ("🤠", $0) }   // v7.18
         let w = contentWidth
         let rowY = y
         let prev = PixelButtonView("◀", role: .plain, fontSize: 14)
@@ -665,6 +666,17 @@ final class DebugPanelViewController: UIViewController, UIGestureRecognizerDeleg
                 self.note(self.flow.debugMakeNextNodeMystery()
                           ? "a reachable node is now a ?"
                           : "no reachable node to convert")
+            },
+        ], height: 32)
+        // v7.18 — THE KOWBOY's game, straight in: his Red or Black deal on the
+        // current deck, no ? node walked onto, nothing cleared when it ends
+        // (the coins still land).
+        buttonRow([
+            Btn("▶ red or black now", role: .gold) { [weak self] in
+                guard let self else { return }
+                if !self.flow.debugStartRedOrBlack() {
+                    self.note("needs a live climb, and not mid-deal")
+                }
             },
         ], height: 32)
         y += 6

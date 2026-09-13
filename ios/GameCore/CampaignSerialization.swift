@@ -56,6 +56,8 @@ extension CampaignState {
             "removalsBought": .number(Double(removalsBought)),
             "purgesBought": .number(Double(purgesBought)),   // v7.08: Bulk Rate's exact paid-purge count
             "stickersBought": .number(Double(stickersBought)), // v7.09: Rare Hunter's per-climb sticker count
+            "twosResolved": .number(Double(twosResolved)),     // v7.18: Mystery Sight's per-climb Two count
+            "twoEncounterNodeId": twoEncounterNodeId.map { .number(Double($0)) } ?? .null,
             "smallPacksRun": .bool(smallPacksRun),             // v7.10: the run's captured pack config, so restore regenerates the same map
             "pillarRankVariants": .object(pillarRankVariants.reduce(into: [:]) { $0[$1.key] = .number(Double($1.value)) }),
             "purgeDiscount": .number(Double(purgeDiscount)),
@@ -284,6 +286,9 @@ extension CampaignState {
         removalsBought = Int(s["removalsBought"]?.asNumber ?? 0)
         purgesBought = Int(s["purgesBought"]?.asNumber ?? 0)
         stickersBought = Int(s["stickersBought"]?.asNumber ?? 0)
+        // Absent in pre-v7.18 saves: no Two has been counted yet.
+        twosResolved = Int(s["twosResolved"]?.asNumber ?? 0)
+        twoEncounterNodeId = s["twoEncounterNodeId"]?.asNumber.map(Int.init)
         // Absent in pre-v7.10 saves: those maps were generated with the +5
         // packs (the flag was debug-only and off), so false is the faithful read.
         smallPacksRun = s["smallPacksRun"]?.asBool ?? false

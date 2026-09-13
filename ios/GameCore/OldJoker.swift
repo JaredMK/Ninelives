@@ -239,12 +239,15 @@ extension CampaignState {
         if equippedPillarDefs().contains(where: { $0.effect == "queenFinder" }),
            queensAreStrictlyMostCommon() { return nil }
         // 4. Otherwise the CHARACTER roll decides who takes the node: his
-        //    share of mystery.characterWeights (40 / (40+30+30) by default).
-        //    Losing this roll hands the node to the Queen or the Two — their
-        //    split happens in rollMysteryEvent, on ITS own stream.
+        //    share of mystery.characterWeights (40 / (40+30+30+20) since
+        //    v7.18 — every character in characterKeys is in the total).
+        //    Losing this roll hands the node to the Queen, the Two or the
+        //    Kowboy — their split happens in rollMysteryEvent, on ITS own
+        //    stream.
         let cw = data.items.mystery.characterWeights
         let jokerW = max(0, cw["oldJoker"] ?? 0)
-        let othersW = max(0, cw["queen"] ?? 0) + max(0, cw["two"] ?? 0)
+        let othersW = MysteryConfig.characterKeys.filter { $0 != "oldJoker" }
+            .reduce(0.0) { $0 + max(0, cw[$1] ?? 0) }
         let totalW = jokerW + othersW
         guard totalW > 0, rng.next() < jokerW / totalW else { return nil }
 

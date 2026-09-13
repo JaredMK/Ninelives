@@ -23,6 +23,12 @@ public struct DealPlan {
     public var fullDeckCount: Int
     public var reshuffleIndex: Int
     public var redealCost: Double
+    /// v7.18 THE KOWBOY's RED OR BLACK: this deal is his game — colour
+    /// calls, no items, the largest pile pays (RedOrBlack in GameCore).
+    public var redOrBlack = false
+    /// The mystery node his game came from (-1 for the debug jump: nothing to
+    /// clear when it ends).
+    public var redOrBlackNodeId: Int?
 }
 
 public enum DealPlanner {
@@ -40,13 +46,46 @@ public enum DealPlanner {
         }
     }
 
+    /// v7.18 THE KOWBOY's game, as a plan input: only the node it clears.
+    public struct RedOrBlackSpec {
+        public var nodeId: Int
+        public init(nodeId: Int) { self.nodeId = nodeId }
+    }
+
+    /// RED OR BLACK's plan (v7.18): the player's WHOLE current deck on the
+    /// game's pile count, no subset, no flat reward, no stage/rating — its
+    /// seed rides its own keyed substream so the ordinary deal streams never
+    /// shift. A reshuffle re-mints with the stepped index like any deal.
+    public static func redOrBlackPlan(campaign: CampaignState, spec: RedOrBlackSpec,
+                                      reshuffleIndex: Int, redealCost: Double = redealBaseCost,
+                                      resumeSeed: UInt32? = nil) -> DealPlan {
+        let deck = campaign.getRunDeck()
+        let layout = RedOrBlack.layout()
+        let seed = resumeSeed ?? {
+            let rng = runRng(seed: campaign.runSeed,
+                             [.s("redorblack"), .n(spec.nodeId), .n(reshuffleIndex)])
+            return UInt32(rng.next() * 4294967296.0)
+        }()
+        return DealPlan(deckForDeal: deck, piles: layout.piles, seed: seed,
+                        nodeId: spec.nodeId, isBoss: false, stage: 0, rating: 0,
+                        flatReward: 0, isAmbush: false, ambushBounty: 0, ambushNodeId: nil,
+                        subsetIds: nil, fullDeckCount: deck.count,
+                        reshuffleIndex: reshuffleIndex, redealCost: redealCost,
+                        redOrBlack: true, redOrBlackNodeId: spec.nodeId)
+    }
+
     /// Build the plan for entering the CURRENT node's deal (or an ambush).
     /// `resumeSeed`/`resumeSubset` replay a persisted deal exactly.
     public static func plan(campaign: CampaignState, runMap: RunMap,
                             reshuffleIndex: Int, redealCost: Double = redealBaseCost,
                             ambush: AmbushSpec? = nil,
+                            redOrBlack: RedOrBlackSpec? = nil,
                             resumeSeed: UInt32? = nil, resumeSubsetIds: [Int]? = nil,
                             resumePiles: Int? = nil) -> DealPlan {
+        if let spec = redOrBlack {
+            return redOrBlackPlan(campaign: campaign, spec: spec, reshuffleIndex: reshuffleIndex,
+                                  redealCost: redealCost, resumeSeed: resumeSeed)
+        }
         let node = campaign.currentNode()
         let isBoss = node?.type == "boss"
         let nodePiles = node?.piles ?? 9

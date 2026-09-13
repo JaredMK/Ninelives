@@ -80,6 +80,11 @@ public final class DealScene: SKScene {
     /// Zen deals run the slim chrome (the web hides `#dealStatus`, the coins
     /// and the SCORE chip in Zen): no reward band, a compacted centred board.
     public var isZen = false
+    /// v7.18 RED OR BLACK: the guess rail is two colour slabs — RED (suit-red
+    /// face) where ▲ sits and BLACK (ink face) where ▼ sits, the Same slab
+    /// gone. Set by the controller before the board builds; the rail
+    /// restyles on the next layout pass (buildBoard calls it).
+    public var colorCall = false { didSet { if colorCall != oldValue { styleRail() } } }
     /// Pile centres in scene space — the web layer and hit-testing read these.
     private var pileCenters: [Int: CGPoint] = [:]
     private var boardRect: CGRect = .zero
@@ -225,15 +230,18 @@ public final class DealScene: SKScene {
         railTop = y
         let bottomLimit = boardBottom - 8
         let railSpan = (y - 6) - bottomLimit
-        let slabH = max(88, (railSpan - fanButton.frameSize.height - 26) / 3)
+        // RED OR BLACK (v7.18): two slabs share the rail; the Same slab hides.
+        let slabs: CGFloat = colorCall ? 2 : 3
+        let slabH = max(88, (railSpan - fanButton.frameSize.height - 26) / slabs)
         higherButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         sameButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         lowerButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         var ry = y - 6
         fanButton.position = CGPoint(x: railX, y: ry); ry -= fanButton.frameSize.height + 8
         higherButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6
-        sameButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6
+        if !colorCall { sameButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6 }
         lowerButton.position = CGPoint(x: railX, y: ry)
+        styleRail()
 
         // The board owns everything right of the rail.
         let boardX = railX + fanButton.frameSize.width + 10
@@ -720,6 +728,27 @@ public final class DealScene: SKScene {
     /// v6.94: the REAL card — its sticker/curse chips ride the peek card.
     public func syncDeckPeek(_ card: LiveCard?) { deckPanel.syncPeek(card) }
 
+    /// The rail's faces for the current mode: ▲ ＝ ▼ for a deal; RED / BLACK
+    /// (suit-red / ink faces, the Same slab hidden) for the Kowboy's game.
+    private func styleRail() {
+        guard let higherButton, let sameButton, let lowerButton else { return }
+        if colorCall {
+            higherButton.setTitle("RED"); higherButton.setRole(.danger)
+            lowerButton.setTitle("BLACK"); lowerButton.setRole(.ink)
+            sameButton.isHidden = true; sameButton.alpha = 0
+        } else {
+            higherButton.setTitle("▲"); higherButton.setRole(.plain)
+            lowerButton.setTitle("▼"); lowerButton.setRole(.plain)
+            sameButton.isHidden = false; sameButton.alpha = 1
+        }
+        railSwipeRoles = nil
+    }
+
+    /// RED OR BLACK (v7.18): the reward band shows the game's one figure.
+    public func syncRewardRedOrBlack(largest: Int) {
+        rewardLine.syncRedOrBlack(largest: largest, width: size.width)
+    }
+
     public func syncReward(base: Double, bonus: Double, alive: Int, minAlive: Int) {
         rewardLine.sync(base: base, bonus: bonus, alive: alive, minAlive: minAlive, width: size.width)
     }
@@ -748,12 +777,15 @@ public final class DealScene: SKScene {
         // CALL BLOCKS (Mute / Higher Block / Lower Block, v7.14): a blocked
         // rail goes dark AND carries a red slash chip, so a dead button reads
         // as "blocked here", not "can't guess".
-        let rails: [(call: Guess, button: PixelButton)] = [(.higher, higherButton), (.same, sameButton), (.lower, lowerButton)]
+        let rails: [(call: Guess, button: PixelButton)] = colorCall
+            ? [(.red, higherButton), (.black, lowerButton)]
+            : [(.higher, higherButton), (.same, sameButton), (.lower, lowerButton)]
         for rail in rails {
             let off = blocked.contains(rail.call)
             rail.button.setEnabled(canGuess && !off)
             setBlockChip(rail.call, on: off, button: rail.button)
         }
+        if colorCall { sameButton.setEnabled(false) }
         // Web parity (renderReshuffleBtn): an unaffordable reshuffle stays
         // VISIBLE with its price, disabled — it never hides for poverty.
         reshuffleButton.isHidden = !showReshuffle
@@ -1286,11 +1318,13 @@ public final class DealScene: SKScene {
     /// nil (finger back in the dead-zone) clears the rail completely.
     public func showSwipeDirection(_ dir: Guess?) {
         guard let dir else { clearSwipeDirection(); return }
-        let armed: [(PixelButton, Guess, PixelButton.Role)] = [
-            (higherButton!, .higher, .cta),
-            (sameButton!, .same, .gold),
-            (lowerButton!, .lower, .danger),
-        ]
+        // RED OR BLACK (v7.18): the armed colour slab lights phosphor, the
+        // other dims — the same rail grammar, two slabs.
+        let armed: [(PixelButton, Guess, PixelButton.Role)] = colorCall
+            ? [(higherButton!, .red, .cta), (lowerButton!, .black, .cta)]
+            : [(higherButton!, .higher, .cta),
+               (sameButton!, .same, .gold),
+               (lowerButton!, .lower, .danger)]
         if railSwipeRoles == nil {
             railSwipeRoles = Dictionary(uniqueKeysWithValues: armed.map {
                 (ObjectIdentifier($0.0), $0.0.currentRole)
@@ -1304,6 +1338,7 @@ public final class DealScene: SKScene {
 
     public func clearSwipeDirection() {
         buttons.forEach { $0.alpha = 1 }
+        if colorCall { sameButton?.alpha = 0 }
         if let saved = railSwipeRoles {
             for b in [higherButton!, sameButton!, lowerButton!] {
                 if let r = saved[ObjectIdentifier(b)] { b.setRole(r) }

@@ -15,6 +15,7 @@ public final class PixelButton: SKNode {
         case gold           // deep felt face, gold text + border
         case danger         // suit-red face
         case plain          // felt mid face, cream text
+        case ink            // ink face, cream text — the BLACK call (v7.18)
     }
 
     public let id: String
@@ -66,6 +67,7 @@ public final class PixelButton: SKNode {
             case .gold:       (face, text, border, glow) = (CRT.feltDeep, CRT.gold, CRT.gold, false)
             case .danger:     (face, text, border, glow) = (CRT.suitRed, CRT.cardFace, CRT.ink, false)
             case .plain:      (face, text, border, glow) = (CRT.feltMid, CRT.cardFace, CRT.ink, false)
+            case .ink:        (face, text, border, glow) = (CRT.ink, CRT.cardFace, CRT.cardFace, false)
             }
         }
         // Disabled and pressed both halve the shadow.
@@ -128,6 +130,26 @@ public final class RewardLine: SKNode {
             // 15/18 → 18/22 (router batch 2): the two numbers the player
             // plays FOR were the smallest text over the board.
             let n = PixelTexture.label(t, size: t.contains("×") ? 22 : 18, color: c, glow: glow)
+            n.anchorPoint = CGPoint(x: 0, y: 0.5)
+            nodes.append(n); total += n.size.width
+        }
+        var x = (width - total) / 2
+        for n in nodes { n.position = CGPoint(x: x, y: 0); content.addChild(n); x += n.size.width }
+    }
+
+    /// RED OR BLACK (v7.18): `PAYOUT N · LARGEST PILE` — the one figure the
+    /// Kowboy's game pays, in phosphor; no bonus term, no score product.
+    public func syncRedOrBlack(largest: Int, width: CGFloat) {
+        content.removeAllChildren()
+        let parts: [(String, UIColor, Bool)] = [
+            ("PAYOUT ", CRT.muted, false),
+            ("\(largest)", CRT.phosphor, true),
+            ("  ·  LARGEST PILE", CRT.muted, false),
+        ]
+        var total: CGFloat = 0
+        var nodes: [SKSpriteNode] = []
+        for (t, c, glow) in parts {
+            let n = PixelTexture.label(t, size: 18, color: c, glow: glow)
             n.anchorPoint = CGPoint(x: 0, y: 0.5)
             nodes.append(n); total += n.size.width
         }

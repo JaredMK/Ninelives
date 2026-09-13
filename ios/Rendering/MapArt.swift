@@ -263,19 +263,20 @@ public enum MapArt {
 
     // MARK: - Mystery "?"
 
-    /// v7.15 DEBUG (mystery reveal): the mystery card with the character's
-    /// own card seated over the "?" — who is waiting, shown before you walk
-    /// in. `character` is "joker" / "queen" / "two" (CampaignState.
-    /// mysteryRevealCharacter); the frame keeps the mystery card's open/idle
-    /// treatment.
+    /// v7.15 DEBUG (mystery reveal) / v7.18 MYSTERY SIGHT: the mystery card
+    /// with the character's own card seated over the "?" — who is waiting,
+    /// shown before you walk in. `character` is "joker" / "queen" / "two" /
+    /// "kowboy" (CampaignState.mysteryRevealCharacter); the frame keeps the
+    /// mystery card's open/idle treatment.
     public static func mysteryCardRevealed(open: Bool, character: String) -> UIImage {
         baked("mystrev-\(open)-\(character)") {
             let base = mysteryCard(open: open)
             let who: UIImage
             switch character {
-            case "joker": who = ItemArt.oldJoker(scale: 2)
-            case "queen": who = ItemArt.beheadedQueen(scale: 2)
-            default:      who = ItemArt.justATwo(scale: 2)
+            case "joker":  who = ItemArt.oldJoker(scale: 2)
+            case "queen":  who = ItemArt.beheadedQueen(scale: 2)
+            case "kowboy": who = ItemArt.kowboy(scale: 2)     // v7.18
+            default:       who = ItemArt.justATwo(scale: 2)
             }
             return PixelTexture.image(size: base.size) { cg in
                 UIGraphicsPushContext(cg)

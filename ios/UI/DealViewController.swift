@@ -571,6 +571,13 @@ public final class DealViewController: UIViewController {
             // Idle (don't invalidate) through the cascade, prompts and offers —
             // a transient block is not the end of the deal.
             guard c.canAcceptGuess else { return }
+            // RED OR BLACK (v7.18): the brain's rank odds mean nothing here —
+            // the colour census picks the call.
+            if let m = c.redOrBlackAutoMove() {
+                self.scene.setSelected(m.pile)
+                c.guess(m.call, pile: m.pile)
+                return
+            }
             guard let pick = AutoPilotBrain.choose(c) else { return }
             self.scene.setSelected(pick.move.pile)
             c.guess(pick.move.call, pile: pick.move.pile)
@@ -764,9 +771,13 @@ public final class DealViewController: UIViewController {
         }
         switch b.id {
         case "fan":       scene.toggleFanHint()
-        case "higher":    onTutorialEvent?(.higherTapped); controller.guess(.higher)
+        // RED OR BLACK (v7.18): the ▲ slab IS the RED button and ▼ the BLACK
+        // one — the rail re-styled, the same two ids.
+        case "higher":
+            if controller.isRedOrBlack { controller.guess(.red) }
+            else { onTutorialEvent?(.higherTapped); controller.guess(.higher) }
         case "same":      controller.guess(.same)
-        case "lower":     controller.guess(.lower)
+        case "lower":     controller.guess(controller.isRedOrBlack ? .black : .lower)
         case "reshuffle": controller.reshuffle()
         case "menu":      scene.onMenuTapped?()
         default: break
@@ -842,7 +853,8 @@ public final class DealViewController: UIViewController {
             if max(abs(dx), abs(dy)) > Self.tapSlop { dragMoved = true }
             // Press feedback tracks the finger: the card nudges toward the drag.
             scene.dragNudge(pile: dp, dx: dx, dy: dy)
-            let armed = Self.direction(dx: dx, dy: dy)
+            let armed = controller.isRedOrBlack
+                ? Self.colorDirection(dx: dx, dy: dy) : Self.direction(dx: dx, dy: dy)
             if armed != dragArmed {
                 dragArmed = armed
                 scene.showSwipeDirection(armed)
@@ -886,6 +898,15 @@ public final class DealViewController: UIViewController {
         if max(adx, ady) < dragThreshold { return nil }   // dead-zone → cancel
         if adx > ady { return .same }                     // sideways = Same
         return dy > 0 ? .higher : .lower                  // up / down
+    }
+
+    /// RED OR BLACK (v7.18): swipe LEFT = Red, RIGHT = Black; a vertical
+    /// drag arms nothing (release cancels, like the dead-zone).
+    static func colorDirection(dx: CGFloat, dy: CGFloat) -> Guess? {
+        let adx = abs(dx), ady = abs(dy)
+        if max(adx, ady) < dragThreshold { return nil }
+        guard adx > ady else { return nil }
+        return dx < 0 ? .red : .black
     }
 
     // MARK: - Hold for help

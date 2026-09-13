@@ -24,6 +24,10 @@ enum MysteryCast {
     /// bloat, and deck bloat is exactly the kind of thing a two would wish
     /// on you. (A Joker stays the Queen's — that card is strictly a gift.)
     static func presenter(for outcome: MysteryOutcome) -> Presenter? {
+        // THE KOWBOY (v7.18) delivers exactly one thing: his game.
+        if MysteryConfig.kowboyKeys.contains(outcome.key) {
+            return Presenter(name: kowboyName, art: ItemArt.kowboy(scale: 4), line: kowboyLine)
+        }
         return outcome.good && outcome.key != "cards"
             ? Presenter(name: "The Beheaded Queen",
                         art: ItemArt.beheadedQueen(scale: 4),
@@ -100,5 +104,37 @@ enum MysteryCast {
     /// went, so the game flow asks here directly.
     static func twoGameResultLine(won: Bool) -> String {
         won ? "Hmm. Right." : "Ha! Wrong"
+    }
+
+    // MARK: - The Kowboy (v7.18)
+
+    /// THE KOWBOY: a King who never grew out of playing cowboy — a fun-loving
+    /// young adult in a hat two sizes too big. His house style: loud,
+    /// delighted, "partner" in every other breath, cowboy words used slightly
+    /// wrong, and never a hint of menace. He wants you to have a good time
+    /// and he's having one regardless.
+    static let kowboyName = "Kowboy"
+
+    /// His header line on the reveal panels.
+    static let kowboyLine = "Yeehaw! Step right up, partner — red or black, and the tallest stack wins!"
+
+    /// His pitch, in person — the conversation card's spoken line.
+    static let kowboyPitch = "Well HOWDY, partner! Fancy a game? Red or black — that's the whole rodeo. "
+        + "Three piles, your very own deck, and the tallest stack pays out in coin. Saddle up?"
+
+    /// The terms under the pitch (the conversation card's offer text).
+    static func kowboyTerms(piles: Int) -> String {
+        "\(piles) piles dealt from your deck. Call RED or BLACK on every card until every pile is dead. "
+        + "He pays 1 coin per card in your biggest pile."
+    }
+
+    /// His reaction to how the game went — sized to the stack.
+    static func kowboyResultLine(largest: Int) -> String {
+        switch largest {
+        case ..<3:  return "Aw, shucks. Short stack, big heart! Come find me again, partner."
+        case 3..<6: return "Whoo-ee! That's honest ridin', partner. Stack's got some height to it!"
+        case 6..<10: return "YEE-HAW! Look at that tower! You're a natural, partner!"
+        default:    return "WELL I'LL BE! Tallest stack I ever did see! Somebody get this partner a hat!"
+        }
     }
 }

@@ -108,6 +108,14 @@ public final class CampaignState {
     /// climb (sticker packs don't count — they buy a pack, not a sticker).
     /// Starts at 0 each climb; serialized.
     public internal(set) var stickersBought = 0
+    /// v7.18 MYSTERY SIGHT's counter: Just a Two encounters RESOLVED this
+    /// climb — his node cleared with him present. Per climb; serialized.
+    public internal(set) var twosResolved = 0
+    /// The mystery node a Just a Two currently holds (set by the flow when
+    /// his outcome lands; a Bouncer turn-away never sets it). Consumed by
+    /// markNodeCleared — that clear is the "resolved" moment, so an ambush
+    /// won after a relaunch still counts. Serialized with it.
+    public internal(set) var twoEncounterNodeId: Int?
     /// v7.10 SMALL PACKS, captured PER RUN: the pref's value when this run's
     /// map was generated. Every pack gate (commit / reveal / resolve / suits)
     /// and every REGENERATION of the map (next stage, restore) reads THIS,
@@ -810,12 +818,23 @@ public final class CampaignState {
     }
 
     /// The revealed character for a mystery node — "joker" / "queen" / "two"
-    /// — or nil (toggle off, not a mystery, or this node keeps its secret).
+    /// / "kowboy" — or nil (not a mystery, or this node keeps its secret).
     /// PURE: a read the map can call on every render.
+    ///
+    /// v7.18 MYSTERY SIGHT: with the pillar equipped EVERY mystery node
+    /// reveals — the pillar supersedes the debug experiment's 50% roll, which
+    /// still applies on its own when the toggle is on and the pillar is not.
     public func mysteryRevealCharacter(_ node: MapNode) -> String? {
-        guard node.type == "mystery", debugMysteryRevealOn() else { return nil }
+        guard node.type == "mystery" else { return nil }
+        if mysterySightEquipped() { return mysteryCharacter(node.id) }
+        guard debugMysteryRevealOn() else { return nil }
         guard rrng(.s("mysteryreveal"), .n(node.id)).next() < 0.5 else { return nil }
         return mysteryCharacter(node.id)
+    }
+
+    /// Is a Mystery Sight pillar on the board right now?
+    public func mysterySightEquipped() -> Bool {
+        equippedPillarDefs().contains { $0.effect == "mysterySight" }
     }
 
     /// WHO would take mystery node `nodeId` if you walked onto it now — the
@@ -826,11 +845,17 @@ public final class CampaignState {
     /// he shows up and is turned away.
     public func mysteryCharacter(_ nodeId: Int) -> String {
         if debugForcedJokerKey != nil { return "joker" }
-        if let forced = debugForcedMysteryKey {
-            return MysteryConfig.queenKeys.contains(forced) ? "queen" : "two"
-        }
+        if let forced = debugForcedMysteryKey { return Self.characterForKey(forced) }
         if rollOldJoker(nodeId) != nil { return "joker" }
-        return MysteryConfig.queenKeys.contains(rollMysteryEvent(nodeId)) ? "queen" : "two"
+        return Self.characterForKey(rollMysteryEvent(nodeId))
+    }
+
+    /// WHICH character a mystery outcome key belongs to — "queen" / "two" /
+    /// "kowboy" (v7.18). The pools partition the keys (ItemData checks).
+    public static func characterForKey(_ key: String) -> String {
+        if MysteryConfig.queenKeys.contains(key) { return "queen" }
+        if MysteryConfig.kowboyKeys.contains(key) { return "kowboy" }
+        return "two"
     }
 
     /// v7.09 LIVE VALUE PREVIEWS — the UI appends these to an item's help so
@@ -1030,6 +1055,8 @@ public final class CampaignState {
         removalsBought = 0   // the removal price ladder is per climb
         purgesBought = 0     // v7.08: Bulk Rate's count is per climb too
         stickersBought = 0   // v7.09: Rare Hunter's count, per climb
+        twosResolved = 0     // v7.18: Mystery Sight's count, per climb
+        twoEncounterNodeId = nil
         purgeDiscount = 0
         purgeStepBonus = 0
         purgePriceCut = 0    // the Purge Coupon's cuts die with the climb (v6.76)
@@ -1204,6 +1231,13 @@ public final class CampaignState {
     public func markNodeCleared(_ id: Int) -> Bool {
         guard !clearedNodes.contains(id) else { return false }
         clearedNodes.append(id)
+        // v7.18: a Just a Two's node clearing IS the encounter resolving —
+        // every continuation (reveal, picker, the con, his game, a won ambush)
+        // ends here, so the count can't miss one or double one.
+        if twoEncounterNodeId == id {
+            twosResolved += 1
+            twoEncounterNodeId = nil
+        }
         // ENDLESS: the TOP endless stage's boss falling generates the next
         // stage — lazily, from the REAL deck size at that moment (the web's
         // grow-as-you-go rule above home, index.html:15861-15867). Without
@@ -1357,6 +1391,14 @@ public final class CampaignState {
         mostCommonRank() == 12
     }
 
+    /// v7.18: the flow reports that JUST A TWO's outcome landed on `nodeId`
+    /// (his key rolled and the Bouncer did not turn him away). The encounter
+    /// counts as RESOLVED when that node clears — see markNodeCleared.
+    public func noteTwoEncounter(_ nodeId: Int) {
+        guard !clearedNodes.contains(nodeId) else { return }
+        twoEncounterNodeId = nodeId
+    }
+
     /// The seeded outcome KEY for a mystery node — PURE (no state change). Same
     /// (runSeed, nodeId, equipped Queen-Finder, deck composition) → same key,
     /// always. Weights read live from items.js.
@@ -1370,7 +1412,14 @@ public final class CampaignState {
         let rng = RNG(seed: mysterySeed(seed: runSeed, nodeId: nodeId, salt: mysteryKeySalt))
         let cw = data.items.mystery.characterWeights
         let qw = max(0, cw["queen"] ?? 0), tw = max(0, cw["two"] ?? 0)
-        var queenWins = qw + tw <= 0 || rng.next() < qw / (qw + tw)
+        // v7.18: THE KOWBOY joins the split — the SAME single draw carves
+        // three bands (queen | two | kowboy) by their characterWeights, so
+        // the key stream never shifts a byte; only the thresholds moved.
+        let kw = max(0, cw["kowboy"] ?? 0)
+        let split = qw + tw + kw
+        let band = split <= 0 ? 0 : rng.next() * split
+        var queenWins = split <= 0 || band < qw
+        let kowboyWins = split > 0 && !queenWins && band >= qw + tw
         // QUEEN-FINDER (v6.87): consulted on its OWN salted substream, so
         // the main key stream never shifts a byte, equipped or not. The
         // 100% branch (Queens strictly most common) always flips a lost
@@ -1384,7 +1433,10 @@ public final class CampaignState {
                 if fr.next() < finder.num("chance", 0.3) { queenWins = true }
             }
         }
-        let keys = queenWins ? MysteryConfig.queenKeys : MysteryConfig.twoKeys
+        // The Queen-Finder's flip above outranks the Kowboy's band too — the
+        // pillar's promise is "find the Queen", whoever the split named.
+        let keys = queenWins ? MysteryConfig.queenKeys
+            : (kowboyWins ? MysteryConfig.kowboyKeys : MysteryConfig.twoKeys)
         let w = data.items.mystery.weights
         let totalRaw = keys.reduce(0.0) { $0 + (w[$1] ?? 0) }
         let total = totalRaw == 0 ? 1 : totalRaw

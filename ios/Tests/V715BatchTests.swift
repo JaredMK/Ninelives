@@ -202,11 +202,11 @@ final class V715BatchTests: XCTestCase {
         let nodes = mysteries(c)
         let revealed = nodes.compactMap { n in c.mysteryRevealCharacter(n).map { (n.id, $0) } }
         for (id, who) in revealed {
-            XCTAssertTrue(["joker", "queen", "two"].contains(who), "node \(id): \(who)")
+            XCTAssertTrue(["joker", "queen", "two", "kowboy"].contains(who), "node \(id): \(who)")   // v7.18: the Kowboy joined
             XCTAssertEqual(who, c.mysteryCharacter(id), "the reveal names who the node would hold")
             // …which is exactly the arrival's own rolls.
             let expected = c.rollOldJoker(id) != nil ? "joker"
-                : (MysteryConfig.queenKeys.contains(c.rollMysteryEvent(id)) ? "queen" : "two")
+                : CampaignState.characterForKey(c.rollMysteryEvent(id))
             XCTAssertEqual(who, expected, "node \(id)")
         }
         // Stable on reload: a twin climb with the same seed reveals the same nodes.

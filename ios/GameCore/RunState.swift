@@ -229,10 +229,19 @@ public struct RunConfig {
     public var isAmbush = false
     /// This deal is a BOSS. Last Resort seals itself during one.
     public var isBoss = false
+    /// v7.18 THE KOWBOY's RED OR BLACK: every call is a colour call (`.red` /
+    /// `.black`; Higher/Lower/Same are refused), a pile's death is never a
+    /// loss (the game simply ENDS when the last pile dies — `evaluateEnd`
+    /// reports it as the deal's completion), and a killing carrier's
+    /// killCurse stickers do NOT convert (convertKillCurses is a no-op).
+    /// The flow keeps Pillars/Bases/Same-Power out of the config and skips
+    /// every durable write-back; the engine only owns the three rules above.
+    public var redOrBlack = false
     public init(cols: [Int]? = nil, sameCharge: Bool = false, samePower: String? = nil,
                 samePowerVariant: String? = nil, pillarRankVariants: [String: Int] = [:],
                 shopRolls: [String: ShopRoll] = [:],
-                noStickers: Bool = false, isAmbush: Bool = false, isBoss: Bool = false) {
+                noStickers: Bool = false, isAmbush: Bool = false, isBoss: Bool = false,
+                redOrBlack: Bool = false) {
         self.cols = cols; self.sameCharge = sameCharge
         self.samePower = samePower; self.samePowerVariant = samePowerVariant
         self.pillarRankVariants = pillarRankVariants
@@ -240,6 +249,7 @@ public struct RunConfig {
         self.noStickers = noStickers
         self.isAmbush = isAmbush
         self.isBoss = isBoss
+        self.redOrBlack = redOrBlack
     }
 }
 
@@ -348,6 +358,12 @@ public enum EngineEvent {
 /// The three calls.
 public enum Guess: String, Sendable, CaseIterable {
     case higher, lower, same
+    /// v7.18 THE KOWBOY's Red or Black: the COLOR calls. Only a `redOrBlack`
+    /// deal accepts them (and accepts nothing else) — see GameEngine.guess.
+    case red, black
+
+    /// The two colour calls, the two directional calls, and Same.
+    public var isColorCall: Bool { self == .red || self == .black }
 }
 
 /// The itemized Pillar payout for the current board state.

@@ -24,6 +24,9 @@ public struct DealOutcome {
     public var survivingGuessWord: String?
     /// Cards LANDED this deal, per suit — feeds the suit unlock counters.
     public var suitsLanded: [String: Int] = [:]
+    /// v7.18: every pile's card count at the end (dead piles keep theirs) —
+    /// RED OR BLACK pays the largest of them.
+    public var pileCardCounts: [Int] = []
 }
 
 /// Wires GameCore to the scene. The engine owns every rule; this only listens
@@ -134,6 +137,10 @@ public final class DealController {
 
     private var isZen: Bool { if case .zen = mode { return true }; return false }
     private var isCampaign: Bool { if case .campaign = mode { return true }; return false }
+    /// v7.18 THE KOWBOY's RED OR BLACK — a campaign-mode deal with his rules
+    /// (RedOrBlack in GameCore): colour calls, a bare loadout, no durable
+    /// deck writes. Read off the plan so a resume re-derives it.
+    public var isRedOrBlack: Bool { plan?.redOrBlack == true }
 
     // MARK: - Boot
 
@@ -312,31 +319,38 @@ public final class DealController {
         // Pillars are read BEFORE the layout: a `columnPiles` Pillar (Fourth
         // Seat) widens its own column, so the board's real pile count is the
         // layout's, not the plan's.
-        let equippedPillars = isZen
+        // RED OR BLACK (v7.18): the Kowboy's game plays BARE — no Pillar, no
+        // Base, no Same-Power, no Same charge — whatever the campaign has
+        // equipped; the loadout stays equipped for the next real deal.
+        let bare = isZen || p.redOrBlack
+        let equippedPillars = bare
             ? [String?](repeating: nil, count: CampaignLayout.columnSlots) : campaign.columnPillars
         let layout = CampaignLayout.layoutForPiles(p.piles, pillars: equippedPillars)
         let pillars = Array(equippedPillars.prefix(layout.cols.count))
-        let bases = isZen
+        let bases = bare
             ? [String?](repeating: nil, count: layout.cols.count)
             : Array(campaign.columnBases.prefix(layout.cols.count))
-        let samePower = isZen ? nil : campaign.getSamePower()
+        let samePower = bare ? nil : campaign.getSamePower()
+        let config = p.redOrBlack
+            ? RedOrBlack.runConfig(cols: layout.cols, noStickers: campaign.rules().noStickers)
+            : RunConfig(cols: layout.cols,
+                        sameCharge: isZen ? false : campaign.getSameCharge(),
+                        samePower: samePower,
+                        samePowerVariant: campaign.samePowerVariant(samePower),
+                        pillarRankVariants: campaign.pillarRankVariants,
+                        // SHOP-ROLLED values (v6.76, R2): the climb-locked
+                        // {rank}/{suit} every shopRoll item agreed on at the
+                        // shelf — the deal reads them from here.
+                        shopRolls: isZen ? [:] : campaign.shopRolls,
+                        noStickers: campaign.rules().noStickers,
+                        // Escape Hatch gates on this…
+                        isAmbush: p.isAmbush,
+                        // …and Last Resort seals itself on this.
+                        isBoss: p.isBoss)
         engine = GameEngine(
             deckSpecs: p.deckForDeal,
             pileCount: layout.piles,
-            runConfig: RunConfig(cols: layout.cols,
-                                 sameCharge: isZen ? false : campaign.getSameCharge(),
-                                 samePower: samePower,
-                                 samePowerVariant: campaign.samePowerVariant(samePower),
-                                 pillarRankVariants: campaign.pillarRankVariants,
-                                 // SHOP-ROLLED values (v6.76, R2): the climb-locked
-                                 // {rank}/{suit} every shopRoll item agreed on at the
-                                 // shelf — the deal reads them from here.
-                                 shopRolls: isZen ? [:] : campaign.shopRolls,
-                                 noStickers: campaign.rules().noStickers,
-                                 // Escape Hatch gates on this…
-                                 isAmbush: p.isAmbush,
-                                 // …and Last Resort seals itself on this.
-                                 isBoss: p.isBoss))
+            runConfig: config)
         engine.on { [weak self] in self?.handle($0) }
         // TELEMETRY (v6.92): the engine's one instrumentation stream (recT)
         // feeds the remote sink through its long-dormant hook — item_fired,
@@ -357,6 +371,8 @@ public final class DealController {
         engine.storeInfoProvider = { [campaign] in
             (Int(campaign.removalPrice()), campaign.purgesBought, campaign.stickersBought)
         }
+        // v7.18: Mystery Sight's deal-end leg reads the climb's resolved Twos.
+        engine.twosResolvedProvider = { [campaign] in campaign.twosResolved }
         // EVENT FEED (v7.05): ON BY DEFAULT for campaign deals — beta testers
         // get it without opting in; the debug toggle sets "0" to turn it off.
         // (Unset ⇒ on.)
@@ -364,10 +380,11 @@ public final class DealController {
             && campaign.saveStore.pref("eventFeed") != "0"
         EventFeedLog.shared.reset()
         scene.clearNotices()   // v7.12: nothing queued from the last deal lingers into this one
-        if isCampaign {
+        if isCampaign, !p.redOrBlack {
             // TELEMETRY (v7.00): deal_start — the deal's shape + the full
             // loadout (replaces the bare v6.92 `loadout`). The core dedupes
-            // the redeal/resume re-boots of the same deal number.
+            // the redeal/resume re-boots of the same deal number. (The
+            // Kowboy's game is not a deal — it stays out of the deal stats.)
             Telemetry.dealStarted(campaign: campaign, cards: p.deckForDeal.count,
                                   piles: p.piles, rating: p.rating)
         }
@@ -404,8 +421,11 @@ public final class DealController {
             }
             resumeMidDeal = nil
         }
-        scene.slotsVisible = !isZen   // Zen collapses the artifact slot rows
+        // Zen collapses the artifact slot rows; so does RED OR BLACK (v7.18) —
+        // no Pillar or Base can ever sit there in the Kowboy's game.
+        scene.slotsVisible = !(isZen || p.redOrBlack)
         scene.isZen = isZen
+        scene.colorCall = p.redOrBlack   // v7.18: the RED / BLACK rail
         // Every boot deals out (first deal AND reshuffle re-deals route
         // here): hold the assist glow until the cascade lands.
         assistGate.dealOutStarted()
@@ -526,7 +546,7 @@ public final class DealController {
             // v6.85: a conditional sticker's failed bet — durable on the
             // campaign card (the sticker leaves, the curse arrives). Zen and
             // debug boards live on the LiveCard alone.
-            if isCampaign { _ = campaign.convertStickerOnCard(cardId, from: from, to: to) }
+            if isCampaign, !isRedOrBlack { _ = campaign.convertStickerOnCard(cardId, from: from, to: to) }
             // v6.89: the card LANDS still wearing the OLD sticker — the
             // engine's truth converted at the landing, but the scene shows
             // the pre-conversion look until the queued morph beat (sound +
@@ -641,7 +661,9 @@ public final class DealController {
             // — then the crumple sound (the strip cue, not the apply cue
             // this handler wrongly played before), a badge pop, and the
             // red PEELED ring, the deferred-reveal idiom.
-            if isCampaign {
+            // v7.18 RED OR BLACK: the strip stays on the live card only — the
+            // Kowboy's game makes no durable deck change.
+            if isCampaign, !isRedOrBlack {
                 var counts: [String: Int] = [:]
                 for t in types { counts[t, default: 0] += 1 }
                 for (t, n) in counts { _ = campaign.removeStickerInstances(cardId, t, n) }
@@ -934,7 +956,14 @@ public final class DealController {
             }
 
         case .won:
-            finish(win: true)
+            // RED OR BLACK (v7.18): the game's END arrives as a win right
+            // after the last pile's fatal landing — let that death play out
+            // before the celebration, the way a loss waits.
+            if awaitingDeathFinish {
+                pendingFinish = { [weak self] in self?.finish(win: true) }
+            } else {
+                finish(win: true)
+            }
 
         case .lost:
             if awaitingDeathFinish {
@@ -1299,7 +1328,9 @@ public final class DealController {
         // WIN MUSIC timed to the dance; a run clear gets the grand tune.
         if !reduceMotion {
             if win {
-                let isRunBossWin = isCampaign && campaign.currentNode().map {
+                // (v7.18: the Kowboy's game can be jumped into from any node —
+                // it is never the run's boss win, whatever node it sits on.)
+                let isRunBossWin = isCampaign && !isRedOrBlack && campaign.currentNode().map {
                     $0.type == "boss" && campaign.isRunBoss($0.id)
                 } == true
                 if isRunBossWin { Sound.shared.runClear() } else { Sound.shared.dealWon() }
@@ -1334,7 +1365,8 @@ public final class DealController {
             snowballUpdates: engine.run.snowballUpdates,
             stickerPeels: engine.run.stickerPeels,
             survivingGuessWord: win ? nil : lastSurvivingWord,
-            suitsLanded: suitsLanded)
+            suitsLanded: suitsLanded,
+            pileCardCounts: engine.pileCardCounts())
     }
 
     /// Debug path result: (won, coins, score).
@@ -1443,9 +1475,9 @@ public final class DealController {
         // swipe and a button press sound identical. Rises / holds / falls with
         // the call itself.
         switch g {
-        case .higher: Sound.shared.guessHigher()
+        case .higher, .red: Sound.shared.guessHigher()   // RED rides the rising cue
         case .same: Sound.shared.guessSame()
-        case .lower: Sound.shared.guessLower()
+        case .lower, .black: Sound.shared.guessLower()   // BLACK the falling one
         }
         engine.guess(target, g)
         // Deselect BEFORE the prompts drain: an action offer highlights its
@@ -2015,6 +2047,17 @@ public final class DealController {
     public func aliveCount() -> Int { engine?.board.aliveCount() ?? 0 }
     public func minAliveCards() -> Int { engine?.board.minAliveCards() ?? 0 }
     /// Whether a guess would be accepted right now (the cascade lock included).
+    /// v7.18 RED OR BLACK's autopilot move: any alive pile, the colour the
+    /// player-visible census favours (ties → red). nil outside his game.
+    public func redOrBlackAutoMove() -> (pile: Int, call: Guess)? {
+        guard isRedOrBlack, let engine, !engine.deck.isEmpty,
+              let pile = (0..<engine.board.size).first(where: { engine.board.isActive($0) }) else { return nil }
+        let suits = engine.visibleSuitCounts()
+        let red = (suits["♥"] ?? 0) + (suits["♦"] ?? 0)
+        let black = (suits["♠"] ?? 0) + (suits["♣"] ?? 0)
+        return (pile, red >= black ? .red : .black)
+    }
+
     public var canAcceptGuess: Bool {
         engine != nil && !interactionLocked && !isOver && !promptActive
             && !secondWindDrawInFlight && !engine.deck.isEmpty
@@ -2475,7 +2518,11 @@ public final class DealController {
         // shows its stickers/curses, not just the face.
         scene.syncDeckPeek(engine.revealedNextCard())
         // Zen hides #dealStatus — no reward line at all.
-        if !isZen {
+        if isRedOrBlack {
+            // RED OR BLACK (v7.18): the one number the game pays — the largest
+            // pile so far. No bonus term, no score product.
+            scene.syncRewardRedOrBlack(largest: engine.largestPileCount())
+        } else if !isZen {
             scene.syncReward(base: plan?.flatReward ?? dealBaseDebug(), bonus: liveBonus(),
                              alive: engine.board.aliveCount(), minAlive: engine.board.minAliveCards())
         }
@@ -2533,6 +2580,8 @@ public final class DealController {
     }
 
     private func currentPayout() -> Double {
+        // RED OR BLACK (v7.18): exactly the largest pile's card count.
+        if isRedOrBlack { return Double(engine.largestPileCount()) }
         var s = PayoutStats()
         s.won = true
         s.flat = plan?.flatReward ?? dealBaseDebug()
@@ -2622,9 +2671,12 @@ public final class DealController {
                     ? DealPlanner.AmbushSpec(cards: 0, piles: self.plan!.piles,
                                              bounty: self.plan!.ambushBounty, nodeId: self.plan!.ambushNodeId!)
                     : nil
+                // v7.18: a RED OR BLACK reshuffle re-mints the Kowboy's game.
+                let rob: DealPlanner.RedOrBlackSpec? = self.plan?.redOrBlack == true
+                    ? DealPlanner.RedOrBlackSpec(nodeId: self.plan?.redOrBlackNodeId ?? -1) : nil
                 var p = DealPlanner.plan(campaign: self.campaign, runMap: runMap,
                                          reshuffleIndex: self.reshuffleIndex, redealCost: self.redealCost,
-                                         ambush: ambush)
+                                         ambush: ambush, redOrBlack: rob)
                 // An ambush reshuffle keeps its fixed shape (cards+piles from spec).
                 if self.plan?.isAmbush == true { p.isAmbush = true; p.ambushBounty = self.plan!.ambushBounty; p.ambushNodeId = self.plan!.ambushNodeId }
                 self.plan = p

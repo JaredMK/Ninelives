@@ -300,6 +300,16 @@ extension CampaignState {
                                   desc: "",
                                   amount: rank, cards: [card])
 
+        case "redOrBlack":
+            // THE KOWBOY's RED OR BLACK (v7.18): nothing applies here — the
+            // game is a whole deal the flow starts (RedOrBlack.plan shape),
+            // and the coins land when it ends. The outcome only carries the
+            // invitation's terms; the pile count is config-read.
+            let piles = data.items.mystery.redOrBlackPiles
+            return MysteryOutcome(key: key, title: "Red or Black",
+                                  desc: "\(piles) piles, your deck, every call a colour — the biggest pile pays",
+                                  ambushPiles: piles)
+
         case "giftCard":
             // Her keepsake: a card wearing 2–3 stickers (none for Lammy), into
             // the tray to SWAP for a card of your choice — the deck never grows.

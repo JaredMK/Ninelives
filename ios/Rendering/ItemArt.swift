@@ -255,6 +255,42 @@ public enum ItemArt {
         baked("justatwo-\(k)") { characterCard(justATwoArt, scale: k) }
     }
 
+    /// THE KOWBOY (v7.18) — a KING card playing cowboy. 14×20, the same
+    /// cream-faced ink-bordered card as Just a Two: a ten-gallon hat (ink
+    /// crown and brim, brass-dither felt) sat squarely on a grinning face
+    /// (two dot eyes, a wide mouth), a suit-red bandana knotted under the
+    /// chin, and the card's own K index at the foot beside a gold sheriff's
+    /// star. Nothing torn, nothing aged — he's the one card in the cast
+    /// that's having a good time. Palette-pure: K, C, R, G and the brass
+    /// dither only.
+    static let kowboyArt: [String] = [
+        ".KKKKKKKKKKKK.",
+        "KCCCCCCCCCCCCK",
+        "KCCCCKKKKCCCCK",
+        "KCCCCKbbKCCCCK",
+        "KCCCKbbbbKCCCK",
+        "KCKKKKKKKKKKCK",
+        "KCKbbbbbbbbKCK",
+        "KCKKKKKKKKKKCK",
+        "KCCKCCCCCCKCCK",
+        "KCCKCKCCKCKCCK",
+        "KCCKCCCCCCKCCK",
+        "KCCKCKKKKCKCCK",
+        "KCCRRRRRRRRCCK",
+        "KCCCRRCCRRCCCK",
+        "KCCCKCCKCCCCCK",
+        "KCCCKCKCCCGCCK",
+        "KCCCKKCCCGGGCK",
+        "KCCCKCKCCCGCCK",
+        "KCCCKCCKCCCCCK",
+        ".KKKKKKKKKKKK.",
+    ]
+
+    /// The Kowboy at `k`× the pixel grid, baked like the rest of the cast.
+    public static func kowboy(scale k: Int = 6) -> UIImage {
+        baked("kowboy-\(k)") { characterCard(kowboyArt, scale: k) }
+    }
+
     /// The shared character-card treatment: the matrix over its own drop
     /// shadow. The shadow follows the SILHOUETTE, not the bounding rect — a
     /// rect showed as a dark slab through the Beheaded Queen's torn-open top.

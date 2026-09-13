@@ -152,6 +152,55 @@ final class ItemValidationTests: IVCase {
                 XCTAssertFalse((0..<50).contains { bare.twoWardNegates($0) },
                                "twoWard: no pillar, no ward")
             }
+        case "mysterySight":
+            return {
+                // MYSTERY SIGHT (v7.18): equipped, EVERY mystery node on the map
+                // reveals the character who would take it (the arrival's own
+                // roll); unequipped, none does. Its deal-end leg pays `value`
+                // per Just a Two encounter RESOLVED this climb — the counter
+                // moves only when a Two-held node CLEARS.
+                let def = self.data.pillarTypes.get("mysterySight")!
+                var checked = 0
+                for seed: UInt32 in [7, 41, 909, 4242] {
+                    let c = self.campaign(seed: seed)
+                    c.startNewRun()
+                    let mysteries = (c.runMap?.nodes ?? []).filter { $0.type == "mystery" }
+                    guard !mysteries.isEmpty else { continue }
+                    XCTAssertTrue(mysteries.allSatisfy { c.mysteryRevealCharacter($0) == nil },
+                                  "mysterySight: unequipped, every ? keeps its secret (seed \(seed))")
+                    c.pillarInventory[def.id, default: 0] += 1
+                    c.setColumnPillar(col: 0, typeId: def.id)
+                    for n in mysteries {
+                        XCTAssertEqual(c.mysteryRevealCharacter(n), c.mysteryCharacter(n.id),
+                                       "mysterySight: node \(n.id) shows exactly who arrives (seed \(seed))")
+                        checked += 1
+                    }
+                }
+                XCTAssertGreaterThan(checked, 0, "mysterySight: the seeds produced ? nodes")
+                // The counter + the payout leg.
+                let c = self.campaign(); c.startNewRun()
+                c.noteTwoEncounter(11)
+                XCTAssertEqual(c.twosResolved, 0, "mysterySight: in progress ≠ resolved")
+                _ = c.markNodeCleared(11)
+                XCTAssertEqual(c.twosResolved, 1, "mysterySight: the Two's node clearing resolves it")
+                _ = c.markNodeCleared(12)
+                XCTAssertEqual(c.twosResolved, 1, "mysterySight: other nodes never count")
+                let e = GameEngine(deckSpecs: DeckManager.buildStandardDeck(), pileCount: 9,
+                                   runConfig: RunConfig(cols: [3, 3, 3]))
+                e.start(seedOverride: 5)
+                e.startRun(pillars: [def.id, nil, nil], bases: [nil, nil, nil], samePower: .some(nil))
+                e.twosResolvedProvider = { [c] in c.twosResolved }
+                XCTAssertEqual(e.pillarPayout().bonus, def.value * 1, "mysterySight: +value per resolved Two")
+                XCTAssertEqual(e.pillarPayout().lines.first?.label, def.label)
+                // Must-not: no Two resolved → no line at all.
+                let bare = GameEngine(deckSpecs: DeckManager.buildStandardDeck(), pileCount: 9,
+                                      runConfig: RunConfig(cols: [3, 3, 3]))
+                bare.start(seedOverride: 5)
+                bare.startRun(pillars: [def.id, nil, nil], bases: [nil, nil, nil], samePower: .some(nil))
+                bare.twosResolvedProvider = { 0 }
+                XCTAssertEqual(bare.pillarPayout().bonus, 0, "mysterySight: nothing resolved, nothing paid")
+                XCTAssertTrue(bare.pillarPayout().lines.isEmpty)
+            }
         case "queenFinder":
             return {
                 // QUEEN-FINDER: one extra `chance` shot at the queen/two

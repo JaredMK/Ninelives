@@ -462,6 +462,37 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   is the SINGLE exit** for every continuation — passive, pickers, store hook,
   ambush aftermath, impossible outcome. A revealed mystery re-tap completes,
   never re-rolls.
+- **The cast (v7.18: four characters).** The Old Joker rolls FIRST on his
+  own salted stream at his `characterWeights` share; the ONE key-stream draw
+  in `rollMysteryEvent` then carves queen | two | kowboy bands by weight
+  (`MysteryConfig.queenKeys` / `twoKeys` / `kowboyKeys` partition
+  `outcomeKeys` — ItemData fails loud otherwise; `CampaignState.
+  characterForKey` names the pool). **THE KOWBOY** (a King playing cowboy —
+  loud, delighted, "partner", never menacing; voice in `MysteryCast`) has one
+  action, `redOrBlack`: his game is a real deal the flow starts through
+  `DealPlanner.RedOrBlackSpec` → `redOrBlackPlan` (whole current deck,
+  `mystery.redOrBlack.piles` piles, its own `redorblack` seed stream). The
+  engine's `RunConfig.redOrBlack` switches THREE rules — only `Guess.red` /
+  `.black` are accepted (swipe LEFT = red, RIGHT = black; the ▲/▼ slabs
+  re-style to RED/BLACK, Same hides), the last pile dying is a COMPLETION
+  (`.won`, never `.lost`), and `convertKillCurses` is a no-op. `RedOrBlack`
+  (GameCore) owns the bare loadout/config (no Pillar, Base, Same charge or
+  Same-Power) and the payout = the LARGEST pile's card count
+  (`GameEngine.largestPileCount()`, dead piles included). The flow's
+  `finishRedOrBlack` pays, clears the node and returns to the map BEFORE any
+  deal fold — no stats, no score, no durable write-back (Compound/Snowball
+  tallies, Quick Bury peels, Peeler strips, the shield); DealController also
+  skips the `.stickerConverted` / `.cursePeeled` campaign writes while
+  `isRedOrBlack`. Debug: "▶ red or black now" (nodeId −1 → nothing clears).
+- **MYSTERY SIGHT** (`mysterySight`, meta pillar): `mysteryRevealCharacter`
+  reveals EVERY mystery node while it is equipped (superseding the debug 50%
+  roll, which still runs alone). Its deal-end leg reads
+  `CampaignState.twosResolved` through `GameEngine.twosResolvedProvider`:
+  the flow calls `noteTwoEncounter(nodeId)` when a Two's key lands (after the
+  Bouncer check — a turn-away is not an encounter), and `markNodeCleared`
+  of that node is the RESOLVED moment, so every continuation (reveal, picker,
+  the con, his game, a won ambush after a relaunch) counts exactly once.
+  Both fields are per climb and serialized.
 - Cursed CARDS are retired (restore strips them). Cursed STICKERS remain and
   must route through the shared chip path in any new chip-rendering code.
 - The joker mystery outcome gates on **held-vs-cap**, not `jokersAllowed()` —

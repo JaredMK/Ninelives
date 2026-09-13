@@ -1404,6 +1404,22 @@
       "description": "+50% chance to find a Beheaded Queen at a mystery node\n100% if Queens are your [[mostHeld|most-held]] rank\nWhen a Queen lands in this column → +1 coin"
     },
     {
+      "id": "mysterySight",
+      "unlock": {
+        "type": "milestone",
+        "stat": "ambushesWon",
+        "count": 1
+      },
+      "label": "Mystery Sight",
+      "icon": "🔭",
+      "kind": "meta",
+      "effect": "mysterySight",
+      "value": 1,
+      "tier": "uncommon",
+      "price": 6,
+      "description": "See what each mystery node holds — the character's symbol shows on the map instead of a ?\n[[dealEnd|At deal end]] → +1 coin per Just a Two you engaged with this climb"
+    },
+    {
       "id": "flypaper",
       "unlock": {
         "type": "behavior",
@@ -2697,7 +2713,8 @@
     "characterWeights": {
       "oldJoker": 40,
       "queen": 30,
-      "two": 30
+      "two": 30,
+      "kowboy": 20
     },
     "weights": {
       "coinBonus": 15,
@@ -2721,7 +2738,8 @@
       "coinDouble": 4,
       "giftCard": 5,
       "mammaLie": 4,
-      "twoGame": 5
+      "twoGame": 5,
+      "redOrBlack": 1
     },
     "coinRangeByStage": [
       [
@@ -2745,6 +2763,9 @@
       "cards": 15,
       "piles": 4,
       "bounty": 15
+    },
+    "redOrBlack": {
+      "piles": 3
     }
   },
   "oldJoker": {

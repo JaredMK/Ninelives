@@ -51,6 +51,10 @@ public final class GameFlowController: UIViewController {
     private var currentPhase = "menu"          // menu | map | store | run
     private var pendingAmbushNodeId: Int?
     private var currentAmbush: DealPlanner.AmbushSpec?
+    /// v7.18 THE KOWBOY's RED OR BLACK in progress (set when the player
+    /// saddles up, cleared when the game pays out; persisted with the deal so
+    /// a relaunch resumes the game, never a real deal).
+    private var currentRedOrBlack: DealPlanner.RedOrBlackSpec?
     /// The deck newly unlocked by this run's first win — celebration armed at
     /// the ♠-boss win, consumed at run termination. Session-only by design.
     private var pendingUnlockCelebration: DeckInfo?
@@ -397,6 +401,10 @@ public final class GameFlowController: UIViewController {
                     subset["bounty"] = .number(p.ambushBounty)
                     if let nid = p.ambushNodeId { subset["ambushNodeId"] = .number(Double(nid)) }
                 }
+                if p.redOrBlack {   // v7.18: the Kowboy's game resumes AS his game
+                    subset["redOrBlack"] = .bool(true)
+                    subset["kowboyNodeId"] = .number(Double(p.redOrBlackNodeId ?? -1))
+                }
                 blob["dealSubset"] = .object(subset)
             }
         }
@@ -492,6 +500,9 @@ public final class GameFlowController: UIViewController {
                                                     ?? campaign.nodePos ?? 0)
             }
             currentAmbush = ambush
+            currentRedOrBlack = sub?["redOrBlack"]?.asBool == true
+                ? DealPlanner.RedOrBlackSpec(nodeId: sub?["kowboyNodeId"]?.asNumber.map(Int.init) ?? -1)
+                : nil
             startDeal(resumeSeed: seed, resumeSubsetIds: subsetIds, resumePiles: subsetPiles,
                       midDeal: loadMidDeal())
         case "store":
@@ -655,6 +666,7 @@ public final class GameFlowController: UIViewController {
         redealCost = DealPlanner.redealBaseCost
         pendingAmbushNodeId = nil
         currentAmbush = nil
+        currentRedOrBlack = nil
         persist(phase: "map")
         showMap()
     }
@@ -777,6 +789,7 @@ public final class GameFlowController: UIViewController {
         let plan = DealPlanner.plan(campaign: campaign, runMap: runMap,
                                     reshuffleIndex: reshuffleIndex, redealCost: redealCost,
                                     ambush: currentAmbush,
+                                    redOrBlack: currentRedOrBlack,
                                     resumeSeed: resumeSeed, resumeSubsetIds: resumeSubsetIds,
                                     resumePiles: resumePiles)
         currentPhase = "run"
@@ -810,6 +823,13 @@ public final class GameFlowController: UIViewController {
     private func onRunEnd(_ o: DealOutcome) {
         // The deal is OVER — its mid-deal snapshot must never resume it again.
         clearMidDeal()
+        // RED OR BLACK (v7.18): the Kowboy's game is not a deal — it pays its
+        // one number and leaves before ANY deal fold (stats, score, node
+        // clears, the durable write-backs, the loss path).
+        if let spec = currentRedOrBlack {
+            finishRedOrBlack(o, spec: spec)
+            return
+        }
         let wasAmbush = currentAmbush != nil
         let ambushBounty = currentAmbush?.bounty ?? 0
         let ambushNodeId = currentAmbush?.nodeId
@@ -1906,10 +1926,14 @@ extension GameFlowController: MapScreenDelegate {
             return
         }
         autopilot?.noteMystery(key)
+        // v7.18 MYSTERY SIGHT's counter: JUST A TWO has taken this node (the
+        // Bouncer didn't turn him away) — the encounter counts as RESOLVED
+        // when the node clears, through whichever continuation.
+        if MysteryConfig.twoKeys.contains(key) { campaign.noteTwoEncounter(node.id) }
         // TELEMETRY (v6.92): the branch IS the outcome key; the character is
         // the pool it came from (the Joker's visits log at his own seam).
         TelemetryCore.shared.record("mystery_choice", [
-            "character": MysteryConfig.queenKeys.contains(key) ? "queen" : "two",
+            "character": CampaignState.characterForKey(key),
             "event": key,
         ])
         if Telemetry.firstTime("mystery") {
@@ -1932,6 +1956,11 @@ extension GameFlowController: MapScreenDelegate {
         // THE TWO'S GAME is also a conversation: it wants a call, not a reveal.
         if outcome.key == "twoGame" {
             presentTwoGame(outcome, node: node, map: map)
+            return
+        }
+        // THE KOWBOY (v7.18) makes his pitch in person: saddle up or walk.
+        if outcome.key == "redOrBlack" {
+            presentKowboy(outcome, node: node, map: map)
             return
         }
         // The news arrives in person: the Beheaded Queen hands over anything
@@ -2078,6 +2107,98 @@ extension GameFlowController: MapScreenDelegate {
         oldJokerView = view
         view.present(in: view.superview ?? self.view)
         Sound.shared.encounter()
+    }
+
+    // MARK: - The Kowboy (v7.18)
+
+    /// THE KOWBOY's pitch, through the shared conversation modal with his own
+    /// card: SADDLE UP starts his Red or Black deal on the current deck; NOT
+    /// TODAY walks away for free and the node completes with nothing.
+    private func presentKowboy(_ o: MysteryOutcome, node: MapNode, map: MapViewController?) {
+        let piles = o.ambushPiles ?? RedOrBlack.piles()
+        let options: [OldJokerView.Option] = [
+            .init(label: "SADDLE UP", detail: "play Red or Black", role: .cta, choice: .accept),
+            .init(label: "NOT TODAY", detail: nil, role: .plain, choice: .decline),
+        ]
+        let view = OldJokerView(
+            title: MysteryCast.kowboyName,
+            line: MysteryCast.kowboyPitch,
+            eventTitle: o.title,
+            offer: MysteryCast.kowboyTerms(piles: piles),
+            options: options,
+            art: ItemArt.kowboy(scale: 5),
+            backLabel: "◀ BACK TO THE KOWBOY") { [weak self] choice in
+            guard let self else { return }
+            self.oldJokerView?.dismiss { [weak self] in
+                guard let self else { return }
+                self.oldJokerView = nil
+                guard choice == .accept else {
+                    self.completeMystery(node.id)
+                    return
+                }
+                // The game is a deal the flow starts; the node clears when it
+                // pays out (finishRedOrBlack), never before — a relaunch
+                // mid-game resumes the game through the persisted spec.
+                self.currentRedOrBlack = DealPlanner.RedOrBlackSpec(nodeId: node.id)
+                self.persist(phase: "map")
+                Sound.shared.deal()
+                self.startDeal()
+            }
+        }
+        view.onPeekChanged = { [weak map] peeking in map?.travelBlocked = peeking }
+        view.onDeck = { [weak self] in self?.presentDeckInspect() }
+        oldJokerView?.removeFromSuperview()
+        oldJokerView = view
+        view.present(in: view.superview ?? self.view)
+        Sound.shared.encounter()
+    }
+
+    /// RED OR BLACK's end: the largest pile's card count lands as coins, the
+    /// Kowboy's node clears, and he says his piece over the coin well. No
+    /// deal stats, no score, no durable deck write — the game leaves the
+    /// campaign exactly as it found it, plus the coins. (A debug jump has no
+    /// node: nothing to clear.)
+    private func finishRedOrBlack(_ o: DealOutcome, spec: DealPlanner.RedOrBlackSpec) {
+        currentRedOrBlack = nil
+        let largest = RedOrBlack.payout(pileCardCounts: o.pileCardCounts)
+        if largest > 0 { _ = campaign.earnCoins(largest) }
+        if spec.nodeId >= 0 { _ = campaign.markNodeCleared(spec.nodeId) }
+        // Paid + cleared BEFORE the checkpoint: a kill on the reveal must
+        // never replay the game (and pay twice) on relaunch.
+        persist(phase: "map")
+        TelemetryCore.shared.record("red_or_black", [
+            "largest": String(largest),
+            "piles": o.pileCardCounts.map(String.init).joined(separator: "/"),
+        ])
+        Sound.shared.coinBonus()
+        let after = MysteryOutcome(key: "redOrBlack", title: "Red or Black",
+                                   desc: "Your biggest pile: \(largest) card\(largest == 1 ? "" : "s")",
+                                   amount: largest)
+        let presenter = MysteryCast.Presenter(name: MysteryCast.kowboyName,
+                                              art: ItemArt.kowboy(scale: 4),
+                                              line: MysteryCast.kowboyResultLine(largest: largest))
+        presentOverlay(PhaseOverlayView.mystery(outcome: after, presenter: presenter,
+                                                deckId: campaign.deckId) { [weak self] in
+            guard let self else { return }
+            self.dismissOverlay()
+            self.showMap()
+        })
+    }
+
+    /// DEBUG: jump straight into the Kowboy's Red or Black on the current
+    /// deck — no ? node, nothing cleared at the end (the coins still land).
+    /// Refused without a live climb or mid-deal (an orphaned deal would leave
+    /// a dead "run" checkpoint, the map-jump rule).
+    @discardableResult
+    func debugStartRedOrBlack() -> Bool {
+        guard campaign.runMap != nil, !(current is DealViewController) else { return false }
+        dismissDebugPanel()
+        dismissOverlay()
+        oldJokerView?.removeFromSuperview(); oldJokerView = nil
+        currentRedOrBlack = DealPlanner.RedOrBlackSpec(nodeId: -1)
+        persist(phase: "map")
+        startDeal()
+        return true
     }
 
     // MARK: - The Old Joker
