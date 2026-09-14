@@ -1,0 +1,4 @@
+# TelemetryDeck user ids to EXCLUDE from the beta analysis (one per line, # = comment).
+# Candidate identified 2026-09-12: the only TestFlight install on iPhone17,1 / iOS 18.7.3
+# — the same device+OS as every Xcode debug id — and the heaviest TestFlight player by 3x.
+651cfc9914aabe59556ecec32bd54d35845330a19408093ceb7dd94f7bdbae39

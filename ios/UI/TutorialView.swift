@@ -254,10 +254,26 @@ public final class TutorialView: UIView {
     }
 
     /// TELEMETRY (v6.92): fired once per step reached (waits included).
-    public var onStep: ((Int) -> Void)?
+    /// v7.15: init shows step 0 before the host can assign this, so the
+    /// assignment itself reports step 0 once — the beta's step trails all
+    /// began at 1.
+    public var onStep: ((Int) -> Void)? {
+        didSet {
+            guard index == 0, !finished, !stepZeroReported else { return }
+            stepZeroReported = true
+            onStep?(0)
+        }
+    }
+    private var stepZeroReported = false
+
+    /// Telemetry reads (v7.15): where the tour sits, and whether it already
+    /// resolved (skip / completion) — `abort()` is not a resolution.
+    public var currentStep: Int { index }
+    public var isFinished: Bool { finished }
 
     private func show() {
         guard index < steps.count else { finish(completed: true); return }
+        if index == 0 { stepZeroReported = onStep != nil }
         onStep?(index)
         // Milestone steps hold back behind free play first.
         if steps[index].wait > 0 { beginWait(steps[index]) } else { present() }

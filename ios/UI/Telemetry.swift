@@ -51,6 +51,56 @@ enum Telemetry {
     private static var sessionStart: Date?
     private static var runStart: Date?
     private static var zenStart: Date?
+
+    /// RUN CONTINUITY (v7.15): the live run's envelope + deal counter +
+    /// start time survive a cold launch here, so a climb resumed from the
+    /// menu keeps its run_id (v7.06–v7.14 resumed runs re-emitted as
+    /// run_id "none" with deal numbers restarting at 1, and a death after a
+    /// resume never produced a run_end at all). Under `ninelives.` so RESET
+    /// PROGRESS wipes it with everything else.
+    static let runKey = "ninelives.tm.run"
+
+    private static func persistRun() {
+        let core = TelemetryCore.shared
+        guard core.context.runId != nil else {
+            UserDefaults.standard.removeObject(forKey: runKey)
+            return
+        }
+        var m = core.context.persisted
+        m["deals"] = String(dealsThisRun)
+        m["started"] = String(runStart?.timeIntervalSince1970 ?? Date().timeIntervalSince1970)
+        UserDefaults.standard.set(m, forKey: runKey)
+    }
+
+    /// A saved climb was restored (menu → CONTINUE, or the launch-time
+    /// resume). Re-arm the envelope from the stash; a save that predates the
+    /// stash mints a fresh run_id so the rest of the run is at least joinable
+    /// (its run_start is lost — `run_resumed` marks the seam either way).
+    static func runResumed(campaign: CampaignState) {
+        let core = TelemetryCore.shared
+        guard core.context.runId == nil else { return }   // already live in-process
+        let mode = campaign.runWonBanked ? "endless" : "climb"
+        let stash = UserDefaults.standard.dictionary(forKey: runKey) as? [String: String] ?? [:]
+        var minted = false
+        if let ctx = TelemetryCore.Context(persisted: stash) {
+            core.context = ctx
+        } else {
+            minted = true
+            _ = core.beginRun(mode: mode, deck: campaign.deckId,
+                              tier: campaign.difficultyTier, seed: campaign.runSeed)
+        }
+        core.context.mode = mode
+        core.context.deck = campaign.deckId
+        core.context.tier = campaign.difficultyTier
+        core.context.seed = String(campaign.runSeed)
+        dealsThisRun = Int(stash["deals"] ?? "") ?? 0
+        runStart = Date(timeIntervalSince1970: Double(stash["started"] ?? "") ?? Date().timeIntervalSince1970)
+        lastPhaseSeen = campaign.phaseIndex
+        core.record("run_resumed", ["stage": String(campaign.phaseIndex + 1),
+                                    "deals_so_far": String(dealsThisRun),
+                                    "minted_id": minted ? "1" : "0"])
+        persistRun()
+    }
     /// The live deal's configuration, stashed at deal_start so deal_end can
     /// repeat it (v7.00 — "players die on 4-pile 15-card deals").
     private static var dealCards = 0, dealPiles = 0, dealRating = 0
@@ -114,6 +164,7 @@ enum Telemetry {
         lastPhaseSeen = 0
         core.record("mode_start", ["picked_mode": "climb"])
         core.record("run_start")
+        persistRun()
         deckSnapshot(campaign, stage: 0)
         if firstTime("climb"),
            let t = UserDefaults.standard.object(forKey: "ninelives.tm.installedAt") as? Double {
@@ -157,6 +208,7 @@ enum Telemetry {
         dealsThisRun = 0
         core.record("mode_start", ["picked_mode": "endless"])
         core.record("run_start")
+        persistRun()
     }
 
     static func runEnded(campaign: CampaignState, outcome: String) {
@@ -174,6 +226,7 @@ enum Telemetry {
         core.endRun()
         core.flush()
         runStart = nil
+        persistRun()   // runId is nil now → the stash clears
     }
 
     // MARK: - Deals + stages
@@ -203,6 +256,7 @@ enum Telemetry {
         if !won, firstTime("death") {
             TelemetryCore.shared.record("milestone_first_death")
         }
+        persistRun()   // the deal counter rides the stash
         // Stage rollover → the composition snapshot.
         if campaign.phaseIndex != lastPhaseSeen {
             lastPhaseSeen = campaign.phaseIndex

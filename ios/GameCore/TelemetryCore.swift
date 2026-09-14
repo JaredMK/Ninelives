@@ -45,6 +45,29 @@ public final class TelemetryCore {
         /// Set by recordDealStart, cleared at deal end / run end.
         public var deal: String?
         public init() {}
+
+        /// PERSISTENCE (v7.15): the run half of the envelope as a flat
+        /// string map, so the app bridge can stash it across a cold launch
+        /// and a resumed climb keeps its run_id. The deal stamp is NOT
+        /// carried — a resume re-boots the deal, and deal_start re-arms it.
+        public var persisted: [String: String] {
+            var m: [String: String] = [:]
+            if let runId { m["run_id"] = runId }
+            if let mode { m["mode"] = mode }
+            if let deck { m["deck"] = deck }
+            if let tier { m["tier"] = tier }
+            if let seed { m["seed"] = seed }
+            return m
+        }
+        public init?(persisted m: [String: String]) {
+            guard let id = m["run_id"], !id.isEmpty else { return nil }
+            self.init()
+            runId = id
+            mode = m["mode"]
+            deck = m["deck"]
+            tier = m["tier"]
+            seed = m["seed"]
+        }
     }
 
     /// Injected by the app target; receives each drained batch.

@@ -55,6 +55,42 @@ final class TelemetryTests: XCTestCase {
         XCTAssertEqual(sent, 4, "back on: only NEW events flow")
     }
 
+    /// v7.15 RUN CONTINUITY: the run envelope round-trips through the flat
+    /// map the app bridge stashes across a cold launch, and a core re-armed
+    /// from it stamps the SAME run_id (the deal stamp deliberately does not
+    /// survive — deal_start re-arms it on the resumed deal's re-boot).
+    func testTheRunEnvelopePersistsAndRestores() {
+        let (c, batches) = core()
+        c.flushThreshold = 100
+        let runId = c.beginRun(mode: "climb", deck: "pink", tier: "regular", seed: 99)
+        c.recordDealStart(number: 3, stage: 2, cards: 20, piles: 5, rating: 2,
+                          pillars: [nil, nil, nil], bases: [nil, nil, nil], samePower: nil)
+        let stash = c.context.persisted
+        XCTAssertEqual(stash["run_id"], runId)
+        XCTAssertEqual(stash["mode"], "climb")
+        XCTAssertEqual(stash["deck"], "pink")
+        XCTAssertEqual(stash["tier"], "regular")
+        XCTAssertEqual(stash["seed"], "99")
+        XCTAssertNil(stash["deal"], "the deal stamp is not persisted")
+
+        // A "cold launch": a fresh core, re-armed from the stash.
+        let (c2, batches2) = core()
+        c2.flushThreshold = 100
+        XCTAssertNil(TelemetryCore.Context(persisted: [:]), "no stash → nothing to restore")
+        XCTAssertNil(TelemetryCore.Context(persisted: ["mode": "climb"]), "a stash without a run id is no stash")
+        c2.context = TelemetryCore.Context(persisted: stash)!
+        c2.record("run_resumed")
+        c2.flush()
+        let s = batches2()[0][0]
+        XCTAssertEqual(s.params["run_id"], runId, "the resumed run keeps its id")
+        XCTAssertEqual(s.params["game_mode"], "climb")
+        XCTAssertEqual(s.params["deck"], "pink")
+        XCTAssertEqual(s.params["tier"], "regular")
+        XCTAssertEqual(s.params["seed"], "99")
+        XCTAssertNil(s.params["deal_number"], "no deal is live until deal_start re-arms one")
+        _ = batches
+    }
+
     func testTheEnvelopeDistinguishesClimbFromZen() {
         let (c, batches) = core()
         c.flushThreshold = 100

@@ -481,6 +481,7 @@ public final class GameFlowController: UIViewController {
             return
         }
         runMap.setDifficultyTier(campaign.difficultyTier)
+        Telemetry.runResumed(campaign: campaign)   // v7.15: the envelope survives a cold launch
         reshuffleIndex = Int(blob["reshuffleIndex"]?.asNumber ?? 0)
         redealCost = blob["redealCost"]?.asNumber ?? DealPlanner.redealBaseCost
         pendingAmbushNodeId = blob["pendingAmbushNodeId"]?.asNumber.map(Int.init)
@@ -895,6 +896,14 @@ public final class GameFlowController: UIViewController {
             leaderboards.reportRunEnd(deck: campaign.deckId, tier: campaign.difficultyTier,
                                       exhibition: exhibition,
                                       score: campaign.getRunScore())
+            // TELEMETRY (v7.15): the FATAL deal folds too — before this the
+            // loss branch returned ahead of dealEnded, so no beta run ever
+            // logged a deal_end with won=0, deals_played missed the killer,
+            // and milestone_first_death never fired.
+            let fatalNode = campaign.currentNode()
+            Telemetry.dealEnded(campaign: campaign, won: false, pilesAlive: o.aliveCount,
+                                stage: (fatalNode?.phase ?? -1) + 1,
+                                nodeId: fatalNode?.id, nodeType: fatalNode?.type)
             Telemetry.runEnded(campaign: campaign, outcome: "loss")
             clearSave()   // a loss wipes the campaign — no resume of a dead run
             let failed = FailedInfo(correct: o.correctGuesses,
@@ -1656,8 +1665,11 @@ public final class GameFlowController: UIViewController {
             tutorialRanThisSession = true
             TelemetryCore.shared.record("tutorial", ["phase": "started"])
             let tour = TutorialView(steps: GameData.shared.tutorial.steps("deal")) { [weak self] completed in
+                // v7.15: the step the skip landed on rides along — the beta
+                // showed "abandoned" straight after step 9 (the swipe gate).
                 TelemetryCore.shared.record("tutorial",
-                    ["phase": completed ? "completed" : "abandoned"])
+                    ["phase": completed ? "completed" : "abandoned",
+                     "step": String(tourRef?.currentStep ?? -1)])
                 self?.campaign.saveStore.setPref("tutorial2", "1")
             }
             tour.onStep = { i in
@@ -1673,6 +1685,12 @@ public final class GameFlowController: UIViewController {
         }
         vc.onOutcome = { [weak self] o in
             // A deal that ends mid-tour takes the tour with it (unstamped).
+            // v7.15: that seam is logged too — before, an interrupted tour
+            // looked like a "started" that never resolved.
+            if let t = tourRef, !t.isFinished {
+                TelemetryCore.shared.record("tutorial",
+                    ["phase": "interrupted", "step": String(t.currentStep)])
+            }
             tourRef?.abort()
             tourRef = nil
             self?.onZenEnd(o)

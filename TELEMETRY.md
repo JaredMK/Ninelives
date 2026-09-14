@@ -1,4 +1,27 @@
-# Telemetry Schema — v7.00
+# Telemetry Schema — v7.15
+
+> **Analysis tooling** lives in [`tools/telemetry/`](tools/telemetry/README.md):
+> a Playground scan export, a DuckDB loader, and the beta report script.
+> The first beta report (2026-09-12) is at `tools/telemetry/reports/`.
+
+## v7.15 fixes (what the first beta export exposed)
+
+- **The fatal deal never logged.** The loss branch returned before
+  `dealEnded`, so in v7.06–v7.14 data `deal_end` is *always* `won=1`,
+  `deals_played` on `run_end` is one short, and `milestone_first_death` never
+  fired. Read the fatal deal's shape from the **last `deal_start`** of a lost
+  run in old data; from v7.15 the `deal_end won=0` is there.
+- **A resumed climb lost its envelope.** The run context lived only in
+  memory: after a cold launch, CONTINUE emitted `deal_start`/`deal_end`/
+  `item_fired`/store signals with `run_id:none`, no `game_mode`/`deck`/`tier`,
+  and `deal_number` restarting at 1 — and a death after a resume produced **no
+  `run_end`** (the guard on a nil run id). v7.15 stashes the envelope, the deal
+  counter, and the start time in UserDefaults (`ninelives.tm.run`) and re-arms
+  them on resume, emitting `run_resumed` (`stage`, `deals_so_far`,
+  `minted_id`=1 when the save predates the stash and a fresh id had to be minted).
+- **Tutorial**: step 0 was never reported (the tour shows it before the host
+  attaches `onStep`); `abandoned`/`completed` now carry `step`; a deal ending
+  under the tour logs `phase:interrupted` + `step` (before, it logged nothing).
 
 The remote-analytics contract for the TestFlight beta. **Extend this file
 first** when adding events — the vocabulary lives here, the code follows.
@@ -44,12 +67,13 @@ first** when adding events — the vocabulary lives here, the code follows.
 | `session_end` | `seconds` | app background (paired with the last start) |
 | `mode_start` | `picked_mode`, `zen_diff`? | every Zen game / climb start / endless entry |
 | `zen_end` | `outcome`: win·loss, `zen_diff`, `seconds` | v7.00: every finished Zen game (a mid-game quit emits nothing — navigational) |
-| `tutorial` | `phase`: started·step·completed·abandoned, `step`? | the deal tour's lifecycle |
+| `tutorial` | `phase`: started·step·completed·abandoned·interrupted, `step`? | the deal tour's lifecycle (v7.15: `step` on every phase but `started`; `interrupted` = the deal ended under the tour) |
 
 ### Run lifecycle
 | event | params | fires |
 |---|---|---|
 | `run_start` | (envelope) | climb start; endless entry starts its own run |
+| `run_resumed` | `stage`, `deals_so_far`, `minted_id` | v7.15: a saved climb restored after a cold launch — same `run_id` as its `run_start` (unless `minted_id=1`) |
 | `run_end` | `outcome`: win·loss·abandon, `stage_reached`, `score`, `deals_played`, `seconds`, **v7.00:** `pillars`/`bases` (csv by column, `-` = empty), `same_power`, and the full composition summary (`deck_size`, `suits`, `ranks`, `sticker_count`, `curse_count` — `deck_snapshot`'s exact format) | loss screen · Pinky's home (win) · a new climb over a live one (abandon — quitting to menu is navigational, the climb resumes) |
 | `deal_start` | v7.00: `stage`, `cards` (dealt), `piles` (starting), `rating` (1–3 stage-relative difficulty), `pillars`/`bases` (csv by column), `same_power` — the deal's SHAPE + the equipped loadout. One per deal number (redeal/resume re-boots dedupe). Replaces v6.92's bare `loadout` | every campaign deal boot |
 | `deal_end` | `won`, `deal_number`, `stage`, `node_id`?, `node_type`?, `piles_alive`, `deck_size`, **v7.00:** `cards`, `piles`, `rating` (the shape it started with — "players die on 4-pile 15-card deals") | every campaign deal's fold |
