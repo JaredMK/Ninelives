@@ -248,7 +248,7 @@ extension CampaignState {
         case "freeRefresh":
             freeRerollPending = true
             return MysteryOutcome(key: key, title: "Restock",
-                                  desc: "Your next deal's first restock is free")
+                                  desc: "Your next store's first restock is free")
 
         case "freeRedeal":
             freeRedealPending = true
@@ -309,6 +309,27 @@ extension CampaignState {
             return MysteryOutcome(key: key, title: "Red or Black",
                                   desc: "\(piles) piles, your deck, every call a colour — the biggest pile pays",
                                   ambushPiles: piles)
+
+        case "standoff":
+            // THE STANDOFF (v7.19): like his other game, nothing applies up
+            // front — the duel is a whole deal the flow starts (the Standoff
+            // plan shape), and the prize (free purges) lands when it ends.
+            // The outcome only carries the invitation's terms.
+            let cfg = data.items.mystery.standoff
+            return MysteryOutcome(key: key, title: "The Standoff",
+                                  desc: "\(cfg.piles) piles, higher/lower, turn and turn about — first side to kill \(cfg.killLimit) loses",
+                                  ambushPiles: cfg.piles)
+
+        case "callTheSuit":
+            // CALL THE SUIT (v7.19): like his other games, nothing applies up
+            // front — the game is a whole deal the flow starts (the
+            // CallTheSuit plan shape), and the coins land when it ends. The
+            // outcome only carries the invitation's terms; the pile count and
+            // the payout multiplier are config-read.
+            let cfg = data.items.mystery.callTheSuit
+            return MysteryOutcome(key: key, title: "Call the Suit",
+                                  desc: "\(cfg.piles) piles, your deck, every call an exact suit — the biggest pile pays ×\(cfg.payoutMult)",
+                                  ambushPiles: cfg.piles)
 
         case "giftCard":
             // Her keepsake: a card wearing 2–3 stickers (none for Lammy), into

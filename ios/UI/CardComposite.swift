@@ -22,16 +22,23 @@ enum CardComposite {
     /// `extra` appends a sticker the card is ABOUT to gain (the picker
     /// banner's preview). The canvas grows by the fan's overhang/raise so
     /// nothing clips; a chipless card returns the bare face.
+    /// `standardColors` (v7.19 RED OR BLACK) bakes the face in the classic
+    /// red/black scheme — the Kowboy's game IS the colour call.
     static func image(_ c: CardSpec, extra: String? = nil,
-                      scale: CardArt.Scale = .half) -> UIImage {
-        bake(face: CardArt.image(CardArt.Face(c), scale: scale),
-             stickers: c.stickers, extra: extra, scale: scale)
+                      scale: CardArt.Scale = .half, standardColors: Bool = false) -> UIImage {
+        var face = CardArt.Face(c)
+        face.standardColors = standardColors
+        return bake(face: CardArt.image(face, scale: scale),
+                    stickers: c.stickers, extra: extra, scale: scale)
     }
 
     /// The BOARD-card overload (the pile fan shows LiveCards).
-    static func image(_ c: LiveCard, scale: CardArt.Scale = .half) -> UIImage {
-        bake(face: CardArt.image(CardArt.Face(c), scale: scale),
-             stickers: c.stickers, extra: nil, scale: scale)
+    static func image(_ c: LiveCard, scale: CardArt.Scale = .half,
+                      standardColors: Bool = false) -> UIImage {
+        var face = CardArt.Face(c)
+        face.standardColors = standardColors
+        return bake(face: CardArt.image(face, scale: scale),
+                    stickers: c.stickers, extra: nil, scale: scale)
     }
 
     private static func bake(face: UIImage, stickers: [StickerRecord],

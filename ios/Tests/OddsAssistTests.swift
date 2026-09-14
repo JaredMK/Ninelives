@@ -200,6 +200,7 @@ final class OddsAssistTests: XCTestCase {
                             case .lower: correct = card.value < top.value
                             case .same: correct = card.value == top.value
                             case .red, .black: correct = false   // v7.18: colour calls never reach a deal's assist
+                            case .spades, .hearts, .diamonds, .clubs: correct = false   // v7.19: nor suit calls
                             }
                         }
                         if correct { wins += 1 }

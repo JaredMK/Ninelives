@@ -88,6 +88,7 @@ final class UnlockSystemTests: XCTestCase {
     /// suitDig / stickerHarvest / linkBury / lastResort).
     private static let burySources: Set<String> = [
         "quickBury", "snowball", "clubSnob", "clubRoots",       // stickers
+        "networkBury",                                          // (v7.19)
         "clubTribute", "streakTribute", "denseBury", "rankBury", // pillars
         "suitDig", "stickerHarvest", "lastResort",               // bases
         "linkBury",                                              // same-power

@@ -679,6 +679,26 @@ final class DebugPanelViewController: UIViewController, UIGestureRecognizerDeleg
                 }
             },
         ], height: 32)
+        // v7.19 — his other game, same jump: the Standoff duel on the current
+        // deck; nodeId −1 clears nothing (a win still pays the prize purges).
+        buttonRow([
+            Btn("▶ standoff now", role: .gold) { [weak self] in
+                guard let self else { return }
+                if !self.flow.debugStartStandoff() {
+                    self.note("needs a live climb, and not mid-deal")
+                }
+            },
+        ], height: 32)
+        // v7.19 — his third game, same jump: Call the Suit on the current
+        // deck; nodeId −1 clears nothing (the coins still land).
+        buttonRow([
+            Btn("▶ call the suit now", role: .gold) { [weak self] in
+                guard let self else { return }
+                if !self.flow.debugStartCallTheSuit() {
+                    self.note("needs a live climb, and not mid-deal")
+                }
+            },
+        ], height: 32)
         y += 6
     }
 

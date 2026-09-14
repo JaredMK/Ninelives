@@ -97,11 +97,15 @@ extension GameEngine {
                 .object(suits.reduce(into: [:]) { $0["\($1.key)"] = .string($1.value) })
             } ?? .null,
             "kamikazeRevealLeft": .number(Double(r.kamikazeRevealLeft)),
+            // v7.19 THE STANDOFF's kill ledger (0/0 in every other deal).
+            "standoffPlayerKills": .number(Double(r.standoffPlayerKills)),
+            "standoffKowboyKills": .number(Double(r.standoffKowboyKills)),
             "bonusCoins": .number(r.bonusCoins),
             "bonusEvents": .array(r.bonusEvents.pairs.map {
                 .object(["k": .string($0.label), "v": .number($0.amount)])
             }),
             "revealNextActive": .bool(r.revealNextActive),
+            "trapdoorFired": .array(r.trapdoorFired.sorted().map { .number(Double($0)) }),
             "tellPiles": .array(r.tellPiles.sorted().map { .number(Double($0)) }),
             "whisperPiles": .array(r.whisperPiles.sorted().map { .number(Double($0)) }),
             "tellDrawsLeft": .number(Double(r.tellDrawsLeft)),
@@ -271,6 +275,9 @@ extension GameEngine {
             }
         }
         r.kamikazeRevealLeft = Int(rd["kamikazeRevealLeft"]?.asNumber ?? 0)
+        // v7.19: absent in pre-Standoff blobs — the ledger restarts at 0.
+        r.standoffPlayerKills = Int(rd["standoffPlayerKills"]?.asNumber ?? 0)
+        r.standoffKowboyKills = Int(rd["standoffKowboyKills"]?.asNumber ?? 0)
         r.bonusCoins = rd["bonusCoins"]?.asNumber ?? 0
         r.bonusEvents = OrderedTally()
         for e in rd["bonusEvents"]?.asArray ?? [] {
@@ -279,6 +286,9 @@ extension GameEngine {
             }
         }
         r.revealNextActive = rd["revealNextActive"]?.asBool ?? false
+        // v7.19: absent in pre-fix blobs — those Trapdoors re-arm ONCE (the
+        // old behavior), never an unbounded loop afterwards.
+        r.trapdoorFired = Set(ints(rd["trapdoorFired"]) ?? [])
         r.tellPiles = Set(ints(rd["tellPiles"]) ?? [])
         r.whisperPiles = Set(ints(rd["whisperPiles"]) ?? [])
         r.tellDrawsLeft = Int(rd["tellDrawsLeft"]?.asNumber ?? 0)

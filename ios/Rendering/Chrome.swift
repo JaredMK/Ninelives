@@ -27,6 +27,11 @@ public final class PixelButton: SKNode {
     private let bg = SKSpriteNode()
     private var label: SKSpriteNode?
     private let fontSize: CGFloat
+    /// CALL THE SUIT (v7.19): a per-button text colour that outranks the
+    /// role's — the four suit slabs tint their glyph by suit (CRT.suitColor)
+    /// on the shared plain face. Nil = the role's text colour, as ever.
+    /// Ignored while disabled (a greyed-out slab reads disabled, not suited).
+    public var titleColorOverride: UIColor? { didSet { if titleColorOverride !== oldValue { redraw() } } }
 
     public init(id: String, title: String, size: CGSize, role: Role = .plain, fontSize: CGFloat = 20) {
         self.id = id; self.title = title; self.boxSize = size; self.role = role; self.fontSize = fontSize
@@ -56,7 +61,7 @@ public final class PixelButton: SKNode {
     }
 
     private func redraw() {
-        let (face, text, border, glow): (UIColor, UIColor, UIColor, Bool)
+        var (face, text, border, glow): (UIColor, UIColor, UIColor, Bool)
         if !isEnabled {
             (face, text, border, glow) = (CRT.feltMid, CRT.disabledText, CRT.ink, false)
         } else {
@@ -69,6 +74,7 @@ public final class PixelButton: SKNode {
             case .plain:      (face, text, border, glow) = (CRT.feltMid, CRT.cardFace, CRT.ink, false)
             case .ink:        (face, text, border, glow) = (CRT.ink, CRT.cardFace, CRT.cardFace, false)
             }
+            if let over = titleColorOverride { text = over }   // v7.19: the suit slabs
         }
         // Disabled and pressed both halve the shadow.
         let shadow: CGFloat = (!isEnabled || isPressed) ? CRT.pressSink : CRT.shadowOffset
@@ -145,6 +151,48 @@ public final class RewardLine: SKNode {
             ("PAYOUT ", CRT.muted, false),
             ("\(largest)", CRT.phosphor, true),
             ("  ·  LARGEST PILE", CRT.muted, false),
+        ]
+        var total: CGFloat = 0
+        var nodes: [SKSpriteNode] = []
+        for (t, c, glow) in parts {
+            let n = PixelTexture.label(t, size: 18, color: c, glow: glow)
+            n.anchorPoint = CGPoint(x: 0, y: 0.5)
+            nodes.append(n); total += n.size.width
+        }
+        var x = (width - total) / 2
+        for n in nodes { n.position = CGPoint(x: x, y: 0); content.addChild(n); x += n.size.width }
+    }
+
+    /// THE STANDOFF (v7.19): `KILLS — YOU N · KOWBOY M (FIRST TO L LOSES)` —
+    /// the duel's scoreboard; the side nearing the limit reads in red.
+    public func syncStandoff(player: Int, kowboy: Int, limit: Int, width: CGFloat) {
+        content.removeAllChildren()
+        let parts: [(String, UIColor, Bool)] = [
+            ("KILLS  YOU ", CRT.muted, false),
+            ("\(player)", player >= limit - 1 ? CRT.suitRed : CRT.phosphor, true),
+            ("  ·  KOWBOY ", CRT.muted, false),
+            ("\(kowboy)", kowboy >= limit - 1 ? CRT.suitRed : CRT.gold, true),
+            ("  ·  FIRST TO \(limit) LOSES", CRT.muted, false),
+        ]
+        var total: CGFloat = 0
+        var nodes: [SKSpriteNode] = []
+        for (t, c, glow) in parts {
+            let n = PixelTexture.label(t, size: 18, color: c, glow: glow)
+            n.anchorPoint = CGPoint(x: 0, y: 0.5)
+            nodes.append(n); total += n.size.width
+        }
+        var x = (width - total) / 2
+        for n in nodes { n.position = CGPoint(x: x, y: 0); content.addChild(n); x += n.size.width }
+    }
+
+    /// CALL THE SUIT (v7.19): `PAYOUT N · M× LARGEST PILE` — Red or Black's
+    /// one figure with the multiplier named; no bonus term, no score product.
+    public func syncCallTheSuit(payout: Int, mult: Int, width: CGFloat) {
+        content.removeAllChildren()
+        let parts: [(String, UIColor, Bool)] = [
+            ("PAYOUT ", CRT.muted, false),
+            ("\(payout)", CRT.phosphor, true),
+            ("  ·  \(mult)× LARGEST PILE", CRT.muted, false),
         ]
         var total: CGFloat = 0
         var nodes: [SKSpriteNode] = []

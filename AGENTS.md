@@ -473,9 +473,16 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   `DealPlanner.RedOrBlackSpec` → `redOrBlackPlan` (whole current deck,
   `mystery.redOrBlack.piles` piles, its own `redorblack` seed stream). The
   engine's `RunConfig.redOrBlack` switches THREE rules — only `Guess.red` /
-  `.black` are accepted (swipe LEFT = red, RIGHT = black; the ▲/▼ slabs
-  re-style to RED/BLACK, Same hides), the last pile dying is a COMPLETION
-  (`.won`, never `.lost`), and `convertKillCurses` is a no-op. `RedOrBlack`
+  `.black` are accepted (v7.19: swipe UP = red, DOWN = black — the ▲/▼
+  grammar; the ▲/▼ slabs re-style to RED/BLACK, Same hides), the last pile
+  dying is a COMPLETION (`.won`, never `.lost`), and `convertKillCurses` is a
+  no-op. v7.19: his games are MANDATORY — `presentKowboy` offers only SADDLE
+  UP (the NOT TODAY walk-away is gone), and RED OR BLACK card faces bake in
+  the CLASSIC red/black scheme even under Colorful Cards — scoped per face
+  via `CardArt.Face.standardColors` (board tops, the fan, the deck peek,
+  flying cards, the pile-fan overlay, the mid-deal deck inspect), never the
+  global `CRT.colorfulCards` (the suit-identity games keep the player's
+  scheme). `RedOrBlack`
   (GameCore) owns the bare loadout/config (no Pillar, Base, Same charge or
   Same-Power) and the payout = the LARGEST pile's card count
   (`GameEngine.largestPileCount()`, dead piles included). The flow's
@@ -484,6 +491,23 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   tallies, Quick Bury peels, Peeler strips, the shield); DealController also
   skips the `.stickerConverted` / `.cursePeeled` campaign writes while
   `isRedOrBlack`. Debug: "▶ red or black now" (nodeId −1 → nothing clears).
+  v7.19: his pool is THREE games (equal weights), each with its own spec,
+  seed substream, finish path and debug jump — **THE STANDOFF** (`standoff`:
+  9 piles, Higher/Lower only, Same refused game-wide; alternating turns with
+  the Kowboy — he acts after a beat via `standoffKowboyChoice`, seeded
+  `aiBestPile`/`aiCorrectCall` odds from the data file; kills are ATTRIBUTED
+  (`run.standoffPlayerKills`/`standoffKowboyKills`, snapshot-carried;
+  `.standoffKill` event, "YOURS"/"KOWBOY'S" pile tags, the reward-band
+  scoreboard); first to `killLimit` (5) kills LOSES, ending immediately;
+  attrition ruling: fewer kills wins, ties to the player; reshuffle is
+  BANNED in the duel; the win pays `prizePurges` (3) through the Old Joker
+  purge-picker chain) and **CALL THE SUIT** (`callTheSuit`: 4 piles, exact-
+  suit calls — `Guess.spades/.hearts/.diamonds/.clubs` + `isSuitCall`,
+  Joker/Blank never wrong; swipe UP = ♥, DOWN = ♦, LEFT = ♠, RIGHT = ♣,
+  printed on the rail's four suit slabs; payout = `payoutMult` (2) × the
+  largest pile; reshuffle stays available). `finishStandoff` /
+  `finishCallTheSuit` follow the finishRedOrBlack contract (pay → clear →
+  checkpoint AFTER, telemetry, result card, nothing durable).
 - **MYSTERY SIGHT** (`mysterySight`, meta pillar): `mysteryRevealCharacter`
   reveals EVERY mystery node while it is equipped (superseding the debug 50%
   roll, which still runs alone). Its deal-end leg reads

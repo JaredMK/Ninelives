@@ -50,7 +50,8 @@ final class V718KowboyTests: XCTestCase {
     func testTheKowboyHasAShareAPoolAndAGameShape() {
         XCTAssertEqual(MysteryConfig.characterKeys, ["oldJoker", "queen", "two", "kowboy"])
         XCTAssertGreaterThan(data.items.mystery.characterWeights["kowboy"] ?? 0, 0)
-        XCTAssertEqual(MysteryConfig.kowboyKeys, ["redOrBlack"])
+        XCTAssertEqual(MysteryConfig.kowboyKeys, ["redOrBlack", "standoff", "callTheSuit"],
+                       "v7.19: the Standoff joined his pool; v7.19: Call the Suit joined them")
         XCTAssertTrue(MysteryConfig.outcomeKeys.contains("redOrBlack"))
         XCTAssertGreaterThan(data.items.mystery.weights["redOrBlack"] ?? 0, 0)
         XCTAssertEqual(data.items.mystery.redOrBlackPiles, 3)

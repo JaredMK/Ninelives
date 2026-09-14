@@ -69,8 +69,15 @@ public final class DeckPanel: SKNode {
     /// Show/clear the revealed NEXT draw beside the deck — the web's deck-reveal
     /// strip. A peek that appears slides in with a small pop.
     /// v6.94: takes the REAL card so its sticker/curse chips ride along.
+    /// v7.19 RED OR BLACK: `standardSuits` bakes the peeked face in the
+    /// classic red/black scheme (the scene sets it from `colorCall`).
+    public var standardSuits = false
     public func syncPeek(_ card: LiveCard?) {
-        let shown = card.map { PeekCard(face: CardArt.Face($0), stickers: $0.stickers) }
+        let shown = card.map { c -> PeekCard in
+            var face = CardArt.Face(c)
+            face.standardColors = standardSuits
+            return PeekCard(face: face, stickers: c.stickers)
+        }
         guard shown != peekShown else { return }
         peekShown = shown
         peekLayer.removeAllChildren()

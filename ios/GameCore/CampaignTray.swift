@@ -102,6 +102,28 @@ extension CampaignState {
         return removed
     }
 
+    /// THE OLD JOKER's strip-everything offer (v7.19): strip EVERY sticker from
+    /// every OWNED card — curses included; he takes those too at the same
+    /// per-sticker price. Only ever runs between deals (a mystery-node offer),
+    /// so no live board can be holding one of these cards. baseDeck stays the
+    /// one source of truth (ownedIds untouched — the cards remain, just bare).
+    /// Returns (total, curses) removed.
+    @discardableResult
+    public func stripEveryStickerFromDeck() -> (total: Int, curses: Int) {
+        var total = 0, curses = 0
+        for i in baseDeck.indices where ownedIds.contains(baseDeck[i].id) {
+            for s in baseDeck[i].stickers {
+                total += 1
+                if data.stickerTypes.get(s.type)?.cursed == true { curses += 1 }
+            }
+            baseDeck[i].stickers.removeAll()
+        }
+        if total > 0 {
+            DebugEventLog.shared.add("joker: stripped \(total) sticker\(total == 1 ? "" : "s") (\(curses) cursed) off the deck")
+        }
+        return (total, curses)
+    }
+
     /// Duplicate sticker: deep-copy a persistent card into the pack tray with
     /// a fresh id, fully independent of the source. Returns the copy.
     @discardableResult

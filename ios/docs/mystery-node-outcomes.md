@@ -2,11 +2,14 @@
 
 ## The classes of ? node
 
-There are exactly **three characters** a ? node can become. **The character rolls first** — `mystery.characterWeights`: **Old Joker 40%, Beheaded Queen 30%, Just a Two 30%** — then the action *within* that character rolls by the action weights, restricted to that character's pool:
+There are exactly **four characters** a ? node can become. **The character rolls first** — `mystery.characterWeights`: **Old Joker 40, Beheaded Queen 30, Just a Two 30, Kowboy 20** (of 120: 33% / 25% / 25% / 17%) — then the action *within* that character rolls by the action weights, restricted to that character's pool:
 
-1. **THE OLD JOKER** (40%) takes the node over with an OFFER (a conversation modal), rolled over only the offers whose preconditions hold. Two of his visits pre-empt the character roll entirely: an unpaid **marker** (20% roll per node while debt is open) and a pending **drink** (25% roll per node).
-2. **THE BEHEADED QUEEN** (30%) delivers every *good* plain outcome (a reveal panel with her portrait and one spoken line) — including the store **Detour**.
-3. **JUST A TWO** (30%) delivers every *bad* plain outcome the same way — plus the **Windfall** (more cards = deck bloat, its one "gift") and two conversation-style offers: **The Con** and **The Two's Game**.
+1. **THE OLD JOKER** takes the node over with an OFFER (a conversation modal), rolled over only the offers whose preconditions hold. Two of his visits pre-empt the character roll entirely: an unpaid **marker** (20% roll per node while debt is open) and a pending **drink** (25% roll per node).
+2. **THE BEHEADED QUEEN** delivers every *good* plain outcome (a reveal panel with her portrait and one spoken line) — including the store **Detour**.
+3. **JUST A TWO** delivers every *bad* plain outcome the same way — plus the **Windfall** (more cards = deck bloat, its one "gift") and two conversation-style offers: **The Con** and **The Two's Game**.
+4. **THE KOWBOY** (v7.18) pitches one of his two minigames in person — **RED OR BLACK**, and (v7.19) **THE STANDOFF** — each a whole special deal played on your current deck. SADDLE UP is the only choice (v7.19: his games are mandatory).
+
+*(The only presenter-less reveals left are the ones chained from the Old Joker's Two Doors, which run bare inside his frame.)*
 
 *(The only presenter-less reveals left are the ones chained from the Old Joker's Two Doors, which run bare inside his frame.)*
 
@@ -20,7 +23,7 @@ There are exactly **three characters** a ? node can become. **The character roll
 
 ---
 
-## CLASS 1 · THE OLD JOKER — 18 offers
+## CLASS 1 · THE OLD JOKER — 19 offers
 
 *Modal layout: his card portrait (left) · THE OLD JOKER in gold · his line in quotes · the terms · [compare block if an item trade] · buttons.*
 
@@ -142,6 +145,12 @@ There are exactly **three characters** a ? node can become. **The character roll
 - **Buttons:** GREEN **TAKE THE STAR** ↳ “N Pillars come down” · PLAIN **WALK AWAY**
 - **Accept closing:** “N Pillars down; a ★ Joker joins your deck.”
 
+### 19 · The Strip — 8 · ≥1 sticker on any owned card (curses count)
+- **Line:** “Every mark you're carrying has a price. I pay the same for the ones that bite.”
+- **Terms:** “He strips every sticker from your deck — the N curses too — at 3 coins apiece. M stickers: +X coins.” *(bare deck: never offered)*
+- **Buttons:** GOLD **STRIP THEM ALL** ↳ “M stickers · +X coins” · PLAIN **WALK AWAY**
+- **Accept closing:** “M stickers off your deck — P yours, N curses. +X coins.”
+
 ---
 
 ## CLASS 2 · THE BEHEADED QUEEN — 11 reveals (all good)
@@ -194,6 +203,33 @@ There are exactly **three characters** a ? node can become. **The character roll
 - **The card:** rolled seeded per node (one of the four standard suits — never a ★ Joker, so every card has a color — any rank in the deck's range). The call is against its COLOR: ♥♦ red, ♠♣ black (v6.65; the `mystery.twoGame.pivot` knob is retired).
 - **If you win:** reveal — **Nothing** — quote “Hmm. Right.”, then “You called it. You win nothing.” The hidden card is shown. Nothing changes.
 - **If you lose:** reveal — **Punctured** — quote “Ha! Wrong”, then “Your shield is drained”. The hidden card is shown; the shield empties.
+
+---
+
+## CLASS 4 · THE KOWBOY — 3 games (all mandatory, all whole deals)
+
+*The Old Joker's conversation modal wearing his too-big-hat King card: his line in quotes, the terms, and one GREEN **SADDLE UP** button (v7.19 — there is no walking away). Corner MAP chip; back button reads ◀ BACK TO THE KOWBOY. All three games deal from your CURRENT deck (every owned card, no subset), play with NO Pillars / Bases / Same Shield / Same-Power, fire stickers but NEVER convert them to curses, and leave no stats, no score and no durable deck change (the Standoff's prize purges excepted — those are the prize). All three resume as themselves from the deal checkpoint, and all three have a debug jump (nodeId −1 clears nothing).*
+
+### 1 · Red or Black [weight 1] — v7.18
+- **Line:** “Well HOWDY, partner! Fancy a game? Red or black — that's the whole rodeo. Three piles, your very own deck, and the tallest stack pays out in coin. Saddle up?”
+- **Terms:** “N piles dealt from your deck. Call RED or BLACK on every card until every pile is dead. He pays 1 coin per card in your biggest pile.”
+- **The game:** `mystery.redOrBlack.piles` (3) piles; swipe UP = RED, DOWN = BLACK (the ▲/▼ slabs re-style, Same hides); every card face bakes in the CLASSIC red/black scheme even under Colorful Cards. The last pile dying is a COMPLETION, never a loss.
+- **The payout:** the LARGEST pile's card count (dead piles keep their cards) lands as coins; his result line is sized to the stack.
+
+### 2 · The Standoff [weight 1] — v7.19
+- **Line:** “Well HOWDY, partner! Ever have a good old-fashioned STANDOFF? You call a pile, then I call one — turn and turn about, nice and neighborly. First one to shoot five piles full of holes LOSES. Saddle up?”
+- **Terms:** “N piles dealt from your deck. Higher or lower calls only — no Same. You take a turn, he takes a turn. First side to kill L piles loses; run out of piles or cards first and the lighter trigger-finger wins. Beat him and he'll purge P cards of your choosing.” (knobs: `mystery.standoff` = piles 9 · killLimit 5 · prizePurges 3 · aiBestPile 0.9 · aiCorrectCall 0.9)
+- **The game:** ordinary deal rules otherwise — a wrong call kills the pile, a tie kills (no Same, no Same Shield; sideways swipes arm nothing). **Alternating turns**: after your call resolves, a beat passes, his pile highlights, his bark floats over it (“HIGHER!” / “LOWER!”), and his call resolves. His AI (seeded off the deal's action stream): best-survival pile at `aiBestPile` odds, correct-odds call at `aiCorrectCall` odds — a missed roll goes rogue (suboptimal pile and/or wrong-odds call).
+- **Kill attribution:** every death is credited to the side whose call killed it — a “YOU KILLED IT” / “KOWBOY KILLED IT” float, a feed line, a lasting “YOURS” / “KOWBOY'S” tag on the dead pile, and the reward band's live scoreboard: `KILLS — YOU n · KOWBOY m · FIRST TO 5 LOSES` (the side one kill from losing reads red).
+- **The end:** the FIRST SIDE TO KILL `killLimit` PILES LOSES, immediately. If the piles or the deck run out first, the side with FEWER kills wins and a TIE GOES TO THE PLAYER. Either way it's a completion, never a climb death.
+- **The prize:** a player win pays `prizePurges` forced removal pickers (price 0, the Old Joker purge flow's exact shape); the result card shows the purged cards and his closing line. A loss pays nothing.
+- **No reshuffle** — a re-deal would restart the kill ledger at love-all for coins.
+
+### 3 · Call the Suit [weight 1] — v7.19
+- **Line:** “Well HOWDY, partner! Reckon you can CALL THE SUIT? Not just the colour — the whole dang suit, every single card. Tall order, tall stacks, and the tallest one pays DOUBLE. Saddle up?”
+- **Terms:** “N piles dealt from your deck. Name the EXACT suit of every card until every pile is dead — swipe ▲ for ♥, ▼ for ♦, ◀ for ♠, ▶ for ♣, or just tap the slab. He pays M coins per card in your biggest pile.” (knobs: `mystery.callTheSuit` = piles 4 · payoutMult 2 — an exact-suit call is ~half a colour call's survival, hence one more pile than Red or Black and double the per-card pay)
+- **The game:** Red or Black's exact shape on the SUIT axis — every call names the next card's suit (♠♥♦♣); Jokers/Blanks are never wrong. The rail becomes FOUR suit slabs (▲♥ / ◀♠ / ▶♣ / ▼♦ top to bottom — the slab title teaches the swipe arm; glyphs tint via `CRT.suitColor`, so Colorful Cards applies to the slabs too), and the swipe mapping is UP = ♥, DOWN = ♦, LEFT = ♠, RIGHT = ♣ (red suits vertical, black suits horizontal; an exact-axis diagonal resolves vertical, like the deal's grammar). Cards KEEP the player's Colorful Cards scheme — the game is suit identity, not colour. The last pile dying is a COMPLETION, never a loss; the deck running out with piles alive also completes.
+- **The payout:** `payoutMult` × the LARGEST pile's card count (dead piles keep their cards) lands as coins; his result line is sized to the haul. The reward band reads `PAYOUT N · M× LARGEST PILE`. Reshuffle rides the ordinary ladder, like Red or Black.
 
 ---
 

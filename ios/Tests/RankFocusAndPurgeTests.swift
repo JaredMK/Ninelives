@@ -1,10 +1,12 @@
 import XCTest
 @testable import GameCore
 
-/// v6.98 BATCH — the purge economy re-base (start 3, step +1, every floor 3,
-/// Bulk Rate zeroes the climb) and the Rank Focus bench's LIVE most-held-rank
+/// v6.98 BATCH — the purge economy re-base (ladder opens at the store config's
+/// `removal.price`, climbs by `priceStep`, every floor read from data, Bulk
+/// Rate zeroes the climb) and the Rank Focus bench's LIVE most-held-rank
 /// trigger (recompute mid-deal; the ties and Ace/2 edges live in the Tier-1
-/// scenarios).
+/// scenarios). v7.19: expectations derive from the data knobs — a floor
+/// retune (3 → 5) must not touch this file.
 final class RankFocusAndPurgeTests: XCTestCase {
     let data = GameData.shared
 
@@ -14,53 +16,63 @@ final class RankFocusAndPurgeTests: XCTestCase {
         return c
     }
 
+    private var ladderBase: Double { data.items.store.removal.price }
+    private var ladderStep: Double { data.items.store.removal.priceStep }
+
     // MARK: - Purge economy (items 4–6)
 
-    func testPurgeLadderStartsAtThreeAndClimbsByTwo() {
+    func testPurgeLadderStartsAtBaseAndClimbsByStep() {
         let c = campaign(); _ = c.addCoins(500)
-        XCTAssertEqual(c.removalPrice(), 3, "the ladder opens at 3 (v6.98)")
+        XCTAssertEqual(c.removalPrice(), ladderBase, "the ladder opens at the data base")
         XCTAssertTrue(c.buyRemoval(c.getRunDeck()[0].id))
-        XCTAssertEqual(c.removalPrice(), 5, "one purchase climbs the ladder by 2 (v7.14)")
+        XCTAssertEqual(c.removalPrice(), ladderBase + ladderStep,
+                       "one purchase climbs the ladder by one step")
         XCTAssertTrue(c.buyRemoval(c.getRunDeck()[0].id))
-        XCTAssertEqual(c.removalPrice(), 7, "…and again — base 3 + 2 per purchase")
+        XCTAssertEqual(c.removalPrice(), ladderBase + ladderStep * 2,
+                       "…and again — base + step per purchase")
     }
 
-    func testPurgeCouponFloorIsThree() {
+    func testPurgeCouponFloorIsTheDataMin() {
         let c = campaign(); _ = c.addCoins(500)
         // Climb a few rungs, then bank an oversized Coupon cut: the price
-        // must stop at the Coupon def's `min` — 3 now — never below.
+        // must stop at the Coupon def's `min`, never below.
         for _ in 0..<4 { XCTAssertTrue(c.buyRemoval(c.getRunDeck()[0].id)) }
-        XCTAssertEqual(c.removalPrice(), 11, "base 3 + 2 × 4 purchases (v7.14)")
+        XCTAssertEqual(c.removalPrice(), ladderBase + ladderStep * 4,
+                       "base + step × 4 purchases")
         _ = c.addPurgeDiscount(50)
         let couponMin = data.baseTypes.get("purgeDiscount")?.num("min", 0)
-        XCTAssertEqual(couponMin, 3, "the Coupon's data floor moved to 3")
-        XCTAssertEqual(c.removalPrice(), 3, "an oversized cut floors at the Coupon min (3)")
+        XCTAssertEqual(couponMin, ladderBase, "the Coupon's data floor IS the ladder base")
+        XCTAssertEqual(c.removalPrice(), couponMin,
+                       "an oversized cut floors at the Coupon min")
     }
 
-    func testFlatPurgeFloorIsThree() {
+    func testFlatPurgeFloorMatchesTheLadderBase() {
         // The data knob the on-purchase halve floors at (the campaign check in
         // ItemValidationTests exercises the full buy path against it live).
-        XCTAssertEqual(data.pillarTypes.get("purgeFlatFive")?.num("value", 0), 3,
-                       "Flat Purge halves to a minimum of 3 (v6.98)")
-        XCTAssertTrue(data.pillarTypes.get("purgeFlatFive")?.description.contains("minimum 3") == true,
+        let base = Int(ladderBase)
+        XCTAssertEqual(data.pillarTypes.get("purgeFlatFive")?.num("value", 0), ladderBase,
+                       "Flat Purge's halve floor IS the ladder base")
+        XCTAssertTrue(data.pillarTypes.get("purgeFlatFive")?.description.contains("minimum \(base)") == true,
                       "…and its help text says so")
     }
 
-    func testBulkRateSlowsTheLadderToPlusOne() {
+    func testBulkRateSlowsTheLadderByItsValue() {
         let c = campaign(); _ = c.addCoins(500)
         guard let bulk = data.items.pillars.first(where: { $0.effect == "purgeStepDiscount" }) else {
             return XCTFail("no Bulk Rate in the registry")
         }
+        let cut = bulk.value   // each equipped copy flattens the step by this
         c.setColumnPillar(col: 0, typeId: bulk.id)
-        XCTAssertEqual(c.removalPrice(), 3)
+        XCTAssertEqual(c.removalPrice(), ladderBase)
         for i in 1...3 {
             XCTAssertTrue(c.buyRemoval(c.getRunDeck()[0].id))
-            XCTAssertEqual(c.removalPrice(), Double(3 + i),
-                           "purchase \(i): step 2 − Bulk Rate's 1 = +1 a purge (v7.14)")
+            XCTAssertEqual(c.removalPrice(), ladderBase + (ladderStep - cut) * Double(i),
+                           "purchase \(i): step \(jsNum(ladderStep)) − Bulk Rate's \(jsNum(cut)) a purge")
         }
         // Unequip: the full ladder snaps back (derived pricing, no state).
         c.setColumnPillar(col: 0, typeId: nil)
-        XCTAssertEqual(c.removalPrice(), 9, "unequipped: base 3 + 2 × the 3 removals bought")
+        XCTAssertEqual(c.removalPrice(), ladderBase + ladderStep * 3,
+                       "unequipped: base + step × the 3 removals bought")
     }
 
     // MARK: - The most-held trigger recomputes LIVE (items 11–13)

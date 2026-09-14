@@ -1289,13 +1289,18 @@ public enum ItemArt {
             ".....KDDK.......",
             "......KK........",
             "................"],
+        // Snowball Bury (v7.19 redraw): the bury funnel stays (it IS a bury),
+        // but the accent is now ONE clean cream snowball poised at the
+        // funnel's lip — the old 3px ball with a stray smoke-dither pixel
+        // read as quickBury's lightning at deal scale. Bigger and rimmed so
+        // the pair is told apart at a glance.
         "snowball": [
-            "....KKKKKK..KKK.",
-            "....KCCCCK.KCCCK",
-            "....KKCCKK.KCsCK",
+            "....KKKKKK......",
+            "....KCCCCK..KKK.",
+            "....KKCCKK.KCCCK",
+            ".....KCCK..KCCCK",
             ".....KCCK..KCCCK",
             ".....KCCK...KKK.",
-            ".....KCCK.......",
             ".....KCCK.......",
             "..KKKKCCKKKK....",
             "..KDDDDDDDDK....",
@@ -1305,6 +1310,67 @@ public enum ItemArt {
             "....KDDDDK......",
             ".....KDDK.......",
             "......KK........",
+            "................"],
+        // Snowball Coins: +X coins, X growing per correct landing — three
+        // gold coins ASCENDING in size off a shared baseline (the snowball
+        // growth, told in the coin family's gold). Distinct from extraCoin's
+        // level stack and gainCoin's single ring.
+        "snowballCoins": [
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "...........KKK..",
+            "..........KGGGGK",
+            "......KK..KGKGGK",
+            ".....KGGK.KGGGGK",
+            ".....KGGK.KGGGGK",
+            "..K..KGGK.KGGGGK",
+            ".KGK.KGGK.KGGGGK",
+            "..K...KK...KKK..",
+            "................",
+            "................"],
+        // Network Bury (v7.19): bury under every pile whose top matches the
+        // carrier's suit — an ink WEB (corner nodes linked to a centre hub)
+        // stretched over the bury family's dark pit.
+        "networkBury": [
+            "................",
+            "..KK........KK..",
+            "..KK.K....K.KK..",
+            "....KK.KK.KK....",
+            "......KKKK......",
+            "....KK.KK.KK....",
+            "..KK.K....K.KK..",
+            "..KK........KK..",
+            "..KKKKKKKKKKKK..",
+            "..KDDDDDDDDDDK..",
+            "..KDDDDDDDDDDK..",
+            "...KDDDDDDDDK...",
+            "....KDDDDDDK....",
+            ".....KDDDDK.....",
+            "......KDDK......",
+            ".......KK......."],
+        // Network Coins (v7.19): +1 coin per matching pile — the SAME web,
+        // but its nodes are gold COINS (four corners + the hub), pairing it
+        // with Network Bury while reading as the coin family.
+        "networkCoins": [
+            "................",
+            ".KKK........KKK.",
+            ".KGK........KGK.",
+            ".KKK........KKK.",
+            "....K......K....",
+            ".....K.KK.K.....",
+            "......KGGK......",
+            "......KGGK......",
+            ".....K.KK.K.....",
+            "....K......K....",
+            ".KKK........KKK.",
+            ".KGK........KGK.",
+            ".KKK........KKK.",
+            "................",
+            "................",
             "................"],
         "clubSnob": [
             "....KKKKKK......",
@@ -1340,22 +1406,26 @@ public enum ItemArt {
             ".....KDDK.......",
             "...PP.KK..PP....",
             ".......PP......."],
+        // Donate (v7.19 redraw): "make all pile sizes equal" — three
+        // equal-height bars on a shared baseline (an equalizer parked at
+        // level). It was wearing the bury funnel, which it has nothing to
+        // do with, and read as quickBury's twin.
         "donate": [
-            "....KKKKKK......",
-            "....KCCCCK...K..",
-            "....KKCCKK...KK.",
-            ".....KCCK.KKKKKK",
-            ".....KCCK.KKKKKK",
-            ".....KCCK....KK.",
-            ".....KCCK....K..",
-            "..KKKKCCKKKK....",
-            "..KDDDDDDDDK....",
-            "..KDDDDDDDDK....",
-            "..KDDDDDDDDK....",
-            "...KDDDDDDK.....",
-            "....KDDDDK......",
-            ".....KDDK.......",
-            "......KK........",
+            "................",
+            "................",
+            "................",
+            "..KK...KK...KK..",
+            "..KK...KK...KK..",
+            "..KK...KK...KK..",
+            "..KK...KK...KK..",
+            "..KK...KK...KK..",
+            "..KK...KK...KK..",
+            "..KK...KK...KK..",
+            "..KK...KK...KK..",
+            ".KKKKKKKKKKKKKK.",
+            ".KKKKKKKKKKKKKK.",
+            "................",
+            "................",
             "................"],
         "revealNext": [
             "................",

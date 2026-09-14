@@ -29,6 +29,18 @@ public struct DealPlan {
     /// The mystery node his game came from (-1 for the debug jump: nothing to
     /// clear when it ends).
     public var redOrBlackNodeId: Int?
+    /// v7.19 THE KOWBOY's STANDOFF: this deal is his duel — higher/lower
+    /// calls, alternating turns, first side to `Standoff.killLimit` kills
+    /// loses (Standoff in GameCore). Never both flags at once.
+    public var standoff = false
+    /// The mystery node the duel came from (-1 for the debug jump).
+    public var standoffNodeId: Int?
+    /// v7.19 THE KOWBOY's CALL THE SUIT: this deal is his suit game — exact-
+    /// suit calls, a bare loadout, `payoutMult` × the largest pile pays
+    /// (CallTheSuit in GameCore). Never more than one Kowboy flag at once.
+    public var callTheSuit = false
+    /// The mystery node his game came from (-1 for the debug jump).
+    public var callTheSuitNodeId: Int?
 }
 
 public enum DealPlanner {
@@ -50,6 +62,64 @@ public enum DealPlanner {
     public struct RedOrBlackSpec {
         public var nodeId: Int
         public init(nodeId: Int) { self.nodeId = nodeId }
+    }
+
+    /// v7.19 THE KOWBOY's STANDOFF, as a plan input: only the node it clears.
+    public struct StandoffSpec {
+        public var nodeId: Int
+        public init(nodeId: Int) { self.nodeId = nodeId }
+    }
+
+    /// v7.19 THE KOWBOY's CALL THE SUIT, as a plan input: only the node it
+    /// clears.
+    public struct CallTheSuitSpec {
+        public var nodeId: Int
+        public init(nodeId: Int) { self.nodeId = nodeId }
+    }
+
+    /// CALL THE SUIT's plan (v7.19): the player's WHOLE current deck on the
+    /// game's pile count, no subset, no flat reward — its seed rides its own
+    /// keyed substream so the ordinary deal streams never shift. A reshuffle
+    /// re-mints with the stepped index like any deal.
+    public static func callTheSuitPlan(campaign: CampaignState, spec: CallTheSuitSpec,
+                                       reshuffleIndex: Int, redealCost: Double = redealBaseCost,
+                                       resumeSeed: UInt32? = nil) -> DealPlan {
+        let deck = campaign.getRunDeck()
+        let layout = CallTheSuit.layout()
+        let seed = resumeSeed ?? {
+            let rng = runRng(seed: campaign.runSeed,
+                             [.s("callthesuit"), .n(spec.nodeId), .n(reshuffleIndex)])
+            return UInt32(rng.next() * 4294967296.0)
+        }()
+        return DealPlan(deckForDeal: deck, piles: layout.piles, seed: seed,
+                        nodeId: spec.nodeId, isBoss: false, stage: 0, rating: 0,
+                        flatReward: 0, isAmbush: false, ambushBounty: 0, ambushNodeId: nil,
+                        subsetIds: nil, fullDeckCount: deck.count,
+                        reshuffleIndex: reshuffleIndex, redealCost: redealCost,
+                        callTheSuit: true, callTheSuitNodeId: spec.nodeId)
+    }
+
+    /// THE STANDOFF's plan (v7.19): the player's WHOLE current deck on the
+    /// duel's pile count, no subset, no flat reward — its seed rides its own
+    /// keyed substream so the ordinary deal streams never shift. A reshuffle
+    /// re-mints with the stepped index like any deal.
+    public static func standoffPlan(campaign: CampaignState, spec: StandoffSpec,
+                                    reshuffleIndex: Int, redealCost: Double = redealBaseCost,
+                                    resumeSeed: UInt32? = nil) -> DealPlan {
+        let deck = campaign.getRunDeck()
+        let layout = Standoff.layout()
+        let seed = resumeSeed ?? {
+            let rng = runRng(seed: campaign.runSeed,
+                             [.s("standoff"), .n(spec.nodeId), .n(reshuffleIndex)])
+            return UInt32(rng.next() * 4294967296.0)
+        }()
+        return DealPlan(deckForDeal: deck, piles: layout.piles, seed: seed,
+                        nodeId: spec.nodeId, isBoss: false, stage: 0, rating: 0,
+                        flatReward: 0, isAmbush: false, ambushBounty: 0, ambushNodeId: nil,
+                        subsetIds: nil, fullDeckCount: deck.count,
+                        reshuffleIndex: reshuffleIndex, redealCost: redealCost,
+                        redOrBlack: false, redOrBlackNodeId: nil,
+                        standoff: true, standoffNodeId: spec.nodeId)
     }
 
     /// RED OR BLACK's plan (v7.18): the player's WHOLE current deck on the
@@ -80,11 +150,21 @@ public enum DealPlanner {
                             reshuffleIndex: Int, redealCost: Double = redealBaseCost,
                             ambush: AmbushSpec? = nil,
                             redOrBlack: RedOrBlackSpec? = nil,
+                            standoff: StandoffSpec? = nil,
+                            callTheSuit: CallTheSuitSpec? = nil,
                             resumeSeed: UInt32? = nil, resumeSubsetIds: [Int]? = nil,
                             resumePiles: Int? = nil) -> DealPlan {
         if let spec = redOrBlack {
             return redOrBlackPlan(campaign: campaign, spec: spec, reshuffleIndex: reshuffleIndex,
                                   redealCost: redealCost, resumeSeed: resumeSeed)
+        }
+        if let spec = standoff {
+            return standoffPlan(campaign: campaign, spec: spec, reshuffleIndex: reshuffleIndex,
+                                redealCost: redealCost, resumeSeed: resumeSeed)
+        }
+        if let spec = callTheSuit {
+            return callTheSuitPlan(campaign: campaign, spec: spec, reshuffleIndex: reshuffleIndex,
+                                   redealCost: redealCost, resumeSeed: resumeSeed)
         }
         let node = campaign.currentNode()
         let isBoss = node?.type == "boss"

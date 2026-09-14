@@ -53,6 +53,8 @@ enum OldJokerCopy {
             return "Anything worth having is worth having twice."
         case .jokerForPillars:
             return "All them flags you're flying. Give me the lot and I'll deal you a star."
+        case .stripStickers:
+            return "Every mark you're carrying has a price. I pay the same for the ones that bite."
         }
     }
 
@@ -81,6 +83,7 @@ enum OldJokerCopy {
             return paid > 0 ? "The Drink, Repaid" : "About That Drink"
         case .duplicate: return "The Duplicate"
         case .jokerForPillars: return "A Star for Your Flags"
+        case .stripStickers: return "The Strip"
         }
     }
 
@@ -147,6 +150,11 @@ enum OldJokerCopy {
             return "Copy any card, stickers and all, to swap into your deck. The copy will contain a curse though."
         case .jokerForPillars:
             return "Lose your pillars and gain a Joker"
+        case .stripStickers(let stickers, let curses, let coins):
+            let per = GameData.shared.items.oldJoker.int("stripStickers", "perSticker", 3)
+            return curses > 0
+                ? "He strips every sticker from your deck — the \(curses) curse\(curses == 1 ? "" : "s") too — at \(per) coins apiece. \(stickers) stickers: +\(coins) coins."
+                : "He strips every sticker from your deck at \(per) coins apiece. \(stickers) stickers: +\(coins) coins."
         }
     }
 
@@ -201,6 +209,8 @@ enum OldJokerCopy {
         case .ride, .cut, .marker, .twoDoors, .insurance, .collect,
              .purgeReset, .eights, .thirsty, .thirstReturn:
             break       // these trade in cards, coins and routes, not named items
+        case .stripStickers:
+            break       // every sticker goes — there is no ONE item to name
         case .jokerForPillars:
             break       // drawn as a compare row, never as a text key
         }
@@ -369,6 +379,10 @@ enum OldJokerCopy {
             out.append(.init(label: "TAKE THE JOKER",
                              detail: "Lose your pillars",
                              role: .cta, choice: .accept))
+        case .stripStickers(let stickers, _, let coins):
+            out.append(.init(label: "STRIP THEM ALL",
+                             detail: "\(stickers) sticker\(stickers == 1 ? "" : "s") · +\(coins) coins",
+                             role: .gold, choice: .accept))
         }
         out.append(.init(label: "WALK AWAY", detail: nil, role: .plain, choice: .decline))
         return out

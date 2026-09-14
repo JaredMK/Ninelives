@@ -270,6 +270,23 @@ extension CampaignState {
             r.cards = findById(jid).map { [$0] } ?? []   // the star, in the result container
             return r
 
+        // ── 19. THE STRIP ────────────────────────────────────────────────────
+        // Every sticker on every card, curses included, at a per-sticker
+        // price. The counts are re-read LIVE (the purgeReset idiom: the offer
+        // carries them for display, the resolve never trusts a stale quote).
+        case .stripStickers:
+            let (total, cursed) = stripEveryStickerFromDeck()
+            guard total > 0 else { return nil }   // a stale offer on a bare deck
+            let paid = total * cfg.int("stripStickers", "perSticker", 3)
+            _ = earnCoins(paid)
+            let plain = total - cursed
+            return OldJoker.Result(
+                key: "stripStickers", headline: "Stripped clean",
+                detail: cursed > 0
+                    ? "\(total) stickers off your deck — \(plain) yours, \(cursed) curses. +\(paid) coins."
+                    : "\(total) sticker\(total == 1 ? "" : "s") off your deck. +\(paid) coins.",
+                coins: paid, good: true)
+
         // ── 17. THE DUPLICATE ────────────────────────────────────────────────
         // The copy is made by the UI's pickers (choose a card, then choose the
         // card it replaces); resolve only agrees to it.

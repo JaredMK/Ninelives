@@ -29,6 +29,9 @@ public final class DealScene: SKScene {
     private var higherButton: PixelButton!
     private var sameButton: PixelButton!
     private var lowerButton: PixelButton!
+    /// CALL THE SUIT (v7.19): the rail's FOURTH slab (▶♣) — only ever visible
+    /// in his suit game, where the other three re-style to ▲♥ / ◀♠ / ▼♦.
+    private var clubsButton: PixelButton!
     private var reshuffleButton: PixelButton!
     private var menuButton: PixelButton!
     /// The FAN chip's own face/icon/label covers (the web's quiet recessed
@@ -40,7 +43,7 @@ public final class DealScene: SKScene {
     private var fanIcon: SKSpriteNode?
     private var fanCaption: SKSpriteNode?
     private var buttons: [PixelButton] {
-        var b = [fanButton!, higherButton!, sameButton!, lowerButton!, reshuffleButton!]
+        var b = [fanButton!, higherButton!, sameButton!, lowerButton!, clubsButton!, reshuffleButton!]
         if showsMenuButton { b.append(menuButton) }
         return b
     }
@@ -84,7 +87,32 @@ public final class DealScene: SKScene {
     /// face) where ▲ sits and BLACK (ink face) where ▼ sits, the Same slab
     /// gone. Set by the controller before the board builds; the rail
     /// restyles on the next layout pass (buildBoard calls it).
-    public var colorCall = false { didSet { if colorCall != oldValue { styleRail() } } }
+    /// v7.19: the flag also forces every card face the scene shows (board
+    /// tops, the fan, the deck peek, flying cards) into the CLASSIC red/black
+    /// scheme — the game IS the colour call, so Colorful Cards' blue ♦ /
+    /// green ♣ would silently break it. Per-face, never the global setting.
+    public var colorCall = false {
+        didSet {
+            if colorCall != oldValue { styleRail() }
+            deckPanel.standardSuits = colorCall
+            piles.forEach { $0.standardSuits = colorCall }
+        }
+    }
+    /// THE STANDOFF (v7.19): the duel has no Same — the slab hides (same
+    /// visual rule as a colour deal, but the rail keeps its ▲/▼ look and the
+    /// cards keep the player's Colorful Cards scheme: suits don't matter in
+    /// a higher/lower duel).
+    public var sameHidden = false {
+        didSet { if sameHidden != oldValue { styleRail() } }
+    }
+    /// CALL THE SUIT (v7.19): the guess rail is FOUR suit slabs — ▲♥ / ◀♠ /
+    /// ▶♣ / ▼♦ top to bottom, each glyph tinted by CRT.suitColor so Colorful
+    /// Cards applies to the rail too (the game is suit IDENTITY — unlike a
+    /// colour deal, nothing re-bakes to the classic scheme). The slab title
+    /// carries its swipe arm, so the mapping is taught on screen.
+    public var suitCall = false {
+        didSet { if suitCall != oldValue { styleRail() } }
+    }
     /// Pile centres in scene space — the web layer and hit-testing read these.
     private var pileCenters: [Int: CGPoint] = [:]
     private var boardRect: CGRect = .zero
@@ -134,11 +162,16 @@ public final class DealScene: SKScene {
         higherButton = PixelButton(id: "higher", title: "▲", size: CGSize(width: railW, height: 118), role: .plain, fontSize: 22)
         sameButton = PixelButton(id: "same", title: "＝", size: CGSize(width: railW, height: 118), role: .ctaOutline, fontSize: 22)
         lowerButton = PixelButton(id: "lower", title: "▼", size: CGSize(width: railW, height: 118), role: .plain, fontSize: 22)
+        // CALL THE SUIT (v7.19): the fourth slab exists only for his suit game
+        // — hidden (and unhittable) in every other mode.
+        clubsButton = PixelButton(id: "clubs", title: "♣", size: CGSize(width: railW, height: 118), role: .plain, fontSize: 22)
+        clubsButton.isHidden = true
+        clubsButton.alpha = 0
         reshuffleButton = PixelButton(id: "reshuffle", title: "↺ RESHUFFLE", size: CGSize(width: 210, height: 38), role: .plain, fontSize: 16)
         menuButton = PixelButton(id: "menu", title: "≡", size: CGSize(width: 34, height: 28), role: .plain, fontSize: 16)
         menuButton.isHidden = !showsMenuButton
         menuButton.zPosition = Layer.chrome + 1   // above the baked top-bar content
-        [fanButton, higherButton, sameButton, lowerButton, reshuffleButton, menuButton].forEach { addChild($0) }
+        [fanButton, higherButton, sameButton, lowerButton, clubsButton, reshuffleButton, menuButton].forEach { addChild($0) }
         buildFanChip()
 
         helpPanel.zPosition = Layer.overlay
@@ -231,15 +264,19 @@ public final class DealScene: SKScene {
         let bottomLimit = boardBottom - 8
         let railSpan = (y - 6) - bottomLimit
         // RED OR BLACK (v7.18): two slabs share the rail; the Same slab hides.
-        let slabs: CGFloat = colorCall ? 2 : 3
+        // THE STANDOFF (v7.19) does the same — the duel has no Same.
+        // CALL THE SUIT (v7.19): FOUR suit slabs share the rail.
+        let slabs: CGFloat = suitCall ? 4 : (colorCall || sameHidden) ? 2 : 3
         let slabH = max(88, (railSpan - fanButton.frameSize.height - 26) / slabs)
         higherButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         sameButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         lowerButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
+        clubsButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         var ry = y - 6
         fanButton.position = CGPoint(x: railX, y: ry); ry -= fanButton.frameSize.height + 8
         higherButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6
-        if !colorCall { sameButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6 }
+        if suitCall || (!colorCall && !sameHidden) { sameButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6 }
+        if suitCall { clubsButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6 }
         lowerButton.position = CGPoint(x: railX, y: ry)
         styleRail()
 
@@ -433,11 +470,14 @@ public final class DealScene: SKScene {
         pillarPlaques.forEach { $0.removeFromParent() }; pillarPlaques.removeAll()
         basePlaques.forEach { $0.removeFromParent() }; basePlaques.removeAll()
         pillarBadges.removeAll(); baseBadges.removeAll()   // died with their plaques
+        standoffKillTags.values.forEach { $0.removeFromParent() }   // v7.19
+        standoffKillTags.removeAll()
 
         cardScale = DealScene.pickScale(cols: columnSizes, in: boardRect,
                                         bands: pillarBand + baseBand)
         for i in 0..<pileCount {
             let p = PileNode(index: i, scale: cardScale)
+            p.standardSuits = colorCall   // v7.19: colorCall was set before these piles existed
             boardLayer.addChild(p)
             piles.append(p)
         }
@@ -729,17 +769,41 @@ public final class DealScene: SKScene {
     public func syncDeckPeek(_ card: LiveCard?) { deckPanel.syncPeek(card) }
 
     /// The rail's faces for the current mode: ▲ ＝ ▼ for a deal; RED / BLACK
-    /// (suit-red / ink faces, the Same slab hidden) for the Kowboy's game.
+    /// (suit-red / ink faces, the Same slab hidden) for the Kowboy's colour
+    /// game; the four suits (glyph tinted via CRT.suitColor, the swipe arm in
+    /// the title) for CALL THE SUIT (v7.19).
     private func styleRail() {
-        guard let higherButton, let sameButton, let lowerButton else { return }
-        if colorCall {
+        guard let higherButton, let sameButton, let lowerButton, let clubsButton else { return }
+        if suitCall {
+            // The slab order IS the swipe grammar: ▲ top, ▼ bottom, the
+            // sideways pair between them. Glyphs self-tint ♥/♦ through
+            // PixelGlyph; the override carries CRT.suitColor so ♠/♣ (and the
+            // Colorful Cards scheme) land on the slabs too.
+            higherButton.setTitle("▲ ♥"); higherButton.setRole(.plain)
+            higherButton.titleColorOverride = CRT.suitColor("♥")
+            sameButton.setTitle("◀ ♠"); sameButton.setRole(.plain)
+            sameButton.titleColorOverride = CRT.suitColor("♠")
+            clubsButton.setTitle("▶ ♣"); clubsButton.setRole(.plain)
+            clubsButton.titleColorOverride = CRT.suitColor("♣")
+            lowerButton.setTitle("▼ ♦"); lowerButton.setRole(.plain)
+            lowerButton.titleColorOverride = CRT.suitColor("♦")
+            sameButton.isHidden = false; sameButton.alpha = 1
+            clubsButton.isHidden = false; clubsButton.alpha = 1
+        } else if colorCall {
             higherButton.setTitle("RED"); higherButton.setRole(.danger)
             lowerButton.setTitle("BLACK"); lowerButton.setRole(.ink)
             sameButton.isHidden = true; sameButton.alpha = 0
+            clubsButton.isHidden = true; clubsButton.alpha = 0
         } else {
             higherButton.setTitle("▲"); higherButton.setRole(.plain)
             lowerButton.setTitle("▼"); lowerButton.setRole(.plain)
-            sameButton.isHidden = false; sameButton.alpha = 1
+            // THE STANDOFF (v7.19): the ▲/▼ slabs keep their ordinary look;
+            // only the Same slab is out of the duel.
+            sameButton.isHidden = sameHidden; sameButton.alpha = sameHidden ? 0 : 1
+            clubsButton.isHidden = true; clubsButton.alpha = 0
+        }
+        if !suitCall {
+            [higherButton, sameButton, lowerButton, clubsButton].forEach { $0.titleColorOverride = nil }
         }
         railSwipeRoles = nil
     }
@@ -747,6 +811,32 @@ public final class DealScene: SKScene {
     /// RED OR BLACK (v7.18): the reward band shows the game's one figure.
     public func syncRewardRedOrBlack(largest: Int) {
         rewardLine.syncRedOrBlack(largest: largest, width: size.width)
+    }
+
+    /// THE STANDOFF (v7.19): the reward band shows the kill ledger.
+    public func syncRewardStandoff(player: Int, kowboy: Int, limit: Int) {
+        rewardLine.syncStandoff(player: player, kowboy: kowboy, limit: limit, width: size.width)
+    }
+
+    /// CALL THE SUIT (v7.19): the reward band shows the game's one figure —
+    /// the multiplier × the largest pile so far.
+    public func syncRewardCallTheSuit(payout: Int, mult: Int) {
+        rewardLine.syncCallTheSuit(payout: payout, mult: mult, width: size.width)
+    }
+
+    /// THE STANDOFF's lasting kill attribution (v7.19): a small tag pinned
+    /// under the pile that just died, naming WHOSE call did it — it stays up
+    /// for the rest of the duel (buildBoard clears the set).
+    private var standoffKillTags: [Int: SKNode] = [:]
+    public func markStandoffKill(at pile: Int, kowboy: Bool) {
+        guard standoffKillTags[pile] == nil, let c = pileCenters[pile] else { return }
+        let tag = PixelTexture.label(kowboy ? "KOWBOY'S" : "YOURS",
+                                     size: 12,
+                                     color: kowboy ? CRT.gold : CRT.cardFace)
+        tag.position = CGPoint(x: c.x, y: c.y - cardScale.size.height / 2 - 12)
+        tag.zPosition = Layer.chrome
+        boardLayer.addChild(tag)
+        standoffKillTags[pile] = tag
     }
 
     public func syncReward(base: Double, bonus: Double, alive: Int, minAlive: Int) {
@@ -777,15 +867,21 @@ public final class DealScene: SKScene {
         // CALL BLOCKS (Mute / Higher Block / Lower Block, v7.14): a blocked
         // rail goes dark AND carries a red slash chip, so a dead button reads
         // as "blocked here", not "can't guess".
-        let rails: [(call: Guess, button: PixelButton)] = colorCall
+        let rails: [(call: Guess, button: PixelButton)] = suitCall
+            // v7.19: the four suits — the slab order IS the swipe grammar.
+            ? [(.hearts, higherButton), (.spades, sameButton), (.clubs, clubsButton), (.diamonds, lowerButton)]
+            : colorCall
             ? [(.red, higherButton), (.black, lowerButton)]
+            : sameHidden
+            ? [(.higher, higherButton), (.lower, lowerButton)]   // v7.19: the duel
             : [(.higher, higherButton), (.same, sameButton), (.lower, lowerButton)]
         for rail in rails {
             let off = blocked.contains(rail.call)
             rail.button.setEnabled(canGuess && !off)
             setBlockChip(rail.call, on: off, button: rail.button)
         }
-        if colorCall { sameButton.setEnabled(false) }
+        if colorCall || sameHidden { sameButton.setEnabled(false) }
+        if !suitCall { clubsButton.setEnabled(false) }   // hidden outside his suit game
         // Web parity (renderReshuffleBtn): an unaffordable reshuffle stays
         // VISIBLE with its price, disabled — it never hides for poverty.
         reshuffleButton.isHidden = !showReshuffle
@@ -1319,9 +1415,16 @@ public final class DealScene: SKScene {
     public func showSwipeDirection(_ dir: Guess?) {
         guard let dir else { clearSwipeDirection(); return }
         // RED OR BLACK (v7.18): the armed colour slab lights phosphor, the
-        // other dims — the same rail grammar, two slabs.
-        let armed: [(PixelButton, Guess, PixelButton.Role)] = colorCall
+        // other dims — the same rail grammar, two slabs. THE STANDOFF (v7.19)
+        // arms only ▲/▼ the same way (no Same in the duel). CALL THE SUIT
+        // (v7.19) arms the armed SUIT's slab out of the four.
+        let armed: [(PixelButton, Guess, PixelButton.Role)] = suitCall
+            ? [(higherButton!, .hearts, .cta), (sameButton!, .spades, .cta),
+               (clubsButton!, .clubs, .cta), (lowerButton!, .diamonds, .cta)]
+            : colorCall
             ? [(higherButton!, .red, .cta), (lowerButton!, .black, .cta)]
+            : sameHidden
+            ? [(higherButton!, .higher, .cta), (lowerButton!, .lower, .cta)]
             : [(higherButton!, .higher, .cta),
                (sameButton!, .same, .gold),
                (lowerButton!, .lower, .danger)]
@@ -1338,9 +1441,10 @@ public final class DealScene: SKScene {
 
     public func clearSwipeDirection() {
         buttons.forEach { $0.alpha = 1 }
-        if colorCall { sameButton?.alpha = 0 }
+        if colorCall || sameHidden { sameButton?.alpha = 0 }
+        if !suitCall { clubsButton?.alpha = 0 }
         if let saved = railSwipeRoles {
-            for b in [higherButton!, sameButton!, lowerButton!] {
+            for b in [higherButton!, sameButton!, lowerButton!, clubsButton!] {
                 if let r = saved[ObjectIdentifier(b)] { b.setRole(r) }
             }
             railSwipeRoles = nil
@@ -1932,6 +2036,8 @@ public final class DealScene: SKScene {
                         counters: LiveCard? = nil, duration: TimeInterval? = nil,
                         onArrive: @escaping () -> Void) {
         guard !reduceMotion, let to = pileCenters[pile] else { onArrive(); return }
+        var face = face
+        face.standardColors = colorCall   // v7.19: the Kowboy's cards fly classic-coloured
         let clone = BoardFX.faceUpCard(face, scale: cardScale)
         if !stickers.isEmpty, let cardNode = clone as? CardNode {
             let chips = SKNode()
@@ -1963,6 +2069,8 @@ public final class DealScene: SKScene {
     public func flyToDeck(face: CardArt.Face?, from pile: Int, delay: TimeInterval = 0,
                           onArrive: (() -> Void)? = nil) {
         guard !reduceMotion, let from = pileCenters[pile] else { onArrive?(); return }
+        var face = face
+        face?.standardColors = colorCall   // v7.19: classic colours in his game
         let clone = face.map { BoardFX.faceUpCard($0, scale: cardScale) }
             ?? BoardFX.faceDownCard(scale: cardScale, deckId: deckId)
         clone.alpha = 0

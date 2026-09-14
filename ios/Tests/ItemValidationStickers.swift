@@ -499,6 +499,59 @@ enum IVStickers {
                         }),
                    killConverts(def)]
 
+        case "networkBury":
+            // v7.19 — the multi-pile Quick Bury: buries 1 under EACH alive
+            // pile whose top matches the carrier's suit, its OWN included
+            // (post-landing the top IS the carrier). NOT landingFamily: its
+            // two-card deck can't feed two burials — the trigger needs a
+            // deeper deck.
+            return [
+                IV.Scenario("trigger", allowed: [.guesses, .deck, .board],
+                    build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♠"), IV.spec(3, 6, "♥")],
+                                       deckOrder: [IV.spec(50, 9, "♠", [def.id]), IV.spec(51, 2),
+                                                   IV.spec(52, 3), IV.spec(53, 4)]) },
+                    fire: { $0.guess(0, .higher) },
+                    expect: { e, f, c in
+                        XCTAssertEqual(e.board.piles[0].cards.count, f.pileCounts[0] + 2,
+                                       "\(c): the landing + 1 buried under its own pile")
+                        XCTAssertEqual(e.board.piles[1].cards.count, f.pileCounts[1] + 1,
+                                       "\(c): the matching ♠ pile got its burial")
+                        XCTAssertEqual(e.board.piles[2].cards.count, f.pileCounts[2],
+                                       "\(c): the ♥ pile does not match")
+                    }),
+                IV.Scenario("edge-lastCard", allowed: [.guesses, .deck, .board],
+                    build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♠"), IV.spec(3, 6, "♥")],
+                                       deckOrder: [IV.spec(50, 9, "♠", [def.id])]) },
+                    fire: { $0.guess(0, .higher) },
+                    expect: { e, f, c in
+                        XCTAssertEqual(e.board.piles[0].cards.count, f.pileCounts[0] + 1,
+                                       "\(c): an empty deck buries nothing, the landing is fine")
+                        XCTAssertEqual(e.board.piles[1].cards.count, f.pileCounts[1], "\(c)")
+                    }, skipSnapshot: true),
+                IV.Scenario("mustNotFire", allowed: [.guesses, .deck, .board],
+                    build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♠"), IV.spec(3, 6, "♥")],
+                                       deckOrder: [IV.spec(50, 9, "♠"), IV.spec(51, 2)]) },
+                    fire: { $0.guess(0, .higher) },
+                    expect: { e, f, c in
+                        XCTAssertEqual(e.board.piles[0].cards.count, f.pileCounts[0] + 1, "\(c): just the landing")
+                        XCTAssertEqual(e.board.piles[1].cards.count, f.pileCounts[1], "\(c)")
+                    }),
+            ]
+
+        case "networkCoins":
+            // v7.19 — the multi-pile Bonus Coin: +1 per alive pile whose top
+            // matches the carrier's suit, its OWN included.
+            return landingFamily(def,
+                boardTops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♠"), IV.spec(3, 6, "♥")],
+                allowed: .coins,
+                expect: { e, f, c in
+                    XCTAssertEqual(e.run.bonusCoins, f.bonusCoins + 2,
+                                   "\(c): +1 for its own pile + 1 for the other ♠ top")
+                },
+                expectNoFire: { e, f, c in
+                    XCTAssertEqual(e.run.bonusCoins, f.bonusCoins, "\(c): no sticker, no coins")
+                })
+
         case "snowball":
             // v7.07: un-retired on the PER-CARD model (X = this card's correct
             // landings; a wrong placement resets it) + the kill→curse rule.

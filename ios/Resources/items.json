@@ -52,7 +52,7 @@
       "id": "removal",
       "label": "Purge",
       "icon": "∅",
-      "price": 3,
+      "price": 5,
       "priceStep": 2,
       "description": "Permanently purge a card from your deck — the price climbs each use"
     },
@@ -562,7 +562,27 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "[[peek|Peek]]\n[[cursable]]"
+      "description": "Each time this card lands → [[peek|peek]] the next card\n[[cursable]]"
+    },
+    {
+      "id": "networkBury",
+      "label": "Network Bury",
+      "icon": "🕸️",
+      "kind": "behavior",
+      "behavior": "networkBury",
+      "tier": "uncommon",
+      "price": 4,
+      "description": "[[bury|Bury]] 1 card under each pile whose top card matches this card's suit"
+    },
+    {
+      "id": "networkCoins",
+      "label": "Network Coins",
+      "icon": "📡",
+      "kind": "behavior",
+      "behavior": "networkCoins",
+      "tier": "uncommon",
+      "price": 4,
+      "description": "+1 coin per pile whose top card matches this card's suit"
     },
     {
       "id": "looseChange",
@@ -1957,11 +1977,11 @@
       "icon": "✋",
       "kind": "meta",
       "effect": "purgeHalve",
-      "value": 3,
+      "value": 5,
       "payoutPurge": "price",
       "tier": "uncommon",
       "price": 6,
-      "description": "On purchase → halve the store's [[purge|Purge]] price (minimum 3)\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price"
+      "description": "On purchase → halve the store's [[purge|Purge]] price (minimum 5)\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price"
     },
     {
       "id": "firstFree",
@@ -2435,10 +2455,10 @@
       "kind": "active",
       "effect": "purgeDiscount",
       "perDiamond": 1,
-      "min": 3,
+      "min": 5,
       "tier": "uncommon",
       "price": 6,
-      "description": "−1 to the store's [[purge|Purge]] price per ♦-topped pile in this column (minimum 3)"
+      "description": "−1 to the store's [[purge|Purge]] price per ♦-topped pile in this column (minimum 5)"
     },
     {
       "id": "bonusResetPeek",
@@ -2517,7 +2537,7 @@
       "effect": "chorus",
       "tier": "uncommon",
       "price": 6,
-      "description": "Set every top card in this column to {rank}"
+      "description": "Set every top card in this column to the most common card rank ({rank})"
     },
     {
       "id": "missingRankDig",
@@ -2739,7 +2759,9 @@
       "giftCard": 5,
       "mammaLie": 4,
       "twoGame": 5,
-      "redOrBlack": 1
+      "redOrBlack": 1,
+      "standoff": 1,
+      "callTheSuit": 1
     },
     "coinRangeByStage": [
       [
@@ -2766,6 +2788,17 @@
     },
     "redOrBlack": {
       "piles": 3
+    },
+    "standoff": {
+      "piles": 9,
+      "killLimit": 5,
+      "prizePurges": 3,
+      "aiBestPile": 0.9,
+      "aiCorrectCall": 0.9
+    },
+    "callTheSuit": {
+      "piles": 4,
+      "payoutMult": 2
     }
   },
   "oldJoker": {
@@ -2785,7 +2818,8 @@
       "eights": 6,
       "thirsty": 10,
       "duplicate": 9,
-      "jokerForPillars": 7
+      "jokerForPillars": 7,
+      "stripStickers": 8
     },
     "buyout": {
       "lowMin": 1,
@@ -2868,7 +2902,10 @@
       "charity": 3
     },
     "duplicate": {},
-    "jokerForPillars": {}
+    "jokerForPillars": {},
+    "stripStickers": {
+      "perSticker": 3
+    }
   },
   "economy": {
     "dealPayouts": [

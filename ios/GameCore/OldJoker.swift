@@ -62,6 +62,10 @@ public enum OldJoker {
         /// EVERY equipped Pillar leaves; a ★ Joker joins the deck. Only
         /// offered with at least one Pillar up and joker-cap room.
         case jokerForPillars(pillars: [Holding])
+        /// He strips EVERY sticker from EVERY card in the deck — curses
+        /// included — and pays `coins` for the lot (`stickers` of them,
+        /// `curses` of those cursed). Only offered on a stickered deck.
+        case stripStickers(stickers: Int, curses: Int, coins: Int)
 
         /// The stable key used for weights, telemetry and the UI's art/copy.
         public var key: String {
@@ -84,6 +88,7 @@ public enum OldJoker {
             case .thirstReturn: return "thirstReturn"
             case .duplicate: return "duplicate"
             case .jokerForPillars: return "jokerForPillars"
+            case .stripStickers: return "stripStickers"
             }
         }
     }
@@ -412,8 +417,9 @@ extension CampaignState {
             guard now > base else { return nil }
             // He HALVES what it costs today — an odd price rounds UP (9 → 5),
             // matching applyPurgeHalving's target — and the ladder gets
-            // steeper for it.
-            return .purgeReset(from: now, to: max(1, (now + 1) / 2), cost: cfg.int("purgeReset", "cost", 0))
+            // steeper for it. v7.19: the quote floors at the ladder BASE too,
+            // so a price one step up isn't "halved" below the data floor.
+            return .purgeReset(from: now, to: max(base, (now + 1) / 2), cost: cfg.int("purgeReset", "cost", 0))
 
         case "eights":
             let affected = eightsAffectedCount()
@@ -440,6 +446,16 @@ extension CampaignState {
             // only needs room under the cap.
             guard !pillars.isEmpty, jokersHeld() < jokerCapFor() else { return nil }
             return .jokerForPillars(pillars: pillars)
+
+        case "stripStickers":
+            // EVERY sticker on every owned card, curses included — he takes
+            // those too and pays the same per sticker. The counts ride the
+            // offer so the UI quotes the exact haul without re-reading.
+            let tally = deckStickerTally()
+            guard tally.total > 0 else { return nil }
+            let per = cfg.int("stripStickers", "perSticker", 3)
+            return .stripStickers(stickers: tally.total, curses: tally.curses,
+                                  coins: tally.total * per)
 
         default:
             return nil
@@ -532,6 +548,19 @@ extension CampaignState {
         return getRunDeck().filter { !$0.joker && !$0.blank && from.contains($0.currentRank) && $0.currentRank != to }.count
     }
 
+    /// THE STRIP's tally (v7.19): every sticker on every OWNED card, with the
+    /// cursed ones counted separately (he takes those too, at the same price).
+    public func deckStickerTally() -> (total: Int, curses: Int) {
+        var total = 0, curses = 0
+        for card in getRunDeck() {
+            for s in card.stickers {
+                total += 1
+                if data.stickerTypes.get(s.type)?.cursed == true { curses += 1 }
+            }
+        }
+        return (total, curses)
+    }
+
 }
 
 extension OldJoker {
@@ -577,6 +606,9 @@ extension OldJoker {
             case "jokerForPillars":
                 return holdings.contains { $0.kind == .pillar }
                     && c.jokersHeld() < c.jokerCapFor()
+            // Only on a deck actually carrying stickers — curses count too
+            // (the cleanse is part of the offer).
+            case "stripStickers": return c.deckStickerTally().total > 0
             default:          return false
             }
         }

@@ -17,6 +17,9 @@ public final class PileFanOverlayView: UIView {
     public var onDismiss: (() -> Void)?
 
     private let cards: [LiveCard]   // TOP first
+    /// v7.19 RED OR BLACK: the fan bakes its faces in the classic red/black
+    /// scheme — the Kowboy's game IS the colour call.
+    private let standardColors: Bool
     private let scrim = UIControl()
     private let panel = PixelPanelView(face: CRT.feltMid, border: CRT.ink)
     private let titleLabel: UILabel
@@ -43,8 +46,9 @@ public final class PileFanOverlayView: UIView {
 
     /// `stackOrder` is the pile's own storage order (bottom…top, same as the
     /// web's `pile.cards`); the fan shows TOP first, so it's reversed here.
-    public init(pileIndex: Int, stackOrder: [LiveCard]) {
+    public init(pileIndex: Int, stackOrder: [LiveCard], standardColors: Bool = false) {
         self.cards = stackOrder.reversed()
+        self.standardColors = standardColors
         let n = stackOrder.count
         self.titleLabel = CRTKit.label("PILE \(pileIndex + 1) · \(n) CARD\(n == 1 ? "" : "S")",
                                        size: 14, color: CRT.phosphor, display: true, glow: true)
@@ -118,7 +122,8 @@ public final class PileFanOverlayView: UIView {
             // the hand-placed chip views this fan used until v6.80 carried
             // the same negative-zPosition trap the deck view did (chips 2…4
             // sank beneath the card face; see CardComposite's header).
-            let iv = UIImageView(image: CardComposite.image(c, scale: .three))
+            let iv = UIImageView(image: CardComposite.image(c, scale: .three,
+                                                            standardColors: standardColors))
             let artH = iv.image?.size.height ?? 104   // 100 + the baked 4px shadow
             iv.layer.magnificationFilter = .nearest
             iv.contentMode = .scaleAspectFit

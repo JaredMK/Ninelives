@@ -169,6 +169,7 @@ const OUTCOMES = {
 
   // Bury — shrinks the remaining deck mid-deal.
   quickBury: ["Bury", [], "on landing; curse on kill"], snowball: ["Bury", [], "per-card growth; curse on kill"],
+  networkBury: ["Bury", [], "under every suit-matching top (v7.19)"],
   rankBury: ["Bury", [], "on the locked rank"],
   clubSnob: ["Bury", [], "on ♣ contact"], clubRoots: ["Bury", [], "per rank-matching top"],
   clubTribute: ["Bury", [], "sticker-free ♣"], streakTribute: ["Bury", [], "streak-gated"],
@@ -206,6 +207,7 @@ const OUTCOMES = {
 
   // Coin Gain.
   extraCoin: ["Coin Gain", [], "deal-end payout"], streakCoin: ["Coin Gain", [], "streak-grown"], gainCoin: ["Coin Gain", [], "flat +1; curse on kill"], snowballCoins: ["Coin Gain", [], "per-card growth; curse on kill"],
+  networkCoins: ["Coin Gain", [], "per suit-matching top (v7.19)"],
   deathBounty: ["Coin Gain", [], "on a kill"], collector: ["Coin Gain", [], "per other sticker"],
   compound: ["Coin Gain", [], "streak-grown"], looseChange: ["Coin Gain", [], "random"],
   deepPockets: ["Coin Gain", [], "per deck card left"], heartSnob: ["Coin Gain", [], "on ♥ contact"],

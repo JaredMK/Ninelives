@@ -60,6 +60,25 @@ public struct StoreConfig: Sendable {
 
 public struct AmbushConfig: Sendable { public let cards: Double, piles: Double, bounty: Double }
 
+/// v7.19 THE STANDOFF (`mystery.standoff`): the Kowboy's alternating-turns
+/// duel. `killLimit` kills LOSES; `aiBestPile`/`aiCorrectCall` are his two
+/// odds knobs (1 − each = how often he goes rogue).
+public struct StandoffConfig: Sendable {
+    public let piles: Int
+    public let killLimit: Int
+    public let prizePurges: Int
+    public let aiBestPile: Double
+    public let aiCorrectCall: Double
+}
+
+/// v7.19 CALL THE SUIT (`mystery.callTheSuit`): the Kowboy's third game —
+/// Red or Black's shape on the suit axis. `payoutMult` multiplies the
+/// LARGEST pile's card count into the coin payout.
+public struct CallTheSuitConfig: Sendable {
+    public let piles: Int
+    public let payoutMult: Int
+}
+
 /// THE OLD JOKER — every knob for the recurring "?"-node character. Nothing
 /// about him is hardcoded in logic; this is the whole tuning surface.
 public struct OldJokerConfig: Sendable {
@@ -74,7 +93,7 @@ public struct OldJokerConfig: Sendable {
         "buyout", "swap", "purge", "ride", "cut",
         "marker", "blindSwap", "twoDoors", "insurance", "refund",
         "freeShop", "purgeReset", "eights", "thirsty", "duplicate",
-        "jokerForPillars",
+        "jokerForPillars", "stripStickers",
     ]
 
     /// A numeric knob inside one offer's block, e.g. `num("marker", "repayMult", 1.5)`.
@@ -105,6 +124,10 @@ public struct MysteryConfig: Sendable {
     /// v7.18 THE KOWBOY's Red or Black: how many piles his game deals
     /// (`mystery.redOrBlack.piles`).
     public let redOrBlackPiles: Int
+    /// v7.19 THE STANDOFF: the Kowboy's second game (`mystery.standoff`).
+    public let standoff: StandoffConfig
+    /// v7.19 CALL THE SUIT: the Kowboy's third game (`mystery.callTheSuit`).
+    public let callTheSuit: CallTheSuitConfig
     public let raw: [String: JSONValue]
     /// The mystery outcome keys, in the fixed order the validator enforces —
     /// which is also the order the weighted roll walks them in.
@@ -114,12 +137,14 @@ public struct MysteryConfig: Sendable {
         "stickerTheft", "itemTheft", "priceDouble", "shieldDrain",
         "priceOne", "freeRefresh", "freeRedeal", "shieldCharge",
         "coinDouble", "giftCard", "mammaLie", "twoGame", "redOrBlack",
+        "standoff", "callTheSuit",
     ]
     /// The characterWeights keys, in the fixed order the character roll
     /// walks them. v7.18: the Kowboy joins the three.
     public static let characterKeys = ["oldJoker", "queen", "two", "kowboy"]
-    /// THE KOWBOY's pool (v7.18) — one action: his Red or Black game.
-    public static let kowboyKeys = ["redOrBlack"]
+    /// THE KOWBOY's pool (v7.18) — his three games (v7.19: the Standoff joins
+    /// Red or Black; v7.19: Call the Suit joins them).
+    public static let kowboyKeys = ["redOrBlack", "standoff", "callTheSuit"]
     /// THE BEHEADED QUEEN's pool — every boon except the Windfall.
     public static let queenKeys = [
         "coinBonus", "stickerPack", "freeRemoval", "stickerStrip",
@@ -389,7 +414,11 @@ public struct ItemData: Sendable {
         var mystery = MysteryConfig(weights: [:], characterWeights: [:],
                                     coinRangeByStage: [], cardGrantRange: [1, 1],
                                     ambush: AmbushConfig(cards: 0, piles: 0, bounty: 0),
-                                    redOrBlackPiles: 3, raw: [:])
+                                    redOrBlackPiles: 3,
+                                    standoff: StandoffConfig(piles: 9, killLimit: 5, prizePurges: 3,
+                                                             aiBestPile: 0.9, aiCorrectCall: 0.9),
+                                    callTheSuit: CallTheSuitConfig(piles: 4, payoutMult: 2),
+                                    raw: [:])
         if let my = root["mystery"]?.asObject {
             let mw = my["weights"]?.asObject ?? [:]
             for k in MysteryConfig.outcomeKeys where !((mw[k]?.asNumber ?? 0) > 0) {
@@ -442,6 +471,30 @@ public struct ItemData: Sendable {
             if !(robPiles >= 1 && robPiles.rounded(.down) == robPiles) {
                 problems.append("[items.js] mystery.redOrBlack.piles: must be a positive integer")
             }
+            // v7.19 THE STANDOFF: whole positive piles/killLimit/prizePurges,
+            // and the two AI odds are probabilities (0…1).
+            let so = my["standoff"]?.asObject ?? [:]
+            let soPiles = so["piles"]?.asNumber ?? 0
+            let soLimit = so["killLimit"]?.asNumber ?? 0
+            let soPrize = so["prizePurges"]?.asNumber ?? 0
+            for (k, v) in [("piles", soPiles), ("killLimit", soLimit), ("prizePurges", soPrize)]
+            where !(v >= 1 && v.rounded(.down) == v) {
+                problems.append("[items.js] mystery.standoff.\(k): must be a positive integer")
+            }
+            let soBest = so["aiBestPile"]?.asNumber ?? -1
+            let soCall = so["aiCorrectCall"]?.asNumber ?? -1
+            for (k, v) in [("aiBestPile", soBest), ("aiCorrectCall", soCall)] where !(v >= 0 && v <= 1) {
+                problems.append("[items.js] mystery.standoff.\(k): must be a probability (0…1)")
+            }
+            // v7.19 CALL THE SUIT: whole positive piles and a positive whole
+            // payout multiplier.
+            let cs = my["callTheSuit"]?.asObject ?? [:]
+            let csPiles = cs["piles"]?.asNumber ?? 0
+            let csMult = cs["payoutMult"]?.asNumber ?? 0
+            for (k, v) in [("piles", csPiles), ("payoutMult", csMult)]
+            where !(v >= 1 && v.rounded(.down) == v) {
+                problems.append("[items.js] mystery.callTheSuit.\(k): must be a positive integer")
+            }
             // The shared curse roll draws from the stickers flagged `cursed:
             // true`. Fail loud on a malformed pool: every curse needs a
             // positive hand-tuned weight, exclusions must name real pathways,
@@ -472,6 +525,13 @@ public struct ItemData: Sendable {
                                      piles: am["piles"]?.asNumber ?? 0,
                                      bounty: am["bounty"]?.asNumber ?? 0),
                 redOrBlackPiles: max(1, Int(robPiles)),
+                standoff: StandoffConfig(piles: max(1, Int(soPiles)),
+                                         killLimit: max(1, Int(soLimit)),
+                                         prizePurges: max(1, Int(soPrize)),
+                                         aiBestPile: min(1, max(0, soBest)),
+                                         aiCorrectCall: min(1, max(0, soCall))),
+                callTheSuit: CallTheSuitConfig(piles: max(1, Int(csPiles)),
+                                               payoutMult: max(1, Int(csMult))),
                 raw: my)
         } else {
             problems.append("[items.js] mystery: missing config object")

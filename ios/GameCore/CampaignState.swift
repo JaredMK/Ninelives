@@ -365,6 +365,7 @@ public final class CampaignState {
         if out.contains("{rank}") {
             let words: String
             if def.effect == "rankBury" { words = "your deck's scarcest rank" }
+            else if def.id == "chorus" { words = "the rank your deck holds most" }
             else if def.shopRoll == "rank" || def.shopRoll2 == "rank" { words = "a rank chosen at the store" }
             else { words = "your deck's most common rank" }
             out = out.replacingOccurrences(of: "{rank}", with: words)
@@ -1718,11 +1719,14 @@ public final class CampaignState {
     /// THE OLD JOKER's purge bargain: halve what the slot costs RIGHT NOW, and
     /// make every future step steeper for the rest of the climb. An odd price
     /// rounds UP (9 → 5) — the offer quotes the ceiling, so the charge must
-    /// match it (v6.62).
+    /// match it (v6.62). v7.19: the halving floors at the LADDER BASE
+    /// (items.js `store.removal.price`, as the shop prices it), never 1 —
+    /// the data floor exists so no bargain drives Purge into the basement.
     @discardableResult
     public func applyPurgeHalving(stepIncrease: Int) -> (from: Int, to: Int) {
         let before = Int(removalPrice())
-        let target = max(1, (before + 1) / 2)
+        let floor = Int(shopPrice(data.items.store.removal.price))
+        let target = max(floor, (before + 1) / 2)
         // Steepen FIRST, then discount down to the promised number — otherwise
         // the steeper step immediately claws back part of the halving and the
         // player is quoted a price they never actually see.
@@ -1843,6 +1847,14 @@ public final class CampaignState {
             if coins < cutCost { coins = cutCost }
         case "thirsty", "duplicate", "purge", "twoDoors":
             break                                    // these build from the deck
+        case "stripStickers":
+            // Needs a stickered deck to strip — same priming as the Two's theft.
+            if deckStickerTally().total == 0,
+               let t = data.items.stickers.first(where: { !$0.cursed }),
+               let i = baseDeck.firstIndex(where: {
+                   ownedIds.contains($0.id) && CardRules.stickerEligible($0, t.id, data: data) }) {
+                _ = applyStickerToCard(&baseDeck[i], t.id, rng: RNG(seed: UInt32(i + 1)))
+            }
         case "jokerForPillars":
             // He needs at least one flag to take down.
             if !columnPillars.contains(where: { $0 != nil }),

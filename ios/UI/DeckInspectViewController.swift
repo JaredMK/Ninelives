@@ -17,6 +17,8 @@ public final class DeckInspectViewController: UIViewController {
     /// a card dealt AWAY within the deal shadows out.
     private let dealIds: Set<Int>?
     private let remainingRanks: [Int: Int]?
+    /// v7.19 RED OR BLACK: bake every card face classic red/black.
+    private let standardColors: Bool
     private let scroll = UIScrollView()
     private let content = UIView()
     private let crt = CRTOverlayUIView()
@@ -30,11 +32,15 @@ public final class DeckInspectViewController: UIViewController {
     public init(campaign: CampaignState,
                 remainingIds: Set<Int>? = nil,
                 dealIds: Set<Int>? = nil,
-                remainingRanks: [Int: Int]? = nil) {
+                remainingRanks: [Int: Int]? = nil,
+                standardColors: Bool = false) {
         self.campaign = campaign
         self.remainingIds = remainingIds
         self.dealIds = dealIds
         self.remainingRanks = remainingRanks
+        // v7.19 RED OR BLACK: the Kowboy's game IS the colour call, so a
+        // mid-game deck inspection draws the classic red/black faces too.
+        self.standardColors = standardColors
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
     }
@@ -225,7 +231,7 @@ public final class DeckInspectViewController: UIViewController {
             // "one sticker in the corner" bug, root-caused at last). A baked
             // image has no z to get wrong — and the dealt-away shadow now
             // dims the chips with their card instead of leaving them bright.
-            let iv = UIImageView(image: CardComposite.image(c))
+            let iv = UIImageView(image: CardComposite.image(c, standardColors: standardColors))
             iv.contentMode = .scaleAspectFit
             iv.layer.magnificationFilter = .nearest
             iv.frame = CGRect(x: x0 + CGFloat(col) * (cw + 8), y: y + CGFloat(row) * pitch,

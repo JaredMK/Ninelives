@@ -57,7 +57,7 @@ final class FixesV689Tests: XCTestCase {
         XCTAssertFalse(out.contains("{rank}"), "the campaign text substitutes the live rank")
         let r = c.mostCommonRank()!
         let label = DeckManager.ranks.first { $0.value == r }!.label
-        XCTAssertTrue(out.contains("to \(label)"),
+        XCTAssertTrue(out.contains("(\(label))"),
                       "…and it IS the deck's most-common rank (ties → lowest)")
     }
 

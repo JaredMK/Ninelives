@@ -53,6 +53,11 @@ public enum CardArt {
         public var label: String      // "10", "K", "A", "★", "?"
         public var suit: String       // "♦" … "★" (joker) / "∅" (removal)
         public var kind: Kind
+        /// v7.19 RED OR BLACK: bake in the classic red/black scheme, ignoring
+        /// Colorful Cards — the Kowboy's game IS the colour call, so a blue ♦
+        /// or green ♣ would silently break it. Scoped to the face (the cache
+        /// key carries it), never the global setting.
+        public var standardColors = false
         public enum Kind: Hashable { case normal, joker, blank, back(deckId: String) }
 
         public init(label: String, suit: String, kind: Kind = .normal) {
@@ -110,7 +115,8 @@ public enum CardArt {
         switch face.kind {
         case .normal:
             faceColor = CRT.cardFace
-            inkColor = CRT.color(forSuit: face.suit)
+            inkColor = face.standardColors ? CRT.standardSuitColor(face.suit)
+                                           : CRT.color(forSuit: face.suit)
         case .joker:
             // .pcard.joker — deep felt face, gold rank AND gold border.
             faceColor = CRT.feltDeep; borderColor = CRT.gold; inkColor = CRT.gold

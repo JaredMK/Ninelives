@@ -139,8 +139,9 @@ const NINELIVES_ITEMS = {
     // this much to the next one's price (0 = flat forever). The ladder resets
     // with each new climb, like the reroll ladder resets each shop visit.
     // v7.14: the step is back to +2 per Purge (Bulk Rate cuts it to +1).
+    // v7.19: the base (and with it every purge-price floor) is 5, not 3.
     removal: {
-      id: "removal", label: "Purge", icon: "∅", price: 3, priceStep: 2,
+      id: "removal", label: "Purge", icon: "∅", price: 5, priceStep: 2,
       description: "Permanently purge a card from your deck — the price climbs each use",
     },
     // ITEM VALUE by tier. v7.02: selling equipped items for coins was
@@ -285,7 +286,14 @@ const NINELIVES_ITEMS = {
     { id: "quickBury", label: "Quick Bury",  icon: "⚡", kind: "behavior", behavior: "quickBury", tier: "uncommon", price: 3, killCurse: true,
       description: "[[bury|Bury]] 1 under this pile\n[[cursable]]" },
     { id: "twinSpark", unlock: { type: "behavior", stat: "zenGamesPlayed", count: 4 }, label: "Twin Spark",  icon: "✨", kind: "behavior", behavior: "twinSpark", tier: "uncommon", price: 3, killCurse: true,
-      description: "[[peek|Peek]]\n[[cursable]]" },
+      description: "Each time this card lands → [[peek|peek]] the next card\n[[cursable]]" },
+    // THE NETWORK PAIR (v7.19): the multi-pile twins of Quick Bury / Bonus
+    // Coin — they hit EVERY pile whose top matches the carrier's suit.
+    // Deliberately NOT killCurse (the supplied texts carry no cursable row).
+    { id: "networkBury", label: "Network Bury", icon: "🕸️", kind: "behavior", behavior: "networkBury", tier: "uncommon", price: 4,
+      description: "[[bury|Bury]] 1 card under each pile whose top card matches this card's suit" },
+    { id: "networkCoins", label: "Network Coins", icon: "📡", kind: "behavior", behavior: "networkCoins", tier: "uncommon", price: 4,
+      description: "+1 coin per pile whose top card matches this card's suit" },
     // max = the top of the random 0–max coin roll.
     { id: "looseChange", inactive: true, unlock: { type: "milestone", stat: "bestCoinsInClimb", count: 60 }, label: "Loose Change", icon: "🪙", kind: "behavior", behavior: "looseChange", max: 3, tier: "uncommon", price: 2,
       description: "+0–3 coins (random)", suits: ["♥"] },
@@ -783,8 +791,8 @@ const NINELIVES_ITEMS = {
     // v7.08: payoutPurge = the deal-end coin leg's source — "price" pays the
     // store's CURRENT Purge price, "count" the Purges bought this climb.
     { id: "purgeFlatFive", label: "Flat Purge", icon: "✋",
-      kind: "meta", effect: "purgeHalve", value: 3, payoutPurge: "price", tier: "uncommon", price: 6,
-      description: "On purchase → halve the store's [[purge|Purge]] price (minimum 3)\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price" },
+      kind: "meta", effect: "purgeHalve", value: 5, payoutPurge: "price", tier: "uncommon", price: 6,
+      description: "On purchase → halve the store's [[purge|Purge]] price (minimum 5)\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price" },
     // ON THE HOUSE: covers the FIRST restock per store visit AND the FIRST
     // reshuffle per deal, and pays `value` coins at each cleared deal's end
     // (v7.05 — the coin leg is new; a flat deal-end bonus, no condition).
@@ -990,8 +998,8 @@ const NINELIVES_ITEMS = {
     // the price never drops below. A store-side lever carried on a base.
     // TUNE: price 5 proposed (R4).
     { id: "purgeDiscount", iconSuit: "♦", unlock: { type: "behavior", stat: "removalsUsed", count: 3 }, label: "Purge Coupon", icon: "🎟️",
-      kind: "active", effect: "purgeDiscount", perDiamond: 1, min: 3, tier: "uncommon", price: 6,
-      description: "−1 to the store's [[purge|Purge]] price per ♦-topped pile in this column (minimum 3)" },
+      kind: "active", effect: "purgeDiscount", perDiamond: 1, min: 5, tier: "uncommon", price: 6,
+      description: "−1 to the store's [[purge|Purge]] price per ♦-topped pile in this column (minimum 5)" },
     // BONUS RESET (v6.88): trade the deal's banked bonus coins for sight.
     // Only fireable while MORE than 1 bonus coin is banked and the deck
     // still holds a card to show. Rarity/cost/unlock proposed — STOP-FLAGGED
@@ -1041,7 +1049,7 @@ const NINELIVES_ITEMS = {
       // can see it before firing (shelf, confirm prompt, hold-help) — the
       // generic fallback still reads "your deck's most common rank" where
       // no deck exists yet (unlock popup, Collection).
-      description: "Set every top card in this column to {rank}" },
+      description: "Set every top card in this column to the most common card rank ({rank})" },
     // MISSING RANK DIG (v7.04 NEIGHBOR rework): per pile in THIS column,
     // count how many of the pile top's two neighbour ranks (one above, one
     // below) hold zero copies in the full deck, and bury that many under it
@@ -1201,13 +1209,33 @@ const NINELIVES_ITEMS = {
       // losing drains the Same shield. Only rolls when the shield is
       // charged (folds to a Toll), so the stake is always real.
       twoGame: 5,
-      // redOrBlack (v7.18): THE KOWBOY's one and only action — his pool has a
-      // single entry, so this weight only has to be positive. The game itself:
-      // `redOrBlack.piles` piles dealt from the player's CURRENT deck, every
-      // call RED or BLACK, played until every pile is dead; the payout is the
-      // card count of the LARGEST pile. No Pillars, Bases, Same Shield or
-      // Same-Power apply; stickers fire but never convert to curses.
+      // redOrBlack (v7.18): THE KOWBOY's first game — `redOrBlack.piles` piles
+      // dealt from the player's CURRENT deck, every call RED or BLACK, played
+      // until every pile is dead; the payout is the card count of the LARGEST
+      // pile. No Pillars, Bases, Same Shield or Same-Power apply; stickers
+      // fire but never convert to curses.
       redOrBlack: 1,
+      // standoff (v7.19): THE KOWBOY's second game — his pool splits evenly
+      // across his games at equal weights. `standoff.piles` piles,
+      // HIGHER/LOWER calls only (no Same), ALTERNATING turns with the Kowboy
+      // (his AI picks the best pile at `aiBestPile` odds and the
+      // correct-odds call at `aiCorrectCall` odds, rogue otherwise). Every
+      // pile death is attributed to whoever made the call; the FIRST SIDE TO
+      // KILL `killLimit` PILES LOSES. If the piles or the deck run out first,
+      // the side with FEWER kills wins (a tie goes to the player). The
+      // player's prize for winning: `prizePurges` free purges. Same
+      // bare-loadout / no-curse-conversion / no-durable-write rules as Red or
+      // Black.
+      standoff: 1,
+      // callTheSuit (v7.19): THE KOWBOY's third game — Red or Black's exact
+      // shape on the SUIT axis: `callTheSuit.piles` piles dealt from the
+      // player's CURRENT deck, every call naming the EXACT SUIT (♠♥♦♣) of the
+      // next card, played until every pile is dead. An exact-suit call is
+      // ~half the survival of a colour call, so the game deals one more pile
+      // than Red or Black and pays `payoutMult` × the LARGEST pile's card
+      // count. Same bare-loadout / no-curse-conversion / no-durable-write
+      // rules as his other games.
+      callTheSuit: 1,
     },
     // [min,max] coin swing per stage — the stakes grow with the climb.
     // coinLoss at 0 coins flips to coinBonus (apply-time fold, deterministic).
@@ -1216,6 +1244,15 @@ const NINELIVES_ITEMS = {
     ambush: { cards: 15, piles: 4, bounty: 15 },
     // THE KOWBOY's Red or Black (v7.18): the pile count of his game.
     redOrBlack: { piles: 3 },
+    // THE STANDOFF (v7.19): his second game's shape — pile count, the kill
+    // count that LOSES the game for whichever side reaches it first, the
+    // winner's free purges, and his AI's two odds (best-pile pick /
+    // correct-odds call — 1 minus each is how often he goes rogue).
+    standoff: { piles: 9, killLimit: 5, prizePurges: 3, aiBestPile: 0.9, aiCorrectCall: 0.9 },
+    // CALL THE SUIT (v7.19): his third game's shape — pile count (one more
+    // than Red or Black: an exact-suit call is ~half a colour call's
+    // survival) and the payout multiplier on the LARGEST pile's card count.
+    callTheSuit: { piles: 4, payoutMult: 2 },
   },
 
   /* --------------------------------------------------------------------
@@ -1242,6 +1279,10 @@ const NINELIVES_ITEMS = {
       // A ★ Joker for EVERY equipped Pillar — only offered when at least one
       // Pillar is up and the tier's joker cap has room.
       jokerForPillars: 7,
+      // STRIP (v7.19): he takes EVERY sticker off every card in your deck —
+      // curses included — and pays `perSticker` coins for each one removed.
+      // Only rolls while the deck actually carries a sticker.
+      stripStickers: 8,
     },
     // BUYOUT: he names TWO of your equipped items and prices EACH with its
     // own independent roll (v6.80): premiumChance of a premium offer
@@ -1313,6 +1354,11 @@ const NINELIVES_ITEMS = {
     // deck. No knobs — the trade IS the knob — but the block stays so the
     // fail-loud "every offer has its block" rule holds.
     jokerForPillars: {},
+    // STRIP STICKERS (v7.19): EVERY sticker on every deck card goes into his
+    // coat — cursed ones too (a cleanse is part of the offer), and he pays
+    // `perSticker` for each, curses included. Eligible only when the deck
+    // carries at least one sticker.
+    stripStickers: { perSticker: 3 },
   },
 
   /* --------------------------------------------------------------------

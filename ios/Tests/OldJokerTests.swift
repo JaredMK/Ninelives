@@ -84,8 +84,10 @@ final class OldJokerTests: XCTestCase {
         equipEverything(c)
         c.addCoins(200)
         c.setSameCharge(false)
-        // PURGE RESET only exists once the Purge ladder has actually climbed.
+        // PURGE RESET only exists once the Purge ladder has actually climbed,
+        // and THE STRIP needs a sticker riding on a card.
         _ = c.buyRemoval(c.getRunDeck().first!.id)
+        _ = c.applyStickerDirect(c.getRunDeck().first!.id, "rankUp")
         if let opening = c.legalNextNodes().first { c.moveToNode(opening.id) }
         var seen = Set<String>()
         for node in 1...4000 {
@@ -578,15 +580,17 @@ final class OldJokerTests: XCTestCase {
         let c = campaign()
         c.addCoins(200)
         let base = c.removalPrice()
+        let dataFloor = c.shopPrice(GameData.shared.items.store.removal.price)
         _ = c.buyRemoval(c.getRunDeck().first!.id)
         _ = c.buyRemoval(c.getRunDeck().first!.id)
         let climbed = c.removalPrice()
         XCTAssertGreaterThan(climbed, base, "the ladder climbed")
         _ = c.resolveOldJoker(.purgeReset(from: Int(climbed), to: Int(climbed) / 2, cost: 0),
                               choice: .accept, nodeId: 1)
-        // He HALVES it now rather than resetting it…
+        // He HALVES it now rather than resetting it — never below the data floor…
         XCTAssertLessThan(c.removalPrice(), climbed, "the price came down")
-        XCTAssertLessThanOrEqual(c.removalPrice(), (climbed / 2) + 1, "…to about half")
+        XCTAssertEqual(c.removalPrice(), max(dataFloor, Double((Int(climbed) + 1) / 2)),
+                       "…to about half, floored at the ladder base")
         // …and every future step is steeper for the rest of the climb.
         let afterOne = c.removalPrice()
         _ = c.buyRemoval(c.getRunDeck().first!.id)
@@ -596,24 +600,45 @@ final class OldJokerTests: XCTestCase {
     }
 
     /// v6.62: halving an ODD price rounds UP (9 → 5), so the offer never
-    /// quotes a number the charge then undercuts.
+    /// quotes a number the charge then undercuts. v7.19: the halving floors
+    /// at the ladder base (the data floor), never 1.
     func testPurgeHalvingRoundsAnOddPriceUp() {
         let c = campaign()
         c.addCoins(200)
-        // v6.98 ladder (base 3, step 1): TWO removals put the rung at 5 — odd.
+        let dataFloor = Int(c.shopPrice(GameData.shared.items.store.removal.price))
+        // v7.14 ladder (base = store.removal.price, step 2): TWO removals put
+        // the rung at base + 4 — odd while the base is odd.
         _ = c.buyRemoval(c.getRunDeck().first!.id)
         _ = c.buyRemoval(c.getRunDeck().first!.id)
         let before = Int(c.removalPrice())
         XCTAssertEqual(before % 2, 1,
-                       "setup: the ladder must sit on an ODD rung here (base + step×1) — if a data retune changed the parity, this test needs a new setup")
+                       "setup: the ladder must sit on an ODD rung here (base + step×2) — if a data retune changed the parity, this test needs a new setup")
         guard before % 2 == 1 else { return }
+        let expected = max(dataFloor, (before + 1) / 2)
+        let r = c.resolveOldJoker(.purgeReset(from: before, to: expected, cost: 0),
+                                  choice: .accept, nodeId: 1)
+        XCTAssertNotNil(r)
+        XCTAssertEqual(Int(c.removalPrice()), expected,
+                       "half of an odd price rounds UP: \(before) → \((before + 1) / 2), not \(before / 2) — floored at \(dataFloor)")
+        XCTAssertTrue(r?.detail.contains("\(expected)") ?? false,
+                      "the return line quotes the price actually charged")
+    }
+
+    /// v7.19: a rung ONE step above the base "halves" to the base itself —
+    /// the halving can never dive below the data floor.
+    func testPurgeHalvingFloorsAtTheLadderBase() {
+        let c = campaign()
+        c.addCoins(200)
+        let dataFloor = Int(c.shopPrice(GameData.shared.items.store.removal.price))
+        _ = c.buyRemoval(c.getRunDeck().first!.id)
+        let before = Int(c.removalPrice())
+        XCTAssertEqual(before, dataFloor + Int(GameData.shared.items.store.removal.priceStep),
+                       "setup: one rung up")
         let r = c.resolveOldJoker(.purgeReset(from: before, to: (before + 1) / 2, cost: 0),
                                   choice: .accept, nodeId: 1)
         XCTAssertNotNil(r)
-        XCTAssertEqual(Int(c.removalPrice()), (before + 1) / 2,
-                       "half of an odd price rounds UP: \(before) → \((before + 1) / 2), not \(before / 2)")
-        XCTAssertTrue(r?.detail.contains("\((before + 1) / 2)") ?? false,
-                      "the return line quotes the price actually charged")
+        XCTAssertEqual(Int(c.removalPrice()), dataFloor,
+                       "\(before) halved would be \((before + 1) / 2) — the data floor stops it at \(dataFloor)")
     }
 
     // MARK: - 14. Eights
@@ -828,6 +853,74 @@ final class OldJokerTests: XCTestCase {
         XCTAssertNotNil(after.first { $0.id == source.id }, "the original stays put")
         XCTAssertNil(c.applyJokerDuplicate(sourceId: -1, replaceId: victim.id, sticker: "leech"),
                      "an unknown source is refused")
+    }
+
+    // MARK: - 18. The Strip
+
+    /// v7.19: he strips EVERY sticker from EVERY card — curses included —
+    /// and pays the data's per-sticker price for the lot.
+    func testStripStickersTakesEverythingIncludingCursesAndPaysPerSticker() {
+        let c = campaign()
+        c.addCoins(100)
+        let deck = c.getRunDeck()
+        guard deck.count >= 3 else { return XCTFail("need a few cards") }
+        // Two plain stickers on one card, one plain + one curse on the next,
+        // one curse on the third: 5 stickers, 2 of them curses.
+        _ = c.applyStickerDirect(deck[0].id, "rankUp")
+        _ = c.applyStickerDirect(deck[0].id, "tell")
+        _ = c.applyStickerDirect(deck[1].id, "rankUp")
+        _ = c.applyStickerDirect(deck[1].id, "leech")
+        _ = c.applyStickerDirect(deck[2].id, "leech")
+        let tally = c.deckStickerTally()
+        XCTAssertEqual(tally.total, 5)
+        XCTAssertEqual(tally.curses, 2, "curses count toward the tally")
+        let per = cfg.int("stripStickers", "perSticker", 0)
+        XCTAssertEqual(per, 3, "the data pays 3 per sticker")
+        let purseBefore = c.coins
+        let r = c.resolveOldJoker(.stripStickers(stickers: 99, curses: 99, coins: 99),
+                                  choice: .accept, nodeId: 1)
+        XCTAssertNotNil(r, "the resolve re-reads the deck live, never the stale quote")
+        XCTAssertEqual(r?.coins, tally.total * per, "pays exactly per-sticker × count")
+        XCTAssertEqual(c.coins, purseBefore + tally.total * per)
+        XCTAssertEqual(c.deckStickerTally().total, 0, "the deck is bare — every card")
+        XCTAssertTrue(c.getRunDeck().allSatisfy { $0.stickers.isEmpty })
+        XCTAssertEqual(r?.key, "stripStickers")
+        XCTAssertTrue(r?.detail.contains("5") ?? false, "the result copy reports the count")
+        XCTAssertTrue(r?.detail.contains("2 curses") ?? false, "…and how many were curses")
+        XCTAssertEqual(c.deckSize(), deck.count, "the cards stay — only the stickers go")
+    }
+
+    /// A deck with NO stickers never sees the offer — and a stale offer on a
+    /// bare deck refuses to resolve.
+    func testStripStickersIsNeverOfferedOnABareDeck() {
+        let c = campaign()
+        XCTAssertEqual(c.deckStickerTally().total, 0, "a fresh deck carries no stickers")
+        XCTAssertFalse(OldJoker.offerKeysEligible(in: c).contains("stripStickers"),
+                       "bare deck: not eligible")
+        // It joins the mix the moment any card carries a sticker — a CURSE
+        // alone is enough (the cleanse is part of the offer).
+        _ = c.applyStickerDirect(c.getRunDeck()[0].id, "leech")
+        XCTAssertTrue(OldJoker.offerKeysEligible(in: c).contains("stripStickers"),
+                      "a cursed card alone makes him offer")
+        // Stale offer guard: resolve on a stripped deck is a no-op.
+        let d = campaign()
+        XCTAssertNil(d.resolveOldJoker(.stripStickers(stickers: 1, curses: 0, coins: 3),
+                                       choice: .accept, nodeId: 1),
+                     "nothing to strip → nothing happens")
+    }
+
+    /// The debug-arming path primes a sticker onto the deck so the forced
+    /// offer builds even on a bare campaign.
+    func testStripStickersArmingPrimesAStickerAndBuilds() {
+        let c = campaign()
+        c.debugForceJoker("stripStickers")
+        guard case .stripStickers(let stickers, let curses, let coins)? = c.rollOldJoker(4242) else {
+            return XCTFail("armed stripStickers should build")
+        }
+        XCTAssertGreaterThan(stickers, 0)
+        XCTAssertEqual(coins, stickers * cfg.int("stripStickers", "perSticker", 3))
+        XCTAssertLessThanOrEqual(curses, stickers)
+        XCTAssertNil(c.debugForcedJokerKey, "a built offer spends the arm")
     }
 
     /// DEBUG ARMING: the picked offer takes the very next node, bypassing both

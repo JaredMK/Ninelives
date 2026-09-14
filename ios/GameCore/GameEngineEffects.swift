@@ -168,9 +168,10 @@ extension GameEngine {
     /// didn't fire. Rank/suit changers and every unflagged sticker are
     /// untouched: the flag, not the behavior, decides.
     func convertKillCurses(_ index: Int, _ drawn: LiveCard) {
-        // RED OR BLACK (v7.18): the Kowboy's game never mints a curse — a
-        // killing carrier keeps its stickers exactly as they were.
-        guard !runConfig.redOrBlack else { return }
+        // RED OR BLACK (v7.18) / THE STANDOFF (v7.19) / CALL THE SUIT (v7.19):
+        // the Kowboy's games never mint a curse — a killing carrier keeps its
+        // stickers exactly as they were.
+        guard !runConfig.redOrBlack && !runConfig.standoff && !runConfig.callTheSuit else { return }
         let victims = drawn.stickers.compactMap { st -> ItemDef? in
             guard let t = stickerTypes.get(st.type), t.raw["killCurse"]?.asBool == true else { return nil }
             return t
@@ -847,6 +848,32 @@ extension GameEngine {
             var qbBuried = 0
             for _ in 0..<qb { qbBuried += buryTribute(index, 1, "Quick Bury") }
             recT("sticker", "quickBury", qdef.label, ["buried": Double(qbBuried)])
+        }
+        // THE NETWORK PAIR (v7.19) — the multi-pile twins of Quick Bury /
+        // Bonus Coin. On the carrier's landing they hit EVERY alive pile
+        // whose top matches the CARRIER's suit — the carrier's OWN pile
+        // counts (post-landing its top IS the carrier), so they always hit
+        // at least once. A Joker/Blank carrier has no suit and fires nothing.
+        let nbu = n("networkBury"), nco = n("networkCoins")
+        if (nbu > 0 || nco > 0), !drawn.joker, !drawn.blank {
+            var networkPiles: [Int] = []
+            for i in 0..<board.size where board.isActive(i) && matchesSuit(board.top(i), drawn.suit) {
+                networkPiles.append(i)
+            }
+            if nbu > 0, let nbdef = stickerTypes.get("networkBury") {
+                var nbBuried = 0
+                for _ in 0..<nbu {
+                    for i in networkPiles { nbBuried += buryTribute(i, 1, "Network Bury") }
+                }
+                if nbBuried > 0 { recT("sticker", "networkBury", nbdef.label, ["buried": Double(nbBuried)]) }
+            }
+            if nco > 0, let ncdef = stickerTypes.get("networkCoins") {
+                let amt = Double(nco * networkPiles.count)
+                if amt > 0 {
+                    payCoins(ncdef.label, amt)
+                    recT("sticker", "networkCoins", ncdef.label, ["coins": amt])
+                }
+            }
         }
         // Heavy (retired, old saves — KEEPS its v6.85 suit condition): a
         // LANDING effect — +value latched pile size (the Same Heavy sizeBonus

@@ -348,11 +348,19 @@ public final class DealViewController: UIViewController {
         // the deck band: a suit sticker applied while the deal was covered
         // repaints the histogram counts NOW, not on the next guess (v6.57).
         controller?.noteDeckCompositionChanged()
+        // THE STANDOFF (v7.19): his turn's pacer was stood down while the
+        // deal was covered (viewWillDisappear) — re-arm it if the duel is
+        // still waiting on him.
+        if let c = controller, c.isStandoff, c.kowboyTurn, !c.isOver { scheduleKowboyTurn() }
     }
 
     public override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         UIApplication.shared.isIdleTimerDisabled = false
+        // THE STANDOFF (v7.19): his beat never runs under a cover (the pause
+        // menu, the deck inspect) — the re-arm lives in viewWillAppear.
+        kowboyTimer?.invalidate()
+        kowboyTimer = nil
     }
 
     // MARK: - In-deal offers (PROMPT1: everything rides the shared bottom bar)
@@ -578,9 +586,72 @@ public final class DealViewController: UIViewController {
                 c.guess(m.call, pile: m.pile)
                 return
             }
+            // CALL THE SUIT (v7.19): the suit census picks the call instead.
+            if let m = c.callTheSuitAutoMove() {
+                self.scene.setSelected(m.pile)
+                c.guess(m.call, pile: m.pile)
+                return
+            }
+            // THE STANDOFF (v7.19): the player's stand-in plays the best
+            // higher/lower move; the Kowboy's turn resolves without the bark
+            // beat (no human is watching).
+            if c.isStandoff {
+                if c.kowboyTurn {
+                    guard let m = c.standoffKowboyChoice() else { return }
+                    c.kowboyResolve(pile: m.pile, call: m.call)
+                    return
+                }
+                guard let m = c.standoffPlayerAutoMove() else { return }
+                self.scene.setSelected(m.pile)
+                c.guess(m.call, pile: m.pile)
+                return
+            }
             guard let pick = AutoPilotBrain.choose(c) else { return }
             self.scene.setSelected(pick.move.pile)
             c.guess(pick.move.call, pile: pick.move.pile)
+        }
+    }
+
+    // MARK: - The Standoff: the Kowboy's turn (v7.19)
+
+    /// His beat's pacer — one-shot, re-armed while a prompt or a lock has the
+    /// board (the autopilot's idle-through-transients idiom, not a second
+    /// ticker).
+    private var kowboyTimer: Timer?
+
+    /// Called right after every player guess: his turn follows a brief pause.
+    private func scheduleKowboyTurn() {
+        guard let c = controller, c.isStandoff, c.kowboyTurn, !c.isOver else { return }
+        kowboyTimer?.invalidate()
+        kowboyTimer = Timer.scheduledTimer(withTimeInterval: 0.85, repeats: false) { [weak self] t in
+            t.invalidate()
+            self?.kowboyAnnounce()
+        }
+    }
+
+    /// The beat's first half: wait out any lock/prompt, then his pick is
+    /// highlighted and his call barked over it ("Higher!" / "Lower!").
+    private func kowboyAnnounce() {
+        guard let c = controller, c.isStandoff, !c.isOver else { return }
+        guard c.kowboyTurn else { return }
+        guard c.kowboyCanAct, let move = c.standoffKowboyChoice() else {
+            // A prompt or the anim queue still has the board — try again in a
+            // beat (same idle-through-transients rule as the odds player).
+            kowboyTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] t in
+                t.invalidate()
+                self?.kowboyAnnounce()
+            }
+            return
+        }
+        scene.setSelected(move.pile)
+        scene.floatCue(MysteryCast.kowboyCallBark(higher: move.call == .higher),
+                       at: move.pile, color: CRT.gold)
+        Sound.shared.encounter()
+        kowboyTimer = Timer.scheduledTimer(withTimeInterval: 0.75, repeats: false) { [weak self] t in
+            t.invalidate()
+            guard let self, let c = self.controller else { return }
+            self.scene.setSelected(nil)
+            c.kowboyResolve(pile: move.pile, call: move.call)
         }
     }
 
@@ -722,7 +793,8 @@ public final class DealViewController: UIViewController {
                 present(DeckInspectViewController(campaign: sharedCampaign!,
                                                   remainingIds: controller.remainingCardIds(),
                                                   dealIds: controller.dealCardIds(),
-                                                  remainingRanks: controller.deckCounts()),
+                                                  remainingRanks: controller.deckCounts(),
+                                                  standardColors: controller.isRedOrBlack),
                         animated: false)
             } else {
                 present(DeckInspectViewController(campaign: sharedCampaign!), animated: false)
@@ -748,7 +820,8 @@ public final class DealViewController: UIViewController {
         let cards = controller.pileCards(pile)
         guard !cards.isEmpty else { return }
         pileFan?.close()
-        let fan = PileFanOverlayView(pileIndex: pile, stackOrder: cards)
+        let fan = PileFanOverlayView(pileIndex: pile, stackOrder: cards,
+                                     standardColors: controller.isRedOrBlack)
         fan.onDismiss = { [weak self] in self?.pileFan = nil }
         fan.show(in: view)
         // Above the PromptBar: a FAN tap DURING the ripple consent must layer
@@ -762,26 +835,34 @@ public final class DealViewController: UIViewController {
         guard b.isEnabled else { return }
         scene.press(b, down: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { [weak self] in self?.scene.press(nil, down: false) }
-        // HIGHER / SAME / LOWER own directional cues, fired from
-        // `DealController.guess` so a SWIPE sounds identical to a button press.
-        // Everything else in the rail gets the shared UI click.
+        // HIGHER / SAME / LOWER (and the suit rail's fourth slab) own
+        // directional cues, fired from `DealController.guess` so a SWIPE
+        // sounds identical to a button press. Everything else in the rail
+        // gets the shared UI click.
         switch b.id {
-        case "higher", "same", "lower": break
+        case "higher", "same", "lower", "clubs": break
         default: Sound.shared.button()
         }
         switch b.id {
         case "fan":       scene.toggleFanHint()
         // RED OR BLACK (v7.18): the ▲ slab IS the RED button and ▼ the BLACK
         // one — the rail re-styled, the same two ids.
+        // CALL THE SUIT (v7.19): the rail is the four suits — ▲♥ on "higher",
+        // ◀♠ on "same", ▶♣ on "clubs", ▼♦ on "lower".
         case "higher":
             if controller.isRedOrBlack { controller.guess(.red) }
+            else if controller.isCallTheSuit { controller.guess(.hearts) }
             else { onTutorialEvent?(.higherTapped); controller.guess(.higher) }
-        case "same":      controller.guess(.same)
-        case "lower":     controller.guess(controller.isRedOrBlack ? .black : .lower)
+        case "same":      controller.guess(controller.isCallTheSuit ? .spades : .same)
+        case "clubs":     controller.guess(.clubs)
+        case "lower":
+            if controller.isRedOrBlack { controller.guess(.black) }
+            else { controller.guess(controller.isCallTheSuit ? .diamonds : .lower) }
         case "reshuffle": controller.reshuffle()
         case "menu":      scene.onMenuTapped?()
         default: break
         }
+        scheduleKowboyTurn()   // v7.19: his turn follows the player's call
         updateGuessReceipt()
     }
 
@@ -854,7 +935,12 @@ public final class DealViewController: UIViewController {
             // Press feedback tracks the finger: the card nudges toward the drag.
             scene.dragNudge(pile: dp, dx: dx, dy: dy)
             let armed = controller.isRedOrBlack
-                ? Self.colorDirection(dx: dx, dy: dy) : Self.direction(dx: dx, dy: dy)
+                ? Self.colorDirection(dx: dx, dy: dy)
+                : controller.isCallTheSuit
+                ? Self.suitCallDirection(dx: dx, dy: dy)
+                : controller.isStandoff
+                ? Self.standoffDirection(dx: dx, dy: dy)
+                : Self.direction(dx: dx, dy: dy)
             if armed != dragArmed {
                 dragArmed = armed
                 scene.showSwipeDirection(armed)
@@ -873,6 +959,7 @@ public final class DealViewController: UIViewController {
             if let armed = dragArmed {
                 onTutorialEvent?(.swipeGuess)
                 controller.guess(armed, pile: pile)
+                scheduleKowboyTurn()   // v7.19: his turn follows
             } else if dragMoved {
                 // Swiped but released in the dead-zone: cancel AND deselect —
                 // the card must not stay armed after an aborted swipe.
@@ -900,13 +987,37 @@ public final class DealViewController: UIViewController {
         return dy > 0 ? .higher : .lower                  // up / down
     }
 
-    /// RED OR BLACK (v7.18): swipe LEFT = Red, RIGHT = Black; a vertical
-    /// drag arms nothing (release cancels, like the dead-zone).
+    /// RED OR BLACK (v7.19): swipe UP = Red, DOWN = Black — the same vertical
+    /// grammar as a deal's Higher/Lower, with the rail's RED slab where ▲ sits
+    /// and BLACK where ▼ sits; a sideways drag arms nothing (release cancels,
+    /// like the dead-zone). Dominant axis and dead-zone as `direction`.
     static func colorDirection(dx: CGFloat, dy: CGFloat) -> Guess? {
         let adx = abs(dx), ady = abs(dy)
         if max(adx, ady) < dragThreshold { return nil }
-        guard adx > ady else { return nil }
-        return dx < 0 ? .red : .black
+        guard ady >= adx else { return nil }          // sideways arms nothing
+        return dy > 0 ? .red : .black                 // up / down
+    }
+
+    /// THE STANDOFF (v7.19): the deal's grammar minus Same — up = Higher,
+    /// down = Lower, and a sideways drag arms nothing (the duel has no Same).
+    static func standoffDirection(dx: CGFloat, dy: CGFloat) -> Guess? {
+        let adx = abs(dx), ady = abs(dy)
+        if max(adx, ady) < dragThreshold { return nil }
+        guard ady >= adx else { return nil }          // sideways arms nothing
+        return dy > 0 ? .higher : .lower              // up / down
+    }
+
+    /// CALL THE SUIT (v7.19): UP = ♥, DOWN = ♦ (the red suits vertical —
+    /// where ▲/▼ sit on the re-styled rail), LEFT = ♠, RIGHT = ♣ (the black
+    /// suits horizontal — the middle slabs). The same 26pt dead-zone and
+    /// dominant-axis grammar as `direction`; an exact-axis diagonal resolves
+    /// VERTICAL, exactly like `direction`/`colorDirection` (`adx > ady`
+    /// fails on a perfect diagonal, so the vertical arm wins).
+    static func suitCallDirection(dx: CGFloat, dy: CGFloat) -> Guess? {
+        let adx = abs(dx), ady = abs(dy)
+        if max(adx, ady) < dragThreshold { return nil }
+        if adx > ady { return dx > 0 ? .clubs : .spades }   // right = ♣, left = ♠
+        return dy > 0 ? .hearts : .diamonds                 // up = ♥, down = ♦
     }
 
     // MARK: - Hold for help

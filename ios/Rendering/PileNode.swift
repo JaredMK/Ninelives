@@ -183,6 +183,11 @@ public final class PileNode: SKNode {
 
     public var boxSize: CGSize { cardScale.size }
 
+    /// v7.19 RED OR BLACK: every face this pile shows (the top card AND the
+    /// fan) bakes in the classic red/black scheme — the Kowboy's game IS the
+    /// colour call. Set by the scene from its `colorCall` flag.
+    public var standardSuits = false
+
     public init(index: Int, scale: CardArt.Scale) {
         self.index = index
         self.cardScale = scale
@@ -244,7 +249,9 @@ public final class PileNode: SKNode {
     private func applyFace(top: LiveCard?, dead: Bool, animateDeath: Bool = false) {
         // Top card face (a dead pile keeps showing the card that killed it).
         if let top {
-            card.setFace(CardArt.Face(top))
+            var face = CardArt.Face(top)
+            face.standardColors = standardSuits
+            card.setFace(face)
             card.isHidden = false
         } else {
             card.isHidden = true
@@ -759,7 +766,9 @@ public final class PileNode: SKNode {
         let shown = full ? cards : Array(cards.suffix(3))
         // Bottom-of-stack first so the top card stays on top.
         for (i, c) in shown.enumerated() where i < shown.count - 1 {
-            let n = CardNode(face: CardArt.Face(c), scale: full ? cardScale : .half)
+            var face = CardArt.Face(c)
+            face.standardColors = standardSuits
+            let n = CardNode(face: face, scale: full ? cardScale : .half)
             let step: CGFloat = full ? 16 : 6
             let off = CGFloat(shown.count - 1 - i) * step
             n.position = CGPoint(x: -off * 0.35, y: off)

@@ -147,6 +147,15 @@ public enum CRT {
     }
 
     public static func color(forSuit suit: String) -> UIColor { suitColor(suit) }
+
+    /// RED OR BLACK (v7.19): the CLASSIC scheme, ignoring Colorful Cards —
+    /// the Kowboy's game IS the colour call, so a blue ♦ or green ♣ would
+    /// break it. Never a global flip: faces opt in per bake via
+    /// `CardArt.Face.standardColors`, so no other surface or cache moves.
+    public static func standardSuitColor(_ suit: String) -> UIColor {
+        if suit == "★" { return gold }   // Joker
+        return (suit == "♥" || suit == "♦") ? suitRed : ink
+    }
 }
 
 public extension UIColor {

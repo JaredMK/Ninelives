@@ -27,6 +27,9 @@ public struct DealOutcome {
     /// v7.18: every pile's card count at the end (dead piles keep theirs) —
     /// RED OR BLACK pays the largest of them.
     public var pileCardCounts: [Int] = []
+    /// v7.19 THE STANDOFF: the final kill ledger the duel is scored on.
+    public var standoffPlayerKills: Int = 0
+    public var standoffKowboyKills: Int = 0
 }
 
 /// Wires GameCore to the scene. The engine owns every rule; this only listens
@@ -141,6 +144,14 @@ public final class DealController {
     /// (RedOrBlack in GameCore): colour calls, a bare loadout, no durable
     /// deck writes. Read off the plan so a resume re-derives it.
     public var isRedOrBlack: Bool { plan?.redOrBlack == true }
+    /// v7.19 THE KOWBOY's STANDOFF — his other game (Standoff in GameCore):
+    /// higher/lower calls, alternating turns, the kill ledger. Same bare
+    /// loadout and no-durable-write contract.
+    public var isStandoff: Bool { plan?.standoff == true }
+    /// v7.19 THE KOWBOY's CALL THE SUIT — his third game (CallTheSuit in
+    /// GameCore): exact-suit calls, a bare loadout, no durable deck writes,
+    /// `payoutMult` × the largest pile pays. Read off the plan like the others.
+    public var isCallTheSuit: Bool { plan?.callTheSuit == true }
 
     // MARK: - Boot
 
@@ -322,7 +333,8 @@ public final class DealController {
         // RED OR BLACK (v7.18): the Kowboy's game plays BARE — no Pillar, no
         // Base, no Same-Power, no Same charge — whatever the campaign has
         // equipped; the loadout stays equipped for the next real deal.
-        let bare = isZen || p.redOrBlack
+        // v7.19/v7.19: THE STANDOFF and CALL THE SUIT play bare the same way.
+        let bare = isZen || p.redOrBlack || p.standoff || p.callTheSuit
         let equippedPillars = bare
             ? [String?](repeating: nil, count: CampaignLayout.columnSlots) : campaign.columnPillars
         let layout = CampaignLayout.layoutForPiles(p.piles, pillars: equippedPillars)
@@ -333,6 +345,10 @@ public final class DealController {
         let samePower = bare ? nil : campaign.getSamePower()
         let config = p.redOrBlack
             ? RedOrBlack.runConfig(cols: layout.cols, noStickers: campaign.rules().noStickers)
+            : p.standoff
+            ? Standoff.runConfig(cols: layout.cols, noStickers: campaign.rules().noStickers)
+            : p.callTheSuit
+            ? CallTheSuit.runConfig(cols: layout.cols, noStickers: campaign.rules().noStickers)
             : RunConfig(cols: layout.cols,
                         sameCharge: isZen ? false : campaign.getSameCharge(),
                         samePower: samePower,
@@ -380,11 +396,11 @@ public final class DealController {
             && campaign.saveStore.pref("eventFeed") != "0"
         EventFeedLog.shared.reset()
         scene.clearNotices()   // v7.12: nothing queued from the last deal lingers into this one
-        if isCampaign, !p.redOrBlack {
+        if isCampaign, !p.redOrBlack, !p.standoff, !p.callTheSuit {
             // TELEMETRY (v7.00): deal_start — the deal's shape + the full
             // loadout (replaces the bare v6.92 `loadout`). The core dedupes
             // the redeal/resume re-boots of the same deal number. (The
-            // Kowboy's game is not a deal — it stays out of the deal stats.)
+            // Kowboy's games are not deals — they stay out of the deal stats.)
             Telemetry.dealStarted(campaign: campaign, cards: p.deckForDeal.count,
                                   piles: p.piles, rating: p.rating)
         }
@@ -421,11 +437,14 @@ public final class DealController {
             }
             resumeMidDeal = nil
         }
-        // Zen collapses the artifact slot rows; so does RED OR BLACK (v7.18) —
-        // no Pillar or Base can ever sit there in the Kowboy's game.
-        scene.slotsVisible = !(isZen || p.redOrBlack)
+        // Zen collapses the artifact slot rows; so do the Kowboy's games
+        // (v7.18 RED OR BLACK, v7.19 THE STANDOFF, v7.19 CALL THE SUIT) — no
+        // Pillar or Base can ever sit there.
+        scene.slotsVisible = !(isZen || p.redOrBlack || p.standoff || p.callTheSuit)
         scene.isZen = isZen
         scene.colorCall = p.redOrBlack   // v7.18: the RED / BLACK rail
+        scene.sameHidden = p.standoff    // v7.19: no Same in the duel
+        scene.suitCall = p.callTheSuit   // v7.19: the four-suit rail
         // Every boot deals out (first deal AND reshuffle re-deals route
         // here): hold the assist glow until the cascade lands.
         assistGate.dealOutStarted()
@@ -515,8 +534,26 @@ public final class DealController {
 
         case .pileKilled:
             // Stats only (web parity): the death VISUAL comes from the resolved
-            // or base-fired handler that carries the context.
-            if isCampaign, !campaign.isExhibition() { campaign.stats.bump("pilesLost") }
+            // or base-fired handler that carries the context. The Kowboy's
+            // turn-based games (v7.19 STANDOFF, v7.19 CALL THE SUIT) make no
+            // stat bumps.
+            if isCampaign, !campaign.isExhibition(), !isStandoff, !isCallTheSuit {
+                campaign.stats.bump("pilesLost")
+            }
+
+        case .standoffKill(let index, let side):
+            // THE STANDOFF (v7.19): WHOSE call killed the pile, said three
+            // ways — a float at the pile, a LASTING tag on the dead pile, and
+            // the running tally in the reward band (synced in refreshAll).
+            // (The feed line rides the recT the engine logged.)
+            animQueue.add(priority: 1) { [weak self] done in
+                guard let self else { done(); return }
+                let his = side == .kowboy
+                self.scene.floatCue(his ? "KOWBOY KILLED IT" : "YOU KILLED IT",
+                                    at: index, color: his ? CRT.gold : CRT.suitRed)
+                self.scene.markStandoffKill(at: index, kowboy: his)
+                done()
+            }
 
         case .guarded(let index, _, _, let drawn):
             Haptics2.medium()   // web: MEDIUM on every save
@@ -546,7 +583,9 @@ public final class DealController {
             // v6.85: a conditional sticker's failed bet — durable on the
             // campaign card (the sticker leaves, the curse arrives). Zen and
             // debug boards live on the LiveCard alone.
-            if isCampaign, !isRedOrBlack { _ = campaign.convertStickerOnCard(cardId, from: from, to: to) }
+            if isCampaign, !isRedOrBlack, !isStandoff, !isCallTheSuit {
+                _ = campaign.convertStickerOnCard(cardId, from: from, to: to)
+            }
             // v6.89: the card LANDS still wearing the OLD sticker — the
             // engine's truth converted at the landing, but the scene shows
             // the pre-conversion look until the queued morph beat (sound +
@@ -661,9 +700,10 @@ public final class DealController {
             // — then the crumple sound (the strip cue, not the apply cue
             // this handler wrongly played before), a badge pop, and the
             // red PEELED ring, the deferred-reveal idiom.
-            // v7.18 RED OR BLACK: the strip stays on the live card only — the
-            // Kowboy's game makes no durable deck change.
-            if isCampaign, !isRedOrBlack {
+            // v7.18 RED OR BLACK / v7.19 STANDOFF / v7.19 CALL THE SUIT: the
+            // strip stays on the live card only — the Kowboy's games make no
+            // durable deck change.
+            if isCampaign, !isRedOrBlack, !isStandoff, !isCallTheSuit {
                 var counts: [String: Int] = [:]
                 for t in types { counts[t, default: 0] += 1 }
                 for (t, n) in counts { _ = campaign.removeStickerInstances(cardId, t, n) }
@@ -884,6 +924,12 @@ public final class DealController {
             // durable-write contract as a Base's valueApplied (Chorus, Rank
             // Setter) — without this they vanished when the deal ended.
             for r in res.rankApplied { _ = campaign.randomizeCard(r.cardId, to: r.value) }
+            // LONG ODDS (v7.19 bugfix): the purged card leaves the CAMPAIGN
+            // deck for good — the Final Cut / Pauper's Diamond contract (the
+            // engine reports `purgedCardId`; the flow commits the removal).
+            // Without this write the card returned on the next deal.
+            // (Red or Black can't equip a Same-Power, so no extra gate.)
+            if isCampaign, let purged = res.purgedCardId { _ = campaign.removeDeckCard(purged) }
             // The histogram tracks the deal AS IT STANDS — a Rank Flood
             // rewrite or a Long Odds purge changed it (v6.99, the Chorus
             // staleness fix's twin).
@@ -1328,9 +1374,9 @@ public final class DealController {
         // WIN MUSIC timed to the dance; a run clear gets the grand tune.
         if !reduceMotion {
             if win {
-                // (v7.18: the Kowboy's game can be jumped into from any node —
-                // it is never the run's boss win, whatever node it sits on.)
-                let isRunBossWin = isCampaign && !isRedOrBlack && campaign.currentNode().map {
+                // (v7.18: the Kowboy's games can be jumped into from any node —
+                // they are never the run's boss win, whatever node they sit on.)
+                let isRunBossWin = isCampaign && !isRedOrBlack && !isStandoff && !isCallTheSuit && campaign.currentNode().map {
                     $0.type == "boss" && campaign.isRunBoss($0.id)
                 } == true
                 if isRunBossWin { Sound.shared.runClear() } else { Sound.shared.dealWon() }
@@ -1366,7 +1412,9 @@ public final class DealController {
             stickerPeels: engine.run.stickerPeels,
             survivingGuessWord: win ? nil : lastSurvivingWord,
             suitsLanded: suitsLanded,
-            pileCardCounts: engine.pileCardCounts())
+            pileCardCounts: engine.pileCardCounts(),
+            standoffPlayerKills: engine.run.standoffPlayerKills,
+            standoffKowboyKills: engine.run.standoffKowboyKills)
     }
 
     /// Debug path result: (won, coins, score).
@@ -1447,7 +1495,7 @@ public final class DealController {
     // MARK: - Player actions
 
     public func select(pile: Int) {
-        guard !interactionLocked, !isOver else { return }
+        guard !interactionLocked, !isOver, !kowboyTurn else { return }
         guard engine.board.isActive(pile) else { return }
         // MAGNET curse: while any magnet tops the board, only magnet piles
         // take a selection — a refused tap pulses the pull so the refusal
@@ -1468,24 +1516,78 @@ public final class DealController {
     }
 
     public func guess(_ g: Guess, pile: Int? = nil) {
-        guard !interactionLocked, !isOver, !promptActive, !secondWindDrawInFlight else { return }
+        guard !interactionLocked, !isOver, !promptActive, !secondWindDrawInFlight, !kowboyTurn else { return }
         guard let target = pile ?? scene.currentSelection else { return }
         guard engine.board.isActive(target), !engine.deck.isEmpty else { return }
         // The DIRECTIONAL guess cue lives here, not in the button handler, so a
         // swipe and a button press sound identical. Rises / holds / falls with
-        // the call itself.
+        // the call itself. CALL THE SUIT (v7.19): the suit calls ride the cue
+        // of the rail position their swipe arms (♥ up / ♦ down / ♠♣ sideways).
         switch g {
-        case .higher, .red: Sound.shared.guessHigher()   // RED rides the rising cue
-        case .same: Sound.shared.guessSame()
-        case .lower, .black: Sound.shared.guessLower()   // BLACK the falling one
+        case .higher, .red, .hearts: Sound.shared.guessHigher()   // RED/♥ ride the rising cue
+        case .same, .spades, .clubs: Sound.shared.guessSame()     // the sideways pair, neutral
+        case .lower, .black, .diamonds: Sound.shared.guessLower() // BLACK/♦ the falling one
         }
         engine.guess(target, g)
+        // THE STANDOFF (v7.19): the player's turn resolves, then the Kowboy
+        // takes his — the UI's timer picks this flag up, walks his beat
+        // (highlight → bark → resolve) and clears it. A parked prompt only
+        // DELAYS his beat (kowboyCanAct stays shut until it's answered); a
+        // guess that ended the duel leaves no turn to take.
+        if isStandoff, !isOver, engine.status == "playing", !engine.deck.isEmpty {
+            kowboyTurn = true
+        }
         // Deselect BEFORE the prompts drain: an action offer highlights its
         // target piles, and the old order cleared that highlight the instant
         // it was set — "shuffle the highlighted pile" with nothing lit.
         if !isOver { scene.setSelected(nil); scene.charReleaseLook() }
         drainPrompts()
         refreshAll()
+    }
+
+    // MARK: - The Standoff: the Kowboy's turn (v7.19)
+
+    /// True while the duel is between turns — the player's call resolved and
+    /// the Kowboy's is pending. Player input is refused for the duration.
+    /// Controller-side only (never snapshotted): a kill mid-beat resumes the
+    /// deal on the PLAYER's turn, the one harmless direction to drift.
+    public private(set) var kowboyTurn = false
+
+    /// His beat may run: his turn is up, the board is live, nothing is
+    /// parked, and there is still a card to draw.
+    public var kowboyCanAct: Bool {
+        isStandoff && kowboyTurn && !isOver && !interactionLocked && !promptActive
+            && !secondWindDrawInFlight && engine != nil && !engine.deck.isEmpty
+            && engine.status == "playing"
+    }
+
+    /// His move, COMPUTED (the engine's seeded AI) — the UI highlights and
+    /// barks FIRST, then resolves through `kowboyResolve`. nil outside the
+    /// duel or when nothing is callable.
+    public func standoffKowboyChoice() -> (pile: Int, call: Guess)? {
+        guard kowboyCanAct else { return nil }
+        return engine.standoffKowboyChoice()
+    }
+
+    /// Resolve the Kowboy's announced move — the kill lands on HIS ledger.
+    public func kowboyResolve(pile: Int, call: Guess) {
+        guard kowboyCanAct else { return }
+        switch call {
+        case .higher: Sound.shared.guessHigher()
+        case .lower:  Sound.shared.guessLower()
+        default: break   // the duel has no other call
+        }
+        kowboyTurn = false
+        engine.guess(pile, call, actor: .kowboy)
+        drainPrompts()
+        refreshAll()
+    }
+
+    /// The `-autoCampaign` stand-in's move (the player plays perfectly; the
+    /// Kowboy's AI is the engine's). nil when it isn't the player's turn.
+    public func standoffPlayerAutoMove() -> (pile: Int, call: Guess)? {
+        guard isStandoff, !kowboyTurn, canAcceptGuess else { return nil }
+        return engine.standoffBestMove()
     }
 
     // MARK: - In-deal offers (the paid-bury / shuffle / donate prompts)
@@ -2058,9 +2160,24 @@ public final class DealController {
         return (pile, red >= black ? .red : .black)
     }
 
+    /// v7.19 CALL THE SUIT's autopilot move: any alive pile, the suit the
+    /// player-visible census has most of (ties break ♠♥♦♣, deterministic).
+    /// nil outside his game.
+    public func callTheSuitAutoMove() -> (pile: Int, call: Guess)? {
+        guard isCallTheSuit, let engine, !engine.deck.isEmpty,
+              let pile = (0..<engine.board.size).first(where: { engine.board.isActive($0) }) else { return nil }
+        let suits = engine.visibleSuitCounts()
+        var best: (count: Int, call: Guess) = (-1, .spades)
+        for (s, call) in [("♠", Guess.spades), ("♥", .hearts), ("♦", .diamonds), ("♣", .clubs)] {
+            let n = suits[s] ?? 0
+            if n > best.count { best = (n, call) }
+        }
+        return (pile, best.call)
+    }
+
     public var canAcceptGuess: Bool {
         engine != nil && !interactionLocked && !isOver && !promptActive
-            && !secondWindDrawInFlight && !engine.deck.isEmpty
+            && !secondWindDrawInFlight && !kowboyTurn && !engine.deck.isEmpty
     }
     /// Guesses resolved this deal — 0 means the board is still as dealt.
     public var totalGuessesMade: Int { engine?.run.totalGuesses ?? 0 }
@@ -2427,7 +2544,9 @@ public final class DealController {
             guard let id, let def = GameData.shared.pillarTypes.get(id) else { continue }
             let alive = aliveInColumn(col)
             switch def.effect {
-            case "streakSize", "streakTribute":
+            case "streakSize", "streakTribute", "streakCoin":
+                // Streak Coin (v7.19) shares the consecutive-correct pill: the
+                // live streak count, `hot` from its own data threshold (4).
                 let s = engine.run.colStreak?[safe: col] ?? 0
                 let thr = def.int("threshold", 3)
                 out[col] = .streak(s, hot: thr > 0 && s >= thr)
@@ -2522,6 +2641,17 @@ public final class DealController {
             // RED OR BLACK (v7.18): the one number the game pays — the largest
             // pile so far. No bonus term, no score product.
             scene.syncRewardRedOrBlack(largest: engine.largestPileCount())
+        } else if isStandoff {
+            // THE STANDOFF (v7.19): the kill ledger IS the scoreboard — and
+            // the persistent half of kill attribution.
+            scene.syncRewardStandoff(player: engine.run.standoffPlayerKills,
+                                     kowboy: engine.run.standoffKowboyKills,
+                                     limit: Standoff.killLimit())
+        } else if isCallTheSuit {
+            // CALL THE SUIT (v7.19): the one number the game pays — the
+            // multiplier × the largest pile so far.
+            scene.syncRewardCallTheSuit(payout: CallTheSuit.payout(pileCardCounts: engine.pileCardCounts()),
+                                        mult: CallTheSuit.payoutMult())
         } else if !isZen {
             scene.syncReward(base: plan?.flatReward ?? dealBaseDebug(), bonus: liveBonus(),
                              alive: engine.board.aliveCount(), minAlive: engine.board.minAliveCards())
@@ -2552,7 +2682,7 @@ public final class DealController {
         // guess is made; an UNAFFORDABLE price shows the button disabled, not
         // hidden.
         scene.syncControls(canGuess: canGuess,
-                           showReshuffle: !isZen && !isOver && engine.run.totalGuesses == 0
+                           showReshuffle: !isZen && !isStandoff && !isOver && engine.run.totalGuesses == 0
                                && !interactionLocked,
                            reshuffleEnabled: canAffordReshuffle,
                            blocked: blocked)
@@ -2582,6 +2712,8 @@ public final class DealController {
     private func currentPayout() -> Double {
         // RED OR BLACK (v7.18): exactly the largest pile's card count.
         if isRedOrBlack { return Double(engine.largestPileCount()) }
+        // CALL THE SUIT (v7.19): the multiplier × the largest pile.
+        if isCallTheSuit { return Double(CallTheSuit.payout(pileCardCounts: engine.pileCardCounts())) }
         var s = PayoutStats()
         s.won = true
         s.flat = plan?.flatReward ?? dealBaseDebug()
@@ -2607,9 +2739,10 @@ public final class DealController {
     /// Re-deal the piles (before the FIRST guess only). A campaign deal PAYS
     /// the escalating redeal price and re-mints from the deal's keyed stream.
     /// Zen has NO reshuffle (climb deals only — user call, overrides the web's
-    /// free zen reshuffle).
+    /// free zen reshuffle). THE STANDOFF (v7.19) has none either — a re-deal
+    /// would restart the kill ledger at love-all for coins.
     public func reshuffle() {
-        guard !isZen, !isOver, engine.run.totalGuesses == 0 else { return }
+        guard !isZen, !isStandoff, !isOver, engine.run.totalGuesses == 0 else { return }
         // The re-deal's cascade is coming: re-arm the assist gate NOW and
         // clear the stale glow so it doesn't ride the gather-back animation.
         assistGate.dealOutStarted()
@@ -2674,9 +2807,12 @@ public final class DealController {
                 // v7.18: a RED OR BLACK reshuffle re-mints the Kowboy's game.
                 let rob: DealPlanner.RedOrBlackSpec? = self.plan?.redOrBlack == true
                     ? DealPlanner.RedOrBlackSpec(nodeId: self.plan?.redOrBlackNodeId ?? -1) : nil
+                // v7.19: a CALL THE SUIT reshuffle re-mints his suit game too.
+                let cts: DealPlanner.CallTheSuitSpec? = self.plan?.callTheSuit == true
+                    ? DealPlanner.CallTheSuitSpec(nodeId: self.plan?.callTheSuitNodeId ?? -1) : nil
                 var p = DealPlanner.plan(campaign: self.campaign, runMap: runMap,
                                          reshuffleIndex: self.reshuffleIndex, redealCost: self.redealCost,
-                                         ambush: ambush, redOrBlack: rob)
+                                         ambush: ambush, redOrBlack: rob, callTheSuit: cts)
                 // An ambush reshuffle keeps its fixed shape (cards+piles from spec).
                 if self.plan?.isAmbush == true { p.isAmbush = true; p.ambushBounty = self.plan!.ambushBounty; p.ambushNodeId = self.plan!.ambushNodeId }
                 self.plan = p

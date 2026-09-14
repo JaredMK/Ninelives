@@ -172,6 +172,22 @@ public final class RunState {
     /// always empty between actions and never needs the snapshot.
     public var freshCurses: [(cardId: Int, type: String)] = []
 
+    /// v7.19 TRAPDOOR is FIRST-LANDING-ONLY per deal: the card ids whose
+    /// Trapdoor already opened. Without this ledger two Trapdoor carriers
+    /// could bounce each other forever — each dropped card returns to the
+    /// deck, lands again later, and its own Trapdoor fires again. A card in
+    /// this set lands harmlessly (its Trapdoor reports itself "skipped").
+    /// Per-deal and round-trips the mid-deal snapshot, or save/resume would
+    /// re-arm the loop.
+    public var trapdoorFired = Set<Int>()
+
+    /// v7.19 THE STANDOFF — the kill ledger: piles killed by the PLAYER's
+    /// calls vs the KOWBOY's. First side to `Standoff.killLimit` LOSES.
+    /// Per-deal and round-trips the mid-deal snapshot, or a kill mid-game
+    /// would restart the duel at love-all.
+    public var standoffPlayerKills = 0
+    public var standoffKowboyKills = 0
+
     /// Display-only: the next deck card is revealed.
     public var revealNextActive = false
     /// Pile indices with an active directional hint (display only).
@@ -237,11 +253,27 @@ public struct RunConfig {
     /// The flow keeps Pillars/Bases/Same-Power out of the config and skips
     /// every durable write-back; the engine only owns the three rules above.
     public var redOrBlack = false
+    /// v7.19 THE KOWBOY's STANDOFF: Higher/Lower only (Same is refused, no
+    /// Same Shield exists), every pile death is attributed to the side whose
+    /// call killed it (`run.standoffPlayerKills` / `standoffKowboyKills`),
+    /// the game ENDS as a completion the moment a side reaches the kill
+    /// limit (that side LOSES) or the piles/deck run out, and a killing
+    /// carrier's killCurse stickers do NOT convert (same no-op as his other
+    /// game). The flow alternates the turns and skips every durable write.
+    public var standoff = false
+    /// v7.19 THE KOWBOY's CALL THE SUIT: every call is an exact-SUIT call
+    /// (`.spades` / `.hearts` / `.diamonds` / `.clubs`; Higher/Lower/Same and
+    /// the colour calls are refused), a pile's death is never a loss (the
+    /// game ENDS when the last pile dies — the same completion seam as Red or
+    /// Black), and a killing carrier's killCurse stickers do NOT convert.
+    /// The flow keeps Pillars/Bases/Same-Power out of the config and skips
+    /// every durable write-back; the engine only owns the three rules above.
+    public var callTheSuit = false
     public init(cols: [Int]? = nil, sameCharge: Bool = false, samePower: String? = nil,
                 samePowerVariant: String? = nil, pillarRankVariants: [String: Int] = [:],
                 shopRolls: [String: ShopRoll] = [:],
                 noStickers: Bool = false, isAmbush: Bool = false, isBoss: Bool = false,
-                redOrBlack: Bool = false) {
+                redOrBlack: Bool = false, standoff: Bool = false, callTheSuit: Bool = false) {
         self.cols = cols; self.sameCharge = sameCharge
         self.samePower = samePower; self.samePowerVariant = samePowerVariant
         self.pillarRankVariants = pillarRankVariants
@@ -250,6 +282,8 @@ public struct RunConfig {
         self.isAmbush = isAmbush
         self.isBoss = isBoss
         self.redOrBlack = redOrBlack
+        self.standoff = standoff
+        self.callTheSuit = callTheSuit
     }
 }
 
@@ -292,6 +326,10 @@ public enum EngineEvent {
     case sameSaved(index: Int, guess: Guess, current: LiveCard, drawn: LiveCard, sameCharge: Bool)
     case sameBanked(index: Int, sameCharge: Bool)
     case pileKilled(index: Int)
+    /// v7.19 THE STANDOFF: a pile died and the kill is ATTRIBUTED — emitted
+    /// alongside `.pileKilled`, only in a standoff deal, so the UI can say
+    /// WHOSE call did it (and mark the dead pile lastingly).
+    case standoffKill(index: Int, by: Standoff.Side)
     case buried(index: Int, count: Int, source: String)
     case stickerCoins(index: Int, label: String, amount: Double)
     case pillarFired(col: Int, effect: String, label: String, amount: Double, moves: [(from: Int, to: Int)])
@@ -361,9 +399,16 @@ public enum Guess: String, Sendable, CaseIterable {
     /// v7.18 THE KOWBOY's Red or Black: the COLOR calls. Only a `redOrBlack`
     /// deal accepts them (and accepts nothing else) — see GameEngine.guess.
     case red, black
+    /// v7.19 THE KOWBOY's Call the Suit: the four EXACT-SUIT calls. Only a
+    /// `callTheSuit` deal accepts them (and accepts nothing else).
+    case spades, hearts, diamonds, clubs
 
     /// The two colour calls, the two directional calls, and Same.
     public var isColorCall: Bool { self == .red || self == .black }
+    /// The four suit calls — the `isColorCall` counterpart (v7.19).
+    public var isSuitCall: Bool {
+        self == .spades || self == .hearts || self == .diamonds || self == .clubs
+    }
 }
 
 /// The itemized Pillar payout for the current board state.

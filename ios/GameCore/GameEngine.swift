@@ -690,8 +690,10 @@ public final class GameEngine {
 
     // MARK: - Guess resolution
 
-    /// Resolve a guess on a pile.
-    public func guess(_ index: Int, _ g: Guess) {
+    /// Resolve a guess on a pile. `actor` is THE STANDOFF's kill-attribution
+    /// axis (v7.19): whose call this is — every other deal always passes
+    /// `.player` (the default).
+    public func guess(_ index: Int, _ g: Guess, actor: Standoff.Side = .player) {
         guard status == "playing", let run, run.started else { return }
         guard board.isActive(index), !deck.isEmpty else { return }
         // MAGNET: while any magnet card is a top, only magnet piles take a
@@ -706,6 +708,13 @@ public final class GameEngine {
         // ordinary deal takes none — a mismatched call is refused before the
         // draw, like a blocked one.
         if g.isColorCall != runConfig.redOrBlack { return }
+        // CALL THE SUIT (v7.19): a suit deal takes ONLY suit calls, the same
+        // gate on the other axis.
+        if g.isSuitCall != runConfig.callTheSuit { return }
+        // THE STANDOFF (v7.19): no Same — the duel is Higher/Lower only and
+        // no Same Shield exists to catch a tie (a tie kills). Refused before
+        // the draw, like a blocked call.
+        if runConfig.standoff, g == .same { return }
 
         // v6.85: a new landing — last landing's fresh-curse ledger expires.
         run.freshCurses.removeAll()
@@ -740,6 +749,13 @@ public final class GameEngine {
         // Joker rule below (a Blank is caught here).
         case .red:    correct = drawn.red || drawn.blank
         case .black:  correct = !drawn.red || drawn.blank
+        // CALL THE SUIT (v7.19): the call is the DRAWN card's EXACT suit.
+        // Same Joker/Blank rule as the colour calls — a rankless/suitless
+        // card is never wrong.
+        case .spades:   correct = drawn.suit == "♠" || drawn.blank
+        case .hearts:   correct = drawn.suit == "♥" || drawn.blank
+        case .diamonds: correct = drawn.suit == "♦" || drawn.blank
+        case .clubs:    correct = drawn.suit == "♣" || drawn.blank
         }
         // Wild Aces: an Ace landing in this column counts as HIGH or LOW — pick
         // the value(s) for any Ace involved that make the guess correct.
@@ -753,6 +769,7 @@ public final class GameEngine {
                                   : (dAce ? (current.value == 14 || current.value == 1)
                                           : (drawn.value == 14 || drawn.value == 1))
             case .red, .black: break   // a colour call has no rank to flip (pillars never run here anyway)
+            case .spades, .hearts, .diamonds, .clubs: break   // nor does a suit call (v7.19)
             }
             // The FLIP is shown (v6.50): an Ace playing low without a cue
             // read as a rules glitch, the one silent save in the audit.
@@ -931,6 +948,7 @@ public final class GameEngine {
             // Dormant this landing, like every conversion.
             convertKillCurses(index, drawn)
             board.kill(index)
+            noteStandoffKill(index: index, actor: actor)
             let t = stickerTypes.all().first { $0.behavior == "malfunction" }
             logLine("MALFUNCTION: \(cardName(drawn)) blew the pile as it landed")
             recT("sticker", "malfunction", t?.label ?? "Malfunction", ["kills": 1])
@@ -959,22 +977,31 @@ public final class GameEngine {
             // drawn card. The pile always keeps its top. v6.85: a Trapdoor
             // that a conversion appended DURING this landing is dormant (the
             // freshCurses ledger) — it opens from the card's NEXT landing.
+            // v7.19: FIRST-LANDING-ONLY per deal (run.trapdoorFired) — a
+            // carrier whose card already opened its Trapdoor does nothing on
+            // re-landing, so two Trapdoor cards can no longer bounce each
+            // other out of and back into the deck forever.
             let doors = drawn.stickers.filter { st in
                 guard stickerTypes.get(st.type)?.behavior == "trapdoor" else { return false }
                 return !run.freshCurses.contains { $0.cardId == drawn.id && $0.type == st.type }
             }
             if !doors.isEmpty {
-                var dropped = 0
-                for _ in doors {
-                    guard let fell = board.removeBottom(index) else { break }
-                    deck.returnCard(fell)
-                    dropped += 1
-                }
-                if dropped > 0 {
-                    let def = stickerTypes.get(doors[0].type)
-                    logLine("Trapdoor: \(dropped) card\(dropped == 1 ? "" : "s") fell out of the pile's bottom, back into the deck (hidden)")
-                    recT("sticker", doors[0].type, def?.label ?? "Trapdoor", ["cards": Double(dropped)])
-                    emit(.trapdoorDropped(index: index, count: dropped))
+                if run.trapdoorFired.contains(drawn.id) {
+                    recT("sticker", "trapdoor", "Trapdoor", ["skipped": 1])
+                } else {
+                    run.trapdoorFired.insert(drawn.id)
+                    var dropped = 0
+                    for _ in doors {
+                        guard let fell = board.removeBottom(index) else { break }
+                        deck.returnCard(fell)
+                        dropped += 1
+                    }
+                    if dropped > 0 {
+                        let def = stickerTypes.get(doors[0].type)
+                        logLine("Trapdoor: \(dropped) card\(dropped == 1 ? "" : "s") fell out of the pile's bottom, back into the deck (hidden)")
+                        recT("sticker", doors[0].type, def?.label ?? "Trapdoor", ["cards": Double(dropped)])
+                        emit(.trapdoorDropped(index: index, count: dropped))
+                    }
                 }
             }
             logLine("→ \(cardName(drawn)) landed on \(cardName(current)) · pile survived (\(board.piles[index].cards.count) cards)")
@@ -1067,7 +1094,7 @@ public final class GameEngine {
             // can (Shuffle / Donate) — surface them through the same path.
             surfaceActionOffer()
         } else {
-            applyPileDeath(index: index, g: g, current: current, drawn: drawn, col: col)
+            applyPileDeath(index: index, g: g, current: current, drawn: drawn, col: col, actor: actor)
         }
 
         let net = run.bonusCoins - bonusBefore
@@ -1128,9 +1155,28 @@ public final class GameEngine {
         recT("pillar", pillar.id, pillar.label, ["saves": 1, "revived": 1])
     }
 
+    /// THE STANDOFF's kill ledger (v7.19): a pile died — attribute it to the
+    /// side whose call killed it, announce it (logbook + the recT feed line),
+    /// and emit the UI's marker event. A no-op outside his duel.
+    func noteStandoffKill(index: Int, actor: Standoff.Side) {
+        guard runConfig.standoff, let run else { return }
+        switch actor {
+        case .player: run.standoffPlayerKills += 1
+        case .kowboy: run.standoffKowboyKills += 1
+        }
+        let who = actor == .kowboy ? "the Kowboy's call" : "your call"
+        logLine("STANDOFF: pile \(index + 1) killed by \(who) "
+                + "(you \(run.standoffPlayerKills) · Kowboy \(run.standoffKowboyKills))")
+        // The recT seam feeds telemetry AND the event feed — the feed's
+        // "kills" mapping renders this as "Pile destroyed by …".
+        recT("standoff", actor == .kowboy ? "kowboyKill" : "playerKill", who, ["kills": 1])
+        emit(.standoffKill(index: index, by: actor))
+    }
+
     /// The fatal landing — shared by the inline death branch and a DECLINED
     /// Second Wind choice (the death the parked save interrupted, run late).
-    func applyPileDeath(index: Int, g: Guess, current: LiveCard, drawn: LiveCard, col: Int?) {
+    func applyPileDeath(index: Int, g: Guess, current: LiveCard, drawn: LiveCard, col: Int?,
+                        actor: Standoff.Side = .player) {
         // Second Wind rolled and MISSED on the way to this death — say so.
         if let mc = secondWindMissCol { emit(.secondWindMiss(index: index, col: mc)); secondWindMissCol = nil }
         // Show the card that killed the pile as its (final) top, then kill it.
@@ -1145,6 +1191,7 @@ public final class GameEngine {
         // trigger in the engine; see convertKillCurses.
         convertKillCurses(index, drawn)
         board.kill(index)
+        noteStandoffKill(index: index, actor: actor)
         emit(.pileKilled(index: index))
         logLine("→ \(cardName(drawn)) landed on \(cardName(current)) · pile died")
         // FINAL CUT (v6.88): the column's LAST pile just fell — the killer
@@ -1203,18 +1250,40 @@ public final class GameEngine {
         guard status == "playing" else { return }
         // Cards drawn during active play (excludes the initial deal).
         run.cardsDrawn = deck.drawn() - run.dealDraws
+        if runConfig.standoff {
+            // THE STANDOFF (v7.19): the game ends the moment a side reaches
+            // the kill limit (that side LOSES), or when the piles/deck run
+            // out (fewer kills wins, ties to the player — Standoff.playerWon).
+            // ALWAYS a completion through the `.won` seam, never a climb
+            // death; `run.result` carries the player's side of it for the
+            // flow's result card.
+            let limit = Standoff.killLimit(data)
+            let limitHit = run.standoffPlayerKills >= limit || run.standoffKowboyKills >= limit
+            if limitHit || !board.anyAlive() || deck.isEmpty {
+                let won = Standoff.playerWon(playerKills: run.standoffPlayerKills,
+                                             kowboyKills: run.standoffKowboyKills, limit: limit)
+                status = "won"
+                run.phase = "ended"
+                run.result = won ? "win" : "loss"
+                logAction(won
+                    ? "STANDOFF WON — the Kowboy killed \(run.standoffKowboyKills), you \(run.standoffPlayerKills) (limit \(limit))"
+                    : "STANDOFF LOST — you killed \(run.standoffPlayerKills), the Kowboy \(run.standoffKowboyKills) (limit \(limit))")
+                emit(.won(pillarPayout: PillarPayout(bonus: 0, lines: [])))
+            }
+            return
+        }
         // Death is checked BEFORE the end-of-deck clear: if the final deck card
         // kills the last alive pile, all-piles-dead is a LOSS — never a clear.
-        if !board.anyAlive(), runConfig.redOrBlack {
-            // RED OR BLACK (v7.18): the last pile falling is how the Kowboy's
-            // game ENDS — a completion, never a loss. Reported through the
-            // won seam so the flow's clear path (not the climb-death path)
-            // takes it; the payout is the largest pile, read by the flow via
-            // largestPileCount().
+        if !board.anyAlive(), runConfig.redOrBlack || runConfig.callTheSuit {
+            // RED OR BLACK (v7.18) / CALL THE SUIT (v7.19): the last pile
+            // falling is how the Kowboy's pile games END — a completion, never
+            // a loss. Reported through the won seam so the flow's clear path
+            // (not the climb-death path) takes it; the payout reads the
+            // largest pile, via largestPileCount().
             status = "won"
             run.phase = "ended"
             run.result = "win"
-            logAction("RED OR BLACK OVER — every pile is dead; largest pile \(largestPileCount()) cards")
+            logAction("\(runConfig.redOrBlack ? "RED OR BLACK" : "CALL THE SUIT") OVER — every pile is dead; largest pile \(largestPileCount()) cards")
             emit(.won(pillarPayout: PillarPayout(bonus: 0, lines: [])))
         } else if !board.anyAlive() {
             status = "lost"
@@ -1513,10 +1582,11 @@ public final class GameEngine {
                 lower = Double(l + jokers) / Double(total)
                 same = Double(s + jokers) / Double(total)
             }
-            // CALL BLOCKS: a call the pile refuses is never a candidate.
+            // CALL BLOCKS: a call the pile refuses is never a candidate. THE
+            // STANDOFF (v7.19) refuses Same game-wide — same rule.
             if !blocked.contains(.higher) { cands.append((i, .higher, higher)) }
             if !blocked.contains(.lower) { cands.append((i, .lower, lower)) }
-            if !blocked.contains(.same) { cands.append((i, .same, same)) }
+            if !blocked.contains(.same), !runConfig.standoff { cands.append((i, .same, same)) }
         }
         for c in cands where c.p > bestP { bestP = c.p }
         return cands.filter { abs($0.p - bestP) <= 1e-9 }
@@ -1525,6 +1595,95 @@ public final class GameEngine {
 
     /// Debug logbook: append a standalone entry for a non-engine action.
     public func log(action title: String, lines: [String] = []) { logAction(title, lines) }
+
+    // MARK: - The Standoff (v7.19)
+
+    /// THE STANDOFF: per-alive-pile survival odds for the two legal calls
+    /// (Higher/Lower only — Same is refused in the duel), read off the
+    /// PLAYER-VISIBLE deck census (the Odds Assist histogram, never the true
+    /// draw order). A call the pile refuses (Higher/Lower Block) reports -1
+    /// so it can never win a max. Pure read: no rng, no state touched.
+    public func standoffOdds() -> [(pile: Int, higher: Double, lower: Double)] {
+        guard let run, run.started, status == "playing", let deck, let board,
+              !deck.isEmpty else { return [] }
+        let counts = visibleRankCounts()
+        let total = counts.values.reduce(0, +)
+        guard total > 0 else { return [] }
+        let jokers = counts[0] ?? 0
+        let magnets = magnetPiles()
+        var out: [(pile: Int, higher: Double, lower: Double)] = []
+        for i in 0..<board.size where board.isActive(i) {
+            guard let top = board.top(i) else { continue }
+            if !magnets.isEmpty, !magnets.contains(i) { continue }
+            let blocked = blockedCalls(i)
+            var higher = 0.0, lower = 0.0
+            if top.joker {
+                higher = 1; lower = 1   // a ★ top: every call survives
+            } else {
+                var h = 0, l = 0
+                for (v, n) in counts where v != 0 {
+                    if v > top.value { h += n } else if v < top.value { l += n }
+                }
+                higher = Double(h + jokers) / Double(total)
+                lower = Double(l + jokers) / Double(total)
+            }
+            out.append((i,
+                        blocked.contains(.higher) ? -1 : higher,
+                        blocked.contains(.lower) ? -1 : lower))
+        }
+        return out
+    }
+
+    /// The best (pile, call) by survival odds — the auto-player's stand-in
+    /// move. Ties break to the lowest pile; no rolls, fully deterministic.
+    public func standoffBestMove() -> (pile: Int, call: Guess)? {
+        standoffOdds().map { t in
+            t.higher >= t.lower ? (pile: t.pile, call: Guess.higher, p: t.higher)
+                                : (pile: t.pile, call: Guess.lower, p: t.lower)
+        }.sorted { $0.p != $1.p ? $0.p > $1.p : $0.pile < $1.pile }.first.map { ($0.pile, $0.call) }
+    }
+
+    /// THE KOWBOY's move — COMPUTED, never resolved: the UI highlights the
+    /// pile and shows his bark first, then resolves it through
+    /// `guess(_:_:actor: .kowboy)`. Two seeded draws off the deal's action
+    /// stream: he picks a best-survival pile at `Standoff.aiBestPile` odds
+    /// (rogue = a strictly suboptimal pile; impossible when everything ties),
+    /// then makes the correct-odds call on it at `Standoff.aiCorrectCall`
+    /// odds (rogue = the wrong-odds call; a dead-even pile has none). nil
+    /// outside the duel or when nothing is callable.
+    public func standoffKowboyChoice() -> (pile: Int, call: Guess)? {
+        guard runConfig.standoff else { return nil }
+        let table = standoffOdds()
+        guard !table.isEmpty else { return nil }
+        // Each pile's ONE best call (Higher on a dead-even read).
+        let entries = table.map { t in
+            t.higher >= t.lower ? (pile: t.pile, call: Guess.higher, p: t.higher)
+                                : (pile: t.pile, call: Guess.lower, p: t.lower)
+        }
+        let bestP = entries.map(\.p).max() ?? 0
+        let best = entries.filter { abs($0.p - bestP) <= 1e-9 }
+        let rogue = entries.filter { $0.p < bestP - 1e-9 }
+        let pick: (pile: Int, call: Guess, p: Double)
+        if rng.next() < Standoff.aiBestPile(data) || rogue.isEmpty {
+            pick = best[rng.index(best.count)]
+        } else {
+            pick = rogue[rng.index(rogue.count)]
+        }
+        var call = pick.call
+        if rng.next() >= Standoff.aiCorrectCall(data) {
+            // Rogue call: the other direction — but only when it is genuinely
+            // worse (a legal, lower-odds call must exist to go rogue with).
+            let other: Guess = pick.call == .higher ? .lower : .higher
+            let otherP = pick.call == .higher
+                ? (table.first { $0.pile == pick.pile }?.lower ?? -1)
+                : (table.first { $0.pile == pick.pile }?.higher ?? -1)
+            if otherP >= 0, otherP < pick.p - 1e-9 { call = other }
+        }
+        logAction("STANDOFF — the Kowboy's call",
+                  ["pile \(pick.pile + 1), \(call.rawValue.uppercased())"
+                   + (call == pick.call ? "" : " (rogue — the wrong-odds call)")])
+        return (pick.pile, call)
+    }
     /// Itemized scoring-Pillar payout for the current board.
     public func pillarPayout() -> PillarPayout { computePillarPayout() }
 

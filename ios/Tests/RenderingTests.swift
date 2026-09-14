@@ -51,6 +51,39 @@ final class RenderingTests: XCTestCase {
         XCTAssertEqual(webDirection(dx: 0, dy: 26), .higher, "26 arms; 25.9 does not")
     }
 
+    // MARK: - RED OR BLACK swipe mapping (v7.19)
+
+    /// Re-implements the APP rule so the test states it independently of the
+    /// app-target code it checks (`DealViewController.colorDirection`, outside
+    /// this bundle). dy UP-positive, same dead-zone and dominant-axis grammar
+    /// as the deal's `direction`:
+    ///   max(|dx|,|dy|) < 26 → nil · |dx| > |dy| → nil (sideways arms nothing)
+    ///   · dy > 0 → red · else black
+    private func colorSwipe(dx: CGFloat, dy: CGFloat) -> Guess? {
+        let adx = abs(dx), ady = abs(dy)
+        if max(adx, ady) < 26 { return nil }
+        guard ady >= adx else { return nil }
+        return dy > 0 ? .red : .black
+    }
+
+    func testColorSwipeUpIsRedDownIsBlackSidewaysIsNothing() {
+        XCTAssertEqual(colorSwipe(dx: 0, dy: 40), .red, "up = RED")
+        XCTAssertEqual(colorSwipe(dx: 0, dy: -40), .black, "down = BLACK")
+        XCTAssertNil(colorSwipe(dx: 40, dy: 0), "right arms nothing")
+        XCTAssertNil(colorSwipe(dx: -40, dy: 0), "left arms nothing")
+    }
+
+    func testColorSwipeKeepsTheDealGrammar() {
+        XCTAssertNil(colorSwipe(dx: 0, dy: 25.9), "the 26pt dead-zone still cancels")
+        XCTAssertEqual(colorSwipe(dx: 0, dy: 26), .red, "26 arms; 25.9 does not")
+        XCTAssertNil(colorSwipe(dx: 40, dy: 30), "|dx| > |dy| → sideways → nothing")
+        XCTAssertEqual(colorSwipe(dx: 30, dy: 40), .red, "|dy| > |dx| and up → RED")
+        XCTAssertEqual(colorSwipe(dx: 30, dy: -40), .black, "|dy| > |dx| and down → BLACK")
+        // A perfect diagonal falls through to vertical, exactly like the deal.
+        XCTAssertEqual(colorSwipe(dx: 40, dy: 40), .red, "an exact diagonal is vertical")
+        XCTAssertEqual(colorSwipe(dx: -40, dy: -40), .black)
+    }
+
     // MARK: - Renderer / engine column agreement
 
     /// The renderer draws columns from `layoutForPiles`; the engine assigns

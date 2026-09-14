@@ -27,6 +27,9 @@ public enum EventFeed {
         func n(_ key: String) -> Int { Int(values[key] ?? 0) }
         // Conversions outrank everything — the bet failed, the curse is news.
         if values["converted"] != nil { return "\(label) became a curse" }
+        // v7.19: a first-landing-only effect reporting it already spent its
+        // one fire this deal (Trapdoor).
+        if values["skipped"] != nil { return "\(label) already triggered this deal" }
         // v7.09 SWEEP: outcomes that used to fall through to "X fired". The
         // feed states what an item DID, never that it fired.
         if let m = values["suits"], m > 0 { return "\(label) buries for \(suits(fromMask: Int(m))) this deal" }

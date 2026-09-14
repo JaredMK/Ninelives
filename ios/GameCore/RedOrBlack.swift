@@ -5,7 +5,7 @@ import Foundation
 ///
 /// Deals out like an ordinary deal from the player's CURRENT deck (every
 /// owned card, no subset) onto `piles` piles; every call is RED or BLACK
-/// (`Guess.red` / `.black` — swipe LEFT = Red, RIGHT = Black); play runs
+/// (`Guess.red` / `.black` — swipe UP = Red, DOWN = Black); play runs
 /// until every pile is dead (or the deck empties first). PAYOUT: the card
 /// count of the LARGEST pile — dead piles keep their cards, so the whole game
 /// counts (`GameEngine.largestPileCount()`).
