@@ -687,6 +687,73 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   (derived from persisted `reshuffleIndex === 0` — no new checkpoint key);
   both freebies still consume their ladder rung.
 
+### The landing-resolution order (v7.20 — the stated contract)
+
+`GameEngine.guess()` resolves a landing in EXACTLY this order. Three
+ordering bugs (Recharge Shield's bank vs the shield drain, Curse Harvest
+firing on same-landing conversions, the Trapdoor bounce) came from items
+rediscovering this sequence — build new items against it instead.
+
+**Pre-draw gates** (a refused call consumes NO draw): magnet pull; blocked
+calls (Mute / Higher / Lower Block); the call-shape gates (colour calls only
+in Red or Black, suit calls only in Call the Suit); the Standoff refuses
+Same.
+
+**The draw**: last landing's `freshCurses` dormancy ledger expires → the
+card is drawn → the draw consumes every armed tell/peek/whisper window.
+
+**Correctness**: strict compare per call (colour/suit calls in the Kowboy's
+games) → Wild Aces → Same-Safe tie flips (rank-fed sticker, or the column
+pillar) → a Joker on either side is never wrong → the sameTolerance /
+landingSave pillar flips a wrong call correct (a tolerated Same is a FULL
+correct Same). Then tallies and streaks; a WRONG placement resets the
+carrier's Snowball X and the pile-top's Compound bank BEFORE the branches.
+
+**The landing branches** — exactly one runs:
+
+1. **MALFUNCTION** (a correct carrier blows its own pile): push →
+   `curseTouch` → `convertKillCurses` → kill. Bypasses EVERY save.
+2. **CORRECT**: the card LANDS (`board.push`) → `curseTouch` (the landed
+   card's curses fire first — Shield Drain here empties the OLD charge) →
+   Scout peek / Tell arm → pillar tribute → landing bonus →
+   `maybeExpansionStickers` (the sticker pass: coins, snobs, suit synergies,
+   buries, Snowballs, Twin Spark, scouts, RECHARGE SHIELD banks, TAP POWER
+   fires) → live pillar extras → board-wide size effects → Duplicate →
+   sticker tributes → sticker actions → Trapdoor (FIRST landing per deal
+   only, `run.trapdoorFired`) → `.resolved` → Revive offer → the SAME block
+   LAST: bank the Same Shield charge, then `fireSamePower`.
+3. **WRONG + Guard** (the conditional suit save): the carrier returns to
+   the deck — it NEVER lands and nothing on it fires.
+4. **WRONG + Second Wind** (roll hit): parked for consent or applied — the
+   pile's top STAYS, the buried cards + the killer shuffle back; the killer
+   never lands.
+5. **WRONG + Same Shield charged** (the LAST-priority backstop): the shield
+   DRAINS → the card LANDS → `fireSavedLandingStickers` (the beneficial
+   landing set in the same relative order as branch 2 — so Recharge Shield
+   re-banks HERE, after the drain) → `.sameSaved`. Curses and Trapdoor stay
+   correct-only, saved or not.
+6. **WRONG, no save** → `applyPileDeath`: the killer shows as the pile's
+   final top → `convertKillCurses` (the ONE kill→curse trigger) → kill →
+   Final Cut / Last Rites / Death Bounty → `.resolved`.
+
+The two invariants every new effect must respect:
+
+- **Saves resolve BEFORE landing stickers.** A sticker can never
+  retroactively save the pile its card just killed: an uncharged shield +
+  a wrong landing is a death even if the carrier wears Recharge Shield
+  (the sticker converts under the kill→curse rule instead); a charged
+  shield + a wrong landing drains to save, and only THEN does the sticker
+  re-bank. Pinned in `V720BatchTests`.
+- **A conversion is DORMANT for the landing that created it.** Everything
+  `convertKillCurses` mints lands in `run.freshCurses`, and later
+  same-landing stages (Leech's toll, Trapdoor's drop, the Curse Harvest
+  pillar) skip fresh curses — a cursed departure is not a cursed landing.
+  A state curse (Mute, Flatline) still acts as top-state immediately.
+
+Within each branch the branch's OWN terminal event (`.resolved` /
+`.sameSaved`) fires AFTER that branch's sticker and coin effects — the UI's
+per-landing batching depends on it; never move an effect past the terminal
+event or the event ahead of the effects.
 
 ### Debug
 

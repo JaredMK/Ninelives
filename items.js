@@ -1118,8 +1118,10 @@ const NINELIVES_ITEMS = {
     // LONG ODDS (v7.11): a correct Same collapses the pair — the card the
     // landed card lands ON is purged from the deck for good, immediately. No
     // roll, no picker (the v6.89 50% roll and the v7.07 deal-end grant are
-    // both retired). A two-card pile survives as the landed card alone;
-    // a Joker/Blank beneath can't be cut (nothing happens).
+    // both retired). A two-card pile survives as the landed card alone.
+    // v7.20: a JOKER beneath IS cut (a Same on a Joker is always correct, so
+    // an exempt Joker was a free permanent pile-shield); only a Blank stays
+    // uncuttable.
     { id: "linkPurge", unlock: { type: "behavior", stat: "removalsUsed", count: 14 }, label: "Long Odds", icon: "🎯",
       effect: "linkPurge", tier: "uncommon", price: 10,
       description: "[[purge|Purge]] the card beneath the landed card" },

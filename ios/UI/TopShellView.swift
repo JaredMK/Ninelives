@@ -119,6 +119,10 @@ public final class TopShellView: UIView {
     private let bandHelpTitle = UILabel()
     /// v7.16: a KeywordLabel — item copy's keywords open their definition.
     private let bandHelpBody = KeywordLabel()
+    /// v7.20: the body scrolls INSIDE the fixed band (stable containers) — a
+    /// stickered map pack's help lists a row per sticker and runs well past
+    /// the 72pt shell, the PackReveal info slot's idiom.
+    private let bandHelpScroll = UIScrollView()
 
     public var isHelpVisible: Bool { !bandHelp.isHidden }
 
@@ -131,6 +135,13 @@ public final class TopShellView: UIView {
     @objc private func outsideHelpTapped() { hideHelp() }
 
     public func showHelp(title: String, body: String) {
+        showHelp(title: title, attributedBody: KeywordText.attributed(body, size: 16, color: CRT.cardFace))
+    }
+
+    /// The attributed variant (v7.20): CardInfo-composed bodies (sticker
+    /// rows with bold gold names) ride the same panel; the caller owns the
+    /// typography, the shell owns the takeover and the scrolling.
+    public func showHelp(title: String, attributedBody: NSAttributedString) {
         if helpCatcher == nil, let host = superview {
             let c = UIView(frame: host.bounds)
             c.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -148,12 +159,15 @@ public final class TopShellView: UIView {
             // being cut at three lines with no way to see the rest.
             bandHelpTitle.numberOfLines = 2
             bandHelpBody.numberOfLines = 0
+            bandHelpScroll.showsVerticalScrollIndicator = false
+            bandHelpScroll.addSubview(bandHelpBody)
             bandHelp.addSubview(bandHelpTitle)
-            bandHelp.addSubview(bandHelpBody)
+            bandHelp.addSubview(bandHelpScroll)
             band.addSubview(bandHelp)
         }
         bandHelpTitle.attributedText = CRTKit.attributed(title, size: 18, color: CRT.phosphor, glow: true)
-        bandHelpBody.attributedText = KeywordText.attributed(body, size: 16, color: CRT.cardFace)
+        bandHelpBody.attributedText = attributedBody
+        bandHelpScroll.setContentOffset(.zero, animated: false)
         bandArt.isHidden = true
         bandHelp.isHidden = false
         band.bringSubviewToFront(bandHelp)
@@ -197,8 +211,16 @@ public final class TopShellView: UIView {
         // 18pt box clipped its descenders.
         let titleH: CGFloat = 24
         bandHelpTitle.frame = CGRect(x: 10, y: 5, width: band.bounds.width - 20, height: titleH)
-        bandHelpBody.frame = CGRect(x: 10, y: 5 + titleH + 2, width: band.bounds.width - 20,
-                                    height: max(18, band.bounds.height - titleH - 12))
+        // Fixed shell, scrolling content: the scroll view holds the old body
+        // rect and the label takes its measured height inside it (UILabel
+        // sizeThatFits, never boundingRect — the v6.20 lesson), so a long
+        // help scrolls instead of clipping and nothing ever moves.
+        bandHelpScroll.frame = CGRect(x: 10, y: 5 + titleH + 2, width: band.bounds.width - 20,
+                                      height: max(18, band.bounds.height - titleH - 12))
+        let bodyW = bandHelpScroll.bounds.width
+        let bodyFit = bandHelpBody.sizeThatFits(CGSize(width: bodyW, height: .greatestFiniteMagnitude))
+        bandHelpBody.frame = CGRect(x: 0, y: 0, width: bodyW, height: ceil(bodyFit.height))
+        bandHelpScroll.contentSize = CGSize(width: bodyW, height: ceil(bodyFit.height))
         if abs(bounds.width - 16 - lastBakeWidth) > 1 { bakeBand() }
     }
 

@@ -935,15 +935,19 @@ extension GameEngine {
             // Immediate: no roll, no picker, no deferral. EDGE: a two-card
             // pile (the landed card on the pile's base card) survives as a
             // ONE-card pile — the landed card alone, the shape every pile
-            // starts in. Jokers and Blanks can't be cut (the Final Cut rule):
-            // then nothing is purged.
+            // starts in. v7.20: JOKERS ARE CUT — the card beneath is purged
+            // whoever it is; a parked Joker top was a free deck-thinner (a
+            // Same on a Joker is always correct, so an exempt Joker was a
+            // permanent shield for the pile beneath it). Only a Blank (∅, a
+            // no-rank token) stays uncuttable. (Final Cut the PILLAR keeps
+            // its own Joker/Blank exemption — separate mechanic.)
             let cards = board.piles[hub].cards
             guard cards.count >= 2 else {
                 logLine("\(def.label): nothing beneath the landed card — nothing purged")
                 break
             }
             let beneath = cards[cards.count - 2]
-            if beneath.joker || beneath.blank {
+            if beneath.blank {
                 logLine("\(def.label): \(cardName(beneath)) can't be cut — nothing purged")
                 break
             }

@@ -56,14 +56,17 @@ final class V711BatchTests: XCTestCase {
         XCTAssertEqual(e.board.piles[0].cards.map(\.id), [50, 51], "the lone card took the next landing normally")
     }
 
-    func testEdgeAJokerBeneathCannotBeCut() {
-        // A Same on a Joker top is always correct, so the power fires — but
-        // a Joker can't be purged (the Final Cut rule): nothing happens.
+    func testEdgeAJokerBeneathIsCut() {
+        // v7.20: a Same on a Joker top is always correct, so the power fires —
+        // and the Joker IS purged. Jokers being purgeable is deliberate: an
+        // exempt Joker top was a free permanent shield for the pile beneath
+        // it. Only a Blank stays uncuttable.
         let e = IV.engine(tops: [IV.spec(1, 0, joker: true), spec(2, 6, "♥"), spec(3, 5, "♦")],
                           deckOrder: [spec(50, 7, "♥"), spec(51, 2)], samePower: "linkPurge")
         guard let res = sameOnPileZero(e) else { return XCTFail("did not fire") }
-        XCTAssertNil(res.purgedCardId, "a Joker beneath is not cut")
-        XCTAssertEqual(e.board.piles[0].cards.map(\.id), [1, 50], "the pile is untouched")
+        XCTAssertEqual(res.purgedCardId, 1, "the Joker the card landed on is purged")
+        XCTAssertEqual(e.board.piles[0].cards.map(\.id), [50], "the pile keeps the landed card alone")
+        XCTAssertTrue(e.board.isActive(0), "…and survives as a one-card pile")
     }
 
     func testNoDeferredQueueRemains() {

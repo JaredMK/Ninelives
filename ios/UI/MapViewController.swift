@@ -839,7 +839,16 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         }
         // A mystery says ONE thing: you don't know — unless Mystery Sight (or
         // the debug reveal) has already shown WHO is waiting (v7.18).
-        let body = n.type == "mystery" || campaign.nodeHidden(n.id)
+        let concealed = n.type == "mystery" || campaign.nodeHidden(n.id)
+        // v7.20: a REVEALED pack whose cards carry stickers details them —
+        // one CardInfo row per sticker, the same source the pile hold-help
+        // and the pack reveal read. Generic: gated on the cards actually
+        // carrying stickers, never on WHOSE pack it is.
+        if !concealed, n.type == "pack", let rich = packStickerHelp(n) {
+            shell.showHelp(title: title, attributedBody: rich)
+            return
+        }
+        let body = concealed
             ? (campaign.mysteryRevealCharacter(n).map(Self.revealedMysteryBody) ?? "Anything could be waiting")
             : nodeLabel(n)
         // Takes over the histogram band: a hold keeps it while the finger is
@@ -894,6 +903,27 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         if c.joker { return "★ Joker" }
         let rank = DeckManager.ranks.first { $0.value == c.currentRank }?.label ?? "\(c.currentRank)"
         return "\(rank)\(c.suit)"
+    }
+
+    /// v7.20: the stickered-pack help body. Nil unless the pack is REVEALED
+    /// (the same `count >= 2` gate `nodeLabel` uses — a sealed pack leaks
+    /// nothing) AND at least one card carries a sticker (a stickerless pack
+    /// keeps the one-line label). Each stickered card contributes one
+    /// CardInfo row per worn sticker — `"7♥ — Quick Bury"` in the row's bold
+    /// gold, then the registry descriptionMarkup (keywords stay tappable).
+    /// Reuses CardInfo.rows verbatim, so previews/provenance and the name/
+    /// description typography can never drift from the in-deal pile help.
+    private func packStickerHelp(_ n: MapNode) -> NSAttributedString? {
+        let cards = campaign.packNodeCards(n)
+        guard cards.count >= 2, cards.contains(where: { !$0.stickers.isEmpty }) else { return nil }
+        var rows: [CardInfo.Row] = []
+        for c in cards {
+            for r in CardInfo.rows(for: c) {
+                rows.append(CardInfo.Row(name: "\(nodeCardName(c)) — \(r.name)",
+                                         color: r.color, desc: r.desc))
+            }
+        }
+        return CardInfo.attributed(body: nodeLabel(n), rows: rows, alignment: .left)
     }
 
     /// Tap a legal node → glide over any pass points, ride each routed edge,
