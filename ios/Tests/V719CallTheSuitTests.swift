@@ -47,9 +47,10 @@ final class V719CallTheSuitTests: XCTestCase {
 
     func testCallTheSuitHasAWeightAConfigAndHisPool() {
         XCTAssertEqual(MysteryConfig.kowboyKeys, ["redOrBlack", "standoff", "callTheSuit"])
-        XCTAssertEqual(MysteryConfig.outcomeKeys.last, "callTheSuit",
-                       "appended LAST — the pool roll order never shifts")
-        XCTAssertGreaterThan(data.items.mystery.weights["callTheSuit"] ?? 0, 0)
+        // v7.21: his games left the mystery outcome pool — the weight lives
+        // in mystery.kowboy.games now (the map node's game roll).
+        XCTAssertFalse(MysteryConfig.outcomeKeys.contains("callTheSuit"))
+        XCTAssertGreaterThan(data.items.mystery.kowboyGames["callTheSuit"] ?? 0, 0)
         let cfg = data.items.mystery.callTheSuit
         XCTAssertEqual(cfg.piles, 4)
         XCTAssertEqual(cfg.payoutMult, 2)

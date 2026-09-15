@@ -1824,12 +1824,20 @@ extension GameFlowController: MapScreenDelegate {
     /// took it away — and the node can never be re-entered, so the run was
     /// stuck. Re-running the node's event is safe: every mystery, THE OLD
     /// JOKER included, is seeded from (runSeed, nodeId), so it replays the
-    /// identical offer rather than re-rolling a new one.
+    /// identical offer rather than re-rolling a new one. v7.21: THE KOWBOY's
+    /// map node needs the same rescue — his game roll is seeded too.
     private func resumeUnresolvedMystery() {
         guard oldJokerView == nil, overlay == nil, presentedViewController == nil,
-              let node = campaign.currentNode(), node.type == "mystery",
-              !campaign.isNodeCleared(node.id),
+              let node = campaign.currentNode(), !campaign.isNodeCleared(node.id),
               let map = current as? MapViewController else { return }
+        if node.type == "kowboy" {
+            let key = campaign.rollKowboyGame(node.id)
+            if let outcome = campaign.applyMysteryEvent(key, nodeId: node.id) {
+                presentKowboy(outcome, node: node, map: map)
+            }
+            return
+        }
+        guard node.type == "mystery" else { return }
         runMysteryEvent(node: node, on: map)
     }
 
@@ -1878,6 +1886,20 @@ extension GameFlowController: MapScreenDelegate {
             currentAmbush = nil
             autopilot?.noteDeal()
             startDeal()
+        case "kowboy":
+            // THE KOWBOY's map node (v7.21): the game rolls on his own seeded
+            // stream (stable across re-entry and restore), he pitches it in
+            // person (SADDLE UP only — mandatory since v7.19), and the node
+            // clears when the game pays out (finish*), never before.
+            let key = campaign.rollKowboyGame(node.id)
+            TelemetryCore.shared.record("kowboy_node", ["event": key])
+            guard let outcome = campaign.applyMysteryEvent(key, nodeId: node.id) else {
+                _ = campaign.markNodeCleared(node.id)
+                persist(phase: "map")
+                map.render()
+                return
+            }
+            presentKowboy(outcome, node: node, map: map)
         case "home":
             showPinkyHome()
         default:

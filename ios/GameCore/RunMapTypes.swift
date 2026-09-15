@@ -14,6 +14,14 @@ public struct MapConfig: Sendable {
     /// MYSTERY ("?") nodes. genV ≥ 3 (MYST3): mystery is a FIRST-CLASS node type
     /// rolled INSIDE rollType at this weight (25/125 ≈ 20%).
     public var mysteryTypeWeight: Double = 25
+    /// v7.21 THE KOWBOY AS A MAP FEATURE (genV ≥ 6): a rolled DEAL node flips
+    /// to a Kowboy node at this chance (one extra draw, deal rolls only, so
+    /// non-deal rolls and genV < 6 maps stay bit-identical). The campaign
+    /// feeds it from items.js `mystery.kowboy.dealChance`; 0 in bare/test
+    /// generation. A Kowboy node counts as a DEAL SLOT everywhere the route
+    /// quotas care (deal counts, store gaps) — it IS a deal the player
+    /// doesn't play.
+    public var kowboyDealChance: Double = 0
     /// LEGACY genV < 3 ONLY: the retired cosmetic mask's per-node chance.
     public var mysteryChance: Double = 0.2
 
@@ -75,7 +83,9 @@ public final class MapNode {
     public var localRow: Int?
     public var lane: Int?
     public var x: Double
-    /// "deal" | "boss" | "store" | "pack" | "pickup" | "mystery" | "pass" | "home"
+    /// "deal" | "boss" | "store" | "pack" | "pickup" | "mystery" | "kowboy" | "pass" | "home"
+    /// ("kowboy" — genV ≥ 6: a deal slot THE KOWBOY took; never hidden, never
+    /// a boss, plays one of his games on arrival)
     public var type: String
     public var next: [Int]
     public var piles: Int?

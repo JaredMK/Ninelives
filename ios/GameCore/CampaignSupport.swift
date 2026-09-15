@@ -426,6 +426,10 @@ public let queenFinderSalt: UInt32 = 0x51464e44
 public let oldJokerResolveSalt: UInt32 = 0x4f4a5253
 /// "OJLC" — the Purge's leech targets.
 public let oldJokerLeechSalt: UInt32 = 0x4f4a4c43
+/// "KWBY" — THE KOWBOY's game roll at his MAP node's arrival (v7.21). Its own
+/// substream, like every character roll: retuning his games never shifts the
+/// mystery streams.
+public let kowboyGameSalt: UInt32 = 0x4b574259
 
 /// "JOKR" — the guaranteed-map-Joker placement roll.
 public let jokerPlacementSalt: UInt32 = 0x4a4f4b52

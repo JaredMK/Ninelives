@@ -530,6 +530,10 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         switch n.type {
         case "boss": return composeDeal(n, big: true)
         case "deal": return composeDeal(n, big: false)
+        // v7.21: THE KOWBOY's node is NEVER hidden — his face IS the symbol
+        // (the same framed portrait a revealed mystery wears), so you know
+        // before you route there.
+        case "kowboy": return MapArt.mysteryCardRevealed(open: state == .here, character: "kowboy")
         case "store": return MapArt.shopStall()
         case "home": return MapArt.homeHut(mama: true)
         case "pass": return MapArt.passDot(done: campaign.nodeCleared(n.id))
@@ -835,11 +839,18 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         case "pack":    title = "Pack"
         case "home":    title = "Home"
         case "pass":    title = "Trail"
+        case "kowboy":  title = MysteryCast.kowboyName
         default:        title = "Card"
         }
         // A mystery says ONE thing: you don't know — unless Mystery Sight (or
-        // the debug reveal) has already shown WHO is waiting (v7.18).
+        // the debug reveal) has already shown WHO is waiting (v7.18). v7.21:
+        // a revealed character is NAMED, with a one-line read on the visit.
         let concealed = n.type == "mystery" || campaign.nodeHidden(n.id)
+        if concealed, let who = campaign.mysteryRevealCharacter(n) {
+            let help = Self.revealedCharacterHelp(who)
+            shell.showHelp(title: help.title, body: help.body)
+            return
+        }
         // v7.20: a REVEALED pack whose cards carry stickers details them —
         // one CardInfo row per sticker, the same source the pile hold-help
         // and the pack reveal read. Generic: gated on the cards actually
@@ -848,22 +859,22 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
             shell.showHelp(title: title, attributedBody: rich)
             return
         }
-        let body = concealed
-            ? (campaign.mysteryRevealCharacter(n).map(Self.revealedMysteryBody) ?? "Anything could be waiting")
-            : nodeLabel(n)
+        let body = concealed ? "Anything could be waiting" : nodeLabel(n)
         // Takes over the histogram band: a hold keeps it while the finger is
         // down, a tap (v7.12) keeps it until the next tap anywhere — the
         // same idiom as the deal board.
         shell.showHelp(title: title, body: body)
     }
 
-    /// v7.18: the help line for a mystery whose character is showing.
-    static func revealedMysteryBody(_ who: String) -> String {
+    /// v7.21: a revealed mystery NAMES its character — the title is who is
+    /// waiting, the body a one-line read on the visit. (Unrevealed mysteries
+    /// keep "Anything could be waiting".)
+    static func revealedCharacterHelp(_ who: String) -> (title: String, body: String) {
         switch who {
-        case "joker":  return "The Old Joker is waiting here"
-        case "queen":  return "The Beheaded Queen is waiting here"
-        case "kowboy": return "The Kowboy is waiting here — Red or Black"
-        default:       return "Just a Two is waiting here"
+        case "joker":  return ("The Old Joker", "Sometimes good")
+        case "queen":  return ("The Beheaded Queen", "Usually good")
+        case "kowboy": return (MysteryCast.kowboyName, "Usually fun")
+        default:       return ("Just a Two", "Usually bad")
         }
     }
 
@@ -881,6 +892,7 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
             return "Deal · reward \(reward) coins"
         case "store": return "Shop"
         case "home": return "Home · mama ♥ is waiting"
+        case "kowboy": return "Usually fun — one of his three games, never a deal"
         case "pack":
             // A revealed +2 pack names its two exact cards (a Blank slot is a
             // Removal); sealed packs keep the hidden count.

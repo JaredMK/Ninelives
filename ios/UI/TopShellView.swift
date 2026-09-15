@@ -135,7 +135,10 @@ public final class TopShellView: UIView {
     @objc private func outsideHelpTapped() { hideHelp() }
 
     public func showHelp(title: String, body: String) {
-        showHelp(title: title, attributedBody: KeywordText.attributed(body, size: 16, color: CRT.cardFace))
+        // v7.21: the body rides the 18pt body step like the deal's help —
+        // 16 read too small at arm's length. The band is a fixed shell with
+        // a scrolling body, so the bump can't move anything.
+        showHelp(title: title, attributedBody: KeywordText.attributed(body, size: 18, color: CRT.cardFace))
     }
 
     /// The attributed variant (v7.20): CardInfo-composed bodies (sticker
@@ -165,7 +168,7 @@ public final class TopShellView: UIView {
             bandHelp.addSubview(bandHelpScroll)
             band.addSubview(bandHelp)
         }
-        bandHelpTitle.attributedText = CRTKit.attributed(title, size: 18, color: CRT.phosphor, glow: true)
+        bandHelpTitle.attributedText = CRTKit.attributed(title, size: 20, color: CRT.phosphor, glow: true)
         bandHelpBody.attributedText = attributedBody
         bandHelpScroll.setContentOffset(.zero, animated: false)
         bandArt.isHidden = true
@@ -207,9 +210,9 @@ public final class TopShellView: UIView {
         scoreLabel.frame = CGRect(x: 198, y: 8, width: max(48, hw - 74 - 8 - 198), height: 24)
         bandArt.frame = band.bounds
         bandHelp.frame = band.bounds
-        // The title got bigger, so it needs the height to match — 18pt in an
-        // 18pt box clipped its descenders.
-        let titleH: CGFloat = 24
+        // The title got bigger, so it needs the height to match — 20pt in an
+        // 18pt box clipped its descenders (v7.21: 18→20pt, box 24→26).
+        let titleH: CGFloat = 26
         bandHelpTitle.frame = CGRect(x: 10, y: 5, width: band.bounds.width - 20, height: titleH)
         // Fixed shell, scrolling content: the scroll view holds the old body
         // rect and the label takes its measured height inside it (UILabel

@@ -35,8 +35,8 @@ enum CardInfo {
     // to be drawn in the display face, which at the same point size renders
     // roughly twice the visual weight — the names read as a much bigger,
     // shoutier type step than the copy under them.
-    static let nameSize = CRT.Font.label      // 16 — sticker name, body face + bold
-    static let descSize = CRT.Font.label      // 16 — description, cream
+    static let nameSize = CRT.Font.bodySize   // 18 — sticker name, body face + bold
+    static let descSize = CRT.Font.bodySize   // 18 — description, cream (v7.21: was 16)
 
     /// The canonical card title: "7♥" / "★ Joker" / "∅ Purge". No space
     /// before the suit (v6.97): every title surface renders the DISPLAY

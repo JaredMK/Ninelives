@@ -39,11 +39,18 @@ public final class DeckPanel: SKNode {
     private var barFrames: [(value: Int, label: String, x: CGFloat, w: CGFloat)] = []
     private var histMinX: CGFloat = 0
     private var histMaxX: CGFloat = 0
-    /// v7.07: the width of the band's LEFT content — suit tallies + rank
-    /// histogram — from the panel's left edge, padded. The event feed sizes
-    /// itself to this so it never covers the deck character or the peeked
-    /// card riding over it. Zero before the first sync.
-    public var feedSpanWidth: CGFloat { histMaxX > 0 ? histMaxX + 8 : 0 }
+    /// v7.07/v7.21: the width the event feed and the hold-help may span, from
+    /// the panel's left edge. The cap is the PEEKED CARD, not the histogram's
+    /// right edge: the peek rides over the character CENTRED ON ITS CENTRE
+    /// (`characterCenter.x`), and its 54pt halo reaches ~15pt left of the old
+    /// `histMaxX + 8` span — the feed/help covered the peek's left sliver
+    /// whenever a Scout peek was up. Zero before the first sync (the feed
+    /// falls back to full width there).
+    public var feedSpanWidth: CGFloat {
+        guard histMaxX > 0 else { return 0 }
+        let peekLeft = characterCenter.x - 27 - 6   // halo half-width + margin
+        return min(histMaxX + 8, peekLeft)
+    }
 
     /// The deck stack's hit box (tap = inspect, hold = quick peek).
     public private(set) var deckRect: CGRect = .zero

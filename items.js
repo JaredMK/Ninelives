@@ -1179,11 +1179,12 @@ const NINELIVES_ITEMS = {
     // a due marker or a pending drink, still pre-empt everything), THEN the
     // chosen character's own action rolls by the weights below, restricted
     // to that character's pool.
-    // v7.18 THE KOWBOY: the fourth character, at 20 of 120 — the Old Joker
-    // stays the headliner (33%), the Queen and the Two split evenly (25%
-    // each), and the Kowboy's game is the rarest visit (17%) so a whole-deck
-    // minigame stays an event rather than a routine.
-    characterWeights: { oldJoker: 40, queen: 30, two: 30, kowboy: 20 },
+    // v7.21 THE KOWBOY LEFT THE MYSTERY ROLL: he is a MAP FEATURE now — at
+    // generation each rolled deal node flips to a Kowboy node at
+    // `kowboy.dealChance`. The mystery cast is back to the pre-v7.18 three:
+    // the Old Joker headlining (40), the Queen and the Two splitting evenly
+    // (30 each).
+    characterWeights: { oldJoker: 40, queen: 30, two: 30 },
     weights: {
       coinBonus: 15, cards: 12, stickerPack: 10, freeRemoval: 8,
       stickerStrip: 7, joker: 5, store: 5, cursedSticker: 14,
@@ -1211,33 +1212,37 @@ const NINELIVES_ITEMS = {
       // losing drains the Same shield. Only rolls when the shield is
       // charged (folds to a Toll), so the stake is always real.
       twoGame: 5,
-      // redOrBlack (v7.18): THE KOWBOY's first game — `redOrBlack.piles` piles
-      // dealt from the player's CURRENT deck, every call RED or BLACK, played
-      // until every pile is dead; the payout is the card count of the LARGEST
-      // pile. No Pillars, Bases, Same Shield or Same-Power apply; stickers
-      // fire but never convert to curses.
-      redOrBlack: 1,
-      // standoff (v7.19): THE KOWBOY's second game — his pool splits evenly
-      // across his games at equal weights. `standoff.piles` piles,
-      // HIGHER/LOWER calls only (no Same), ALTERNATING turns with the Kowboy
-      // (his AI picks the best pile at `aiBestPile` odds and the
-      // correct-odds call at `aiCorrectCall` odds, rogue otherwise). Every
-      // pile death is attributed to whoever made the call; the FIRST SIDE TO
-      // KILL `killLimit` PILES LOSES. If the piles or the deck run out first,
-      // the side with FEWER kills wins (a tie goes to the player). The
-      // player's prize for winning: `prizePurges` free purges. Same
-      // bare-loadout / no-curse-conversion / no-durable-write rules as Red or
-      // Black.
-      standoff: 1,
-      // callTheSuit (v7.19): THE KOWBOY's third game — Red or Black's exact
-      // shape on the SUIT axis: `callTheSuit.piles` piles dealt from the
-      // player's CURRENT deck, every call naming the EXACT SUIT (♠♥♦♣) of the
-      // next card, played until every pile is dead. An exact-suit call is
-      // ~half the survival of a colour call, so the game deals one more pile
-      // than Red or Black and pays `payoutMult` × the LARGEST pile's card
-      // count. Same bare-loadout / no-curse-conversion / no-durable-write
-      // rules as his other games.
-      callTheSuit: 1,
+    },
+    // THE KOWBOY (v7.21 — the MAP FEATURE): no longer a mystery character.
+    // At MAP GENERATION each rolled deal node flips to a Kowboy node at
+    // `dealChance` (never a boss, never the forced opening-row deals; the
+    // symbol shows on the map before you route there). His node plays one of
+    // his three games, rolled at arrival on its own seeded stream by
+    // `games` weights. A Kowboy node is a deal the player doesn't play: no
+    // deal payout, no deal-end item triggers — his own payouts are the
+    // compensation.
+    kowboy: {
+      dealChance: 0.25,
+      games: {
+        // redOrBlack (v7.18): `redOrBlack.piles` piles dealt from the
+        // player's CURRENT deck, every call RED or BLACK, played until every
+        // pile is dead; the payout is the card count of the LARGEST pile.
+        // No Pillars, Bases, Same Shield or Same-Power apply; stickers fire
+        // but never convert to curses.
+        redOrBlack: 1,
+        // standoff (v7.19): `standoff.piles` piles, HIGHER/LOWER only (no
+        // Same), ALTERNATING turns with the Kowboy (his AI picks the best
+        // pile at `aiBestPile` odds and the correct-odds call at
+        // `aiCorrectCall` odds, rogue otherwise). Every pile death is
+        // attributed; the FIRST SIDE TO KILL `killLimit` PILES LOSES;
+        // attrition goes to the side with FEWER kills (ties to the player).
+        // The player's prize for winning: `prizePurges` free purges.
+        standoff: 1,
+        // callTheSuit (v7.19): Red or Black's exact shape on the SUIT axis —
+        // `callTheSuit.piles` piles, every call naming the EXACT SUIT of the
+        // next card; pays `payoutMult` × the LARGEST pile's card count.
+        callTheSuit: 1,
+      },
     },
     // [min,max] coin swing per stage — the stakes grow with the climb.
     // coinLoss at 0 coins flips to coinBonus (apply-time fold, deterministic).

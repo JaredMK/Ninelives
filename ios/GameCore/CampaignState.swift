@@ -20,7 +20,7 @@ public final class CampaignState {
 
     /// The map-generator version fresh runs stamp. Saves carry their own `genV`
     /// so a resumed v1/v2 campaign regenerates through its original path.
-    public static let runGenVersion = 5   // v5: opening-row spread + variety (v4: pack-merge cap)
+    public static let runGenVersion = 6   // v6: KOWBOY deal-slot flips (v5: opening-row spread + variety)
     /// The special sentinels a +1 node may lock instead of a real card. Nothing
     /// is minted into the base deck until the special is actually GRANTED.
     public static let specialJoker = -1
@@ -1006,6 +1006,10 @@ public final class CampaignState {
         let defaults = MapConfig()
         map.config.packMax = small ? 3 : defaults.packMax
         map.config.packWeights = small ? defaults.packWeights.filter { $0.0 <= 3 } : defaults.packWeights
+        // v7.21 THE KOWBOY's deal-slot chance rides the SAME every-generation
+        // seam (fresh climb / next stage / restore) — read live from
+        // items.js; genV < 6 maps ignore it (rollType gates the flip).
+        map.config.kowboyDealChance = data.items.mystery.kowboyDealChance
     }
 
     func genRunMap() {
@@ -1409,18 +1413,16 @@ public final class CampaignState {
     /// the node between THE BEHEADED QUEEN and JUST A TWO by their
     /// characterWeights shares; the second draw picks the action WITHIN the
     /// winner's pool by the ordinary outcome weights.
+    /// v7.21: the KOWBOY left the mystery roll — he is a map feature now
+    /// (`mystery.kowboy.dealChance` at generation). The split is back to the
+    /// pre-v7.18 queen | two bands.
     public func rollMysteryEvent(_ nodeId: Int) -> String {
         let rng = RNG(seed: mysterySeed(seed: runSeed, nodeId: nodeId, salt: mysteryKeySalt))
         let cw = data.items.mystery.characterWeights
         let qw = max(0, cw["queen"] ?? 0), tw = max(0, cw["two"] ?? 0)
-        // v7.18: THE KOWBOY joins the split — the SAME single draw carves
-        // three bands (queen | two | kowboy) by their characterWeights, so
-        // the key stream never shifts a byte; only the thresholds moved.
-        let kw = max(0, cw["kowboy"] ?? 0)
-        let split = qw + tw + kw
+        let split = qw + tw
         let band = split <= 0 ? 0 : rng.next() * split
         var queenWins = split <= 0 || band < qw
-        let kowboyWins = split > 0 && !queenWins && band >= qw + tw
         // QUEEN-FINDER (v6.87): consulted on its OWN salted substream, so
         // the main key stream never shifts a byte, equipped or not. The
         // 100% branch (Queens strictly most common) always flips a lost
@@ -1434,11 +1436,27 @@ public final class CampaignState {
                 if fr.next() < finder.num("chance", 0.3) { queenWins = true }
             }
         }
-        // The Queen-Finder's flip above outranks the Kowboy's band too — the
-        // pillar's promise is "find the Queen", whoever the split named.
-        let keys = queenWins ? MysteryConfig.queenKeys
-            : (kowboyWins ? MysteryConfig.kowboyKeys : MysteryConfig.twoKeys)
+        let keys = queenWins ? MysteryConfig.queenKeys : MysteryConfig.twoKeys
         let w = data.items.mystery.weights
+        let totalRaw = keys.reduce(0.0) { $0 + (w[$1] ?? 0) }
+        let total = totalRaw == 0 ? 1 : totalRaw
+        var r = rng.next() * total
+        var chosen = keys[keys.count - 1]
+        for k in keys {
+            r -= (w[k] ?? 0)
+            if r < 0 { chosen = k; break }
+        }
+        return chosen
+    }
+
+    /// THE KOWBOY's map node (v7.21): WHICH of his games the node plays —
+    /// PURE, seeded by (runSeed, nodeId) on his own salt, weighted by
+    /// `mystery.kowboy.games`. Same inputs → same game, always (arrival, a
+    /// re-tap, a restore all agree).
+    public func rollKowboyGame(_ nodeId: Int) -> String {
+        let rng = RNG(seed: mysterySeed(seed: runSeed, nodeId: nodeId, salt: kowboyGameSalt))
+        let w = data.items.mystery.kowboyGames
+        let keys = MysteryConfig.kowboyKeys
         let totalRaw = keys.reduce(0.0) { $0 + (w[$1] ?? 0) }
         let total = totalRaw == 0 ? 1 : totalRaw
         var r = rng.next() * total

@@ -71,8 +71,9 @@ final class V719StandoffTests: XCTestCase {
 
     func testTheStandoffHasAWeightAConfigAndHisPool() {
         XCTAssertEqual(MysteryConfig.kowboyKeys, ["redOrBlack", "standoff", "callTheSuit"])
-        XCTAssertTrue(MysteryConfig.outcomeKeys.contains("standoff"))
-        XCTAssertGreaterThan(data.items.mystery.weights["standoff"] ?? 0, 0)
+        // v7.21: out of the mystery outcome pool; weighted in kowboy.games.
+        XCTAssertFalse(MysteryConfig.outcomeKeys.contains("standoff"))
+        XCTAssertGreaterThan(data.items.mystery.kowboyGames["standoff"] ?? 0, 0)
         let cfg = data.items.mystery.standoff
         XCTAssertEqual(cfg.piles, 9)
         XCTAssertEqual(cfg.killLimit, 5)

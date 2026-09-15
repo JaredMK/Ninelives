@@ -85,15 +85,17 @@ public final class DealScene: SKScene {
     public var isZen = false
     /// v7.18 RED OR BLACK: the guess rail is two colour slabs — RED (suit-red
     /// face) where ▲ sits and BLACK (ink face) where ▼ sits, the Same slab
-    /// gone. Set by the controller before the board builds; the rail
-    /// restyles on the next layout pass (buildBoard calls it).
+    /// gone. Set by the controller before the board builds; the didSet
+    /// re-runs the rail layout (v7.21 — the slab count changes with the mode,
+    /// and a flag flip after the chrome layout used to leave the slabs at
+    /// their old positions).
     /// v7.19: the flag also forces every card face the scene shows (board
     /// tops, the fan, the deck peek, flying cards) into the CLASSIC red/black
     /// scheme — the game IS the colour call, so Colorful Cards' blue ♦ /
     /// green ♣ would silently break it. Per-face, never the global setting.
     public var colorCall = false {
         didSet {
-            if colorCall != oldValue { styleRail() }
+            if colorCall != oldValue { layoutRail() }
             deckPanel.standardSuits = colorCall
             piles.forEach { $0.standardSuits = colorCall }
         }
@@ -103,7 +105,7 @@ public final class DealScene: SKScene {
     /// cards keep the player's Colorful Cards scheme: suits don't matter in
     /// a higher/lower duel).
     public var sameHidden = false {
-        didSet { if sameHidden != oldValue { styleRail() } }
+        didSet { if sameHidden != oldValue { layoutRail() } }
     }
     /// CALL THE SUIT (v7.19): the guess rail is FOUR suit slabs — ▲♥ / ◀♠ /
     /// ▶♣ / ▼♦ top to bottom, each glyph tinted by CRT.suitColor so Colorful
@@ -111,7 +113,7 @@ public final class DealScene: SKScene {
     /// colour deal, nothing re-bakes to the classic scheme). The slab title
     /// carries its swipe arm, so the mapping is taught on screen.
     public var suitCall = false {
-        didSet { if suitCall != oldValue { styleRail() } }
+        didSet { if suitCall != oldValue { layoutRail() } }
     }
     /// Pile centres in scene space — the web layer and hit-testing read these.
     private var pileCenters: [Int: CGPoint] = [:]
@@ -257,12 +259,33 @@ public final class DealScene: SKScene {
         // top-left menu button (it used to sit bottom-left).
         menuButton.position = CGPoint(x: 4, y: -(top + 6))
 
-        // Left rail: FAN on top, then ▲ ＝ ▼ as TALL slabs (the web's dedicated
-        // guess strip fills the board column's height).
+        // Left rail: FAN on top, then the call slabs (the web's dedicated
+        // guess strip fills the board column's height). The board rect is
+        // computed FIRST — layoutRail reads its bottom edge, and the mode
+        // flags' didSet re-runs layoutRail between chrome layouts.
         railX = pad
         railTop = y
-        let bottomLimit = boardBottom - 8
-        let railSpan = (y - 6) - bottomLimit
+        let boardX = railX + fanButton.frameSize.width + 10
+        let boardW = size.width - boardX - pad
+        boardRect = CGRect(x: boardX, y: boardBottom, width: boardW, height: y - boardBottom)
+
+        layoutRail()
+        rebuildBoardLayout()
+    }
+
+    /// The guess rail's layout: FAN on top, then the call slabs SHARING the
+    /// column's height — ▲ ＝ ▼ in a deal, RED/BLACK in the colour game, ▲/▼
+    /// in the duel, the four suits ▲♥ ◀♠ ▶♣ ▼♦ in CALL THE SUIT (v7.19: the
+    /// slab order IS the swipe grammar; four slabs each shrink so they fit
+    /// the span three slabs fill in a normal deal). Runs from layoutChrome
+    /// AND from the mode flags' didSet — the flags flip per deal AFTER the
+    /// chrome layout, and the ♣ slab has no home until this places it (it
+    /// used to keep its creation position (0,0) — the scene's top-left
+    /// corner: "the club button sits far too high").
+    private func layoutRail() {
+        guard layoutDone else { return }
+        let bottomLimit = boardRect.minY - 8
+        let railSpan = (railTop - 6) - bottomLimit
         // RED OR BLACK (v7.18): two slabs share the rail; the Same slab hides.
         // THE STANDOFF (v7.19) does the same — the duel has no Same.
         // CALL THE SUIT (v7.19): FOUR suit slabs share the rail.
@@ -272,20 +295,13 @@ public final class DealScene: SKScene {
         sameButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         lowerButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         clubsButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
-        var ry = y - 6
+        var ry = railTop - 6
         fanButton.position = CGPoint(x: railX, y: ry); ry -= fanButton.frameSize.height + 8
         higherButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6
         if suitCall || (!colorCall && !sameHidden) { sameButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6 }
         if suitCall { clubsButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6 }
         lowerButton.position = CGPoint(x: railX, y: ry)
         styleRail()
-
-        // The board owns everything right of the rail.
-        let boardX = railX + fanButton.frameSize.width + 10
-        let boardW = size.width - boardX - pad
-        boardRect = CGRect(x: boardX, y: boardBottom, width: boardW, height: y - boardBottom)
-
-        rebuildBoardLayout()
     }
 
     // MARK: - Fan chip + build footer
@@ -1572,8 +1588,9 @@ public final class DealScene: SKScene {
 
     /// Help takes over the deck band's room, exactly like the web's peek-band.
     /// The ONE size the in-deal help body uses — wrapping measures with it,
-    /// so it can't drift from what actually draws.
-    private let helpBodySize: CGFloat = 18
+    /// so it can't drift from what actually draws. v7.21: 20 (the heading
+    /// step) — 18 read too small at arm's length.
+    private let helpBodySize: CGFloat = 20
 
     /// The RICH overload (v6.83): the body arrives already composed — a
     /// coloured, bolded sticker name inline with its cream description (the
@@ -1591,7 +1608,12 @@ public final class DealScene: SKScene {
         helpPanel.removeAllChildren()
         helpPanel.isHidden = false
         helpReceiptText = title + "|" + rich.string
-        let w = size.width - 16
+        // v7.21: span only the feed span — never the deck character or the
+        // peeked card riding over it (the full-width panel covered the peek
+        // whenever a Scout peek was up). Falls back to full width before the
+        // band's first sync.
+        let span = deckPanel.feedSpanWidth
+        let w = span >= 120 ? min(size.width - 16, span) : size.width - 16
         let textW = w - 16
         let block = PixelTexture.attributedText(rich, maxWidth: textW)
         let blockH = block.size().height
@@ -1601,7 +1623,7 @@ public final class DealScene: SKScene {
         bg.zPosition = 0
         helpPanel.addChild(bg)
         helpPanel.position = deckPanel.position
-        let t = PixelTexture.label(title, size: 20, color: CRT.phosphor, glow: true)
+        let t = PixelTexture.label(title, size: 22, color: CRT.phosphor, glow: true)
         t.anchorPoint = CGPoint(x: 0, y: 1)
         t.zPosition = 1
         t.position = CGPoint(x: 8, y: -6)
@@ -1620,8 +1642,8 @@ public final class DealScene: SKScene {
     /// The plain overload — v7.16: the body is keyword MARKUP. It becomes one
     /// attributed block (bold gold keywords, tagged for hit-testing) and rides
     /// the rich path, so every help panel lays out and hit-tests one way.
-    /// HELP READS AT ARM'S LENGTH: the body face is 18, and the panel GROWS to
-    /// fit its text — nothing is ever cut mid-sentence.
+    /// HELP READS AT ARM'S LENGTH: the body face is 20, and the panel GROWS
+    /// to fit its text — nothing is ever cut mid-sentence.
     public func showHelp(title: String, body: String) {
         showHelp(title: title, rich: KeywordText.attributed(body, size: helpBodySize, color: CRT.cardFace))
         helpReceiptText = title + "|" + Keywords.plain(body)
@@ -1655,9 +1677,9 @@ public final class DealScene: SKScene {
     }
 
     /// The ONE entry for an engine-raised message. Batches arriving while
-    /// one shows QUEUE; nothing flashes over anything. High-contrast, 14pt
-    /// floor, top of the screen — the call buttons live at the bottom and
-    /// are never covered.
+    /// one shows QUEUE; nothing flashes over anything. High-contrast, 18pt
+    /// body (v7.21 — 14 read too small), top of the screen — the call
+    /// buttons live at the bottom and are never covered.
     public func showNotice(_ notice: DealNotice) {
         if let now = notices.enqueue(notice) { presentNotice(now) }
     }
@@ -1690,10 +1712,11 @@ public final class DealScene: SKScene {
     private func presentNotice(_ n: DealNotice) {
         feedPanel.removeAction(forKey: "notice")
         feedPanel.removeAllChildren()
-        // v7.07: span ONLY the suit tallies + histogram — never the deck
-        // character or the peeked card riding over it (the full-width panel
-        // covered Pinky and the peek). Falls back to full width before the
-        // band's first sync.
+        // v7.07/v7.21: span ONLY up to the peeked card's left edge — never
+        // the deck character or the peek riding over it (the full-width
+        // panel covered Pinky and the peek; the histogram-edge cap still
+        // clipped the peek's halo until v7.21). Falls back to full width
+        // before the band's first sync.
         let span = deckPanel.feedSpanWidth
         let w = span >= 120 ? min(size.width - 16, span) : size.width - 16
         // A pictured card (Long Odds' purged card) seats at the right; the
@@ -1706,10 +1729,10 @@ public final class DealScene: SKScene {
         }
         let cardW = cardTex.map { $0.size().width + 10 } ?? 0
         let textW = w - 16 - cardW
-        let lineH: CGFloat = 20
+        let lineH: CGFloat = 24
         var lines: [String] = []
         for line in n.lines {
-            lines += DealScene.wrap(line, maxWidth: textW, size: 14, maxLines: 4)
+            lines += DealScene.wrap(line, maxWidth: textW, size: 18, maxLines: 4)
         }
         let titleH: CGFloat = n.title == nil ? 0 : 24
         let textH = 12 + titleH + CGFloat(lines.count) * lineH + 6
@@ -1720,14 +1743,14 @@ public final class DealScene: SKScene {
         feedPanel.addChild(bg)
         feedPanel.position = deckPanel.position
         if let title = n.title {
-            let t = PixelTexture.label(title, size: 20, color: CRT.phosphor, glow: true)
+            let t = PixelTexture.label(title, size: 22, color: CRT.phosphor, glow: true)
             t.anchorPoint = CGPoint(x: 0, y: 1)
             t.zPosition = 1
             t.position = CGPoint(x: 8, y: -6)
             feedPanel.addChild(t)
         }
         for (i, line) in lines.enumerated() {
-            let l = PixelTexture.label(line, size: 14, color: CRT.cardFace)
+            let l = PixelTexture.label(line, size: 18, color: CRT.cardFace)
             l.anchorPoint = CGPoint(x: 0, y: 1)
             l.zPosition = 1
             l.position = CGPoint(x: 8, y: -8 - titleH - CGFloat(i) * lineH)

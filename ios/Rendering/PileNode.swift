@@ -269,9 +269,11 @@ public final class PileNode: SKNode {
     /// The one baked glow-strip texture every assist edge reuses: a
     /// horizontal phosphor bar with a soft stepped falloff (bright core,
     /// tapered ends — a CG bake, a static asset, never a live filter).
-    /// Stepped fills COMPOSITE, so the core reaches ~0.7 opacity while the
+    /// Stepped fills COMPOSITE, so the core reaches ~0.9 opacity while the
     /// outermost fringe stays a whisper — clearly visible at a glance,
-    /// still soft. Sides reuse it rotated 90°.
+    /// still soft. v7.21 raised the per-step alpha (0.16 + 0.16t, was
+    /// 0.10 + 0.11t, core ~0.7): the old bake read as a faint tint under
+    /// the CRT overlay, not a recommendation. Sides reuse it rotated 90°.
     private static func assistBar() -> SKTexture {
         if let cached = assistBarTexture { return cached }
         let w = 128.0, h = 16.0
@@ -280,7 +282,7 @@ public final class PileNode: SKNode {
                 let t = CGFloat(step) / 8
                 let iy = (h / 2 - 2) * t          // squeeze toward the core line
                 let ix = 10 * t                   // taper the ends
-                cg.setFillColor(CRT.phosphor.withAlphaComponent(0.10 + 0.11 * t).cgColor)
+                cg.setFillColor(CRT.phosphor.withAlphaComponent(0.16 + 0.16 * t).cgColor)
                 cg.fill(CGRect(x: ix, y: iy, width: w - ix * 2, height: h - iy * 2))
             }
         }
@@ -346,10 +348,14 @@ public final class PileNode: SKNode {
             ])
         }
         for g in assistGlows {
-            g.alpha = 0.7
+            // v7.21: ADD blend (the peek halo's trick) + a tighter, brighter
+            // pulse — over the cream face the phosphor sums toward a hot
+            // core the eye actually catches. Alpha/blend only: no filters.
+            g.blendMode = .add
+            g.alpha = 0.8
             g.run(.repeatForever(.sequence([
                 .fadeAlpha(to: 1.0, duration: 0.9),
-                .fadeAlpha(to: 0.7, duration: 0.9),
+                .fadeAlpha(to: 0.8, duration: 0.9),
             ])), withKey: "assistPulse")
             addChild(g)
         }

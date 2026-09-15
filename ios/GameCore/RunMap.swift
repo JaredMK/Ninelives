@@ -96,7 +96,9 @@ public final class RunMap {
 
     /// genV ≥ 3 (MYST3) adds MYSTERY as a first-class entry; genV < 3 uses the
     /// legacy three-way table ONLY. Both draw exactly one `rng()` call, so a
-    /// v1/v2 map is bit-identical to the pre-MYST3 generator.
+    /// v1/v2 map is bit-identical to the pre-MYST3 generator. (v7.21: the
+    /// KOWBOY flip is NOT here — it is the post-pass at the end of
+    /// tryBuildStage, so repairs can't dilute the 25%.)
     func rollType(_ rng: RNG, genV: Int) -> String {
         var table = config.typeWeights
         if genV >= 3 { table.append(("mystery", config.mysteryTypeWeight)) }
@@ -264,11 +266,14 @@ public final class RunMap {
         //    to the re-walk this replaces.
         var routesAt: [Int: [Int]]? = nil
         var cardSum: [Int] = [], dealCnt: [Int] = []
+        /// v7.21: a KOWBOY node occupies a DEAL SLOT — every route quota
+        /// (deal counts, store gaps) counts it exactly like a deal.
+        func dealSlot(_ n: MapNode) -> Bool { n.type == "deal" || n.type == "kowboy" }
         func noteChange(_ n: MapNode, _ fn: () -> Void) {
             guard let ra = routesAt else { fn(); return }
-            let a0 = n.addOf, d0 = n.type == "deal" ? 1 : 0
+            let a0 = n.addOf, d0 = dealSlot(n) ? 1 : 0
             fn()
-            let dA = n.addOf - a0, dD = (n.type == "deal" ? 1 : 0) - d0
+            let dA = n.addOf - a0, dD = (dealSlot(n) ? 1 : 0) - d0
             if dA != 0 || dD != 0 {
                 for i in ra[n.id] ?? [] { cardSum[i] += dA; dealCnt[i] += dD }
             }
@@ -356,7 +361,7 @@ public final class RunMap {
             for id in rt {
                 ra[id]!.append(i)
                 cs += byId[id]!.addOf
-                dc += byId[id]!.type == "deal" ? 1 : 0
+                dc += dealSlot(byId[id]!) ? 1 : 0
             }
             cardSum[i] = cs; dealCnt[i] = dc
         }
@@ -374,7 +379,10 @@ public final class RunMap {
             if over.isEmpty && under.isEmpty { break }
             if !over.isEmpty {
                 let rt = pickOne(rng, over)
-                let cand = rt.filter { byId[$0]!.type == "deal" && !(firstRowDeal && byId[$0]!.row == 0) }
+                // A KOWBOY slot can be handed back to a pack when a route is
+                // over the deal-slot cap — it counts as a deal, it repairs
+                // like one.
+                let cand = rt.filter { dealSlot(byId[$0]!) && !(firstRowDeal && byId[$0]!.row == 0) }
                 if !cand.isEmpty { setType(byId[pickOne(rng, cand)]!, "pack") } else { break }
             } else {
                 let rt = pickOne(rng, under)
@@ -399,7 +407,7 @@ public final class RunMap {
                 seen.insert(id)
                 if id == targetId { return true }
                 let nd = byId[id]!
-                if nd.type == "store" || nd.type == "deal" || nd.type == "boss" { continue }
+                if nd.type == "store" || nd.type == "deal" || nd.type == "kowboy" || nd.type == "boss" { continue }
                 stack.append(contentsOf: nd.next)
             }
             return false
@@ -410,6 +418,7 @@ public final class RunMap {
         func storeCands() -> [MapNode] {
             body.filter { n in
                 !isStore(n) && n.type != "boss" && n.type != "deal"
+                && n.type != "kowboy"    // genV ≥ 6: a deal slot the Kowboy took
                 && n.type != "mystery"   // genV ≥ 3: its event may BE a store visit
                 && !(firstRowDeal && n.row == 0)
                 && !edgeAdjToStore(n) && !rowHasStore(n.row) && gapOK(n)
@@ -485,8 +494,10 @@ public final class RunMap {
                 if !raisable.isEmpty && (dealCnt[loIdx] <= 3 || rng.next() < 0.55) {
                     raiseNode(pickOne(rng, raisable))
                 } else {
-                    // free a card slot: convert a (non-opening) deal on this route to a pack
-                    let dealCand = loRt.filter { byId[$0]!.type == "deal" && !(firstRowDeal && byId[$0]!.row == 0) }
+                    // free a card slot: convert a (non-opening) deal slot on
+                    // this route to a pack — a KOWBOY node frees the same way
+                    // (v7.21: it occupies a deal slot).
+                    let dealCand = loRt.filter { dealSlot(byId[$0]!) && !(firstRowDeal && byId[$0]!.row == 0) }
                     if !dealCand.isEmpty && dealCnt[loIdx] > 3 {
                         setType(byId[pickOne(rng, dealCand)]!, "pack")
                     } else if !raisable.isEmpty {
@@ -705,6 +716,21 @@ public final class RunMap {
         }
         if !assignBossPiles(ph, entryDeck: entryDeck, phaseIndex: phaseIndex, bandHiExtra: bandHiExtra) {
             return genFail(5)
+        }
+        // ── THE KOWBOY's deal-slot flips (genV ≥ 6, v7.21): the LAST word on
+        //    types — AFTER every repair and the pile assignment, so the deal
+        //    quotas are met first and the flips can't be diluted away. Each
+        //    DEAL node independently flips at kowboyDealChance (never the
+        //    forced opening row; bosses are never "deal"). One draw per deal
+        //    node, gated, so genV < 6 attempts stay bit-identical. A flip
+        //    clears the deal params — his games bring their own pile counts
+        //    from items.js.
+        if genV >= 6, C.kowboyDealChance > 0 {
+            for n in all where n.type == "deal" && !(firstRowDeal && n.row == 0) {
+                if rng.next() < C.kowboyDealChance {
+                    noteChange(n) { n.type = "kowboy"; n.piles = nil; n.targetD = nil; n.suit = nil }
+                }
+            }
         }
         return ph
     }

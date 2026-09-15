@@ -1,11 +1,12 @@
 import XCTest
 @testable import GameCore
 
-/// v7.18 — THE KOWBOY: the fourth mystery character (his share of the ?
-/// nodes and his one action), his RED OR BLACK minigame as the engine plays
-/// it (colour calls, the ending, the payout, the bare loadout, no curse
-/// conversion), and the MYSTERY SIGHT pillar (every ? node revealed; +1 per
-/// Just a Two resolved this climb).
+/// v7.18 — THE KOWBOY: his RED OR BLACK minigame as the engine plays it
+/// (colour calls, the ending, the payout, the bare loadout, no curse
+/// conversion) and the MYSTERY SIGHT pillar (every ? node revealed; +1 per
+/// Just a Two resolved this climb). v7.21: he LEFT the mystery character
+/// roll — he is a map-generation feature now (see V721BatchTests); the
+/// character-roll tests here pin his absence from it.
 final class V718KowboyTests: XCTestCase {
 
     private let data = GameData.shared
@@ -45,19 +46,29 @@ final class V718KowboyTests: XCTestCase {
         return e
     }
 
-    // MARK: - The character roll
+    // MARK: - The character roll (v7.21: he LEFT it — he is a map feature now)
 
-    func testTheKowboyHasAShareAPoolAndAGameShape() {
-        XCTAssertEqual(MysteryConfig.characterKeys, ["oldJoker", "queen", "two", "kowboy"])
-        XCTAssertGreaterThan(data.items.mystery.characterWeights["kowboy"] ?? 0, 0)
+    func testTheKowboyIsOutOfTheMysteryRoll() {
+        XCTAssertEqual(MysteryConfig.characterKeys, ["oldJoker", "queen", "two"],
+                       "v7.21: back to the pre-v7.18 three")
+        XCTAssertNil(data.items.mystery.characterWeights["kowboy"])
         XCTAssertEqual(MysteryConfig.kowboyKeys, ["redOrBlack", "standoff", "callTheSuit"],
-                       "v7.19: the Standoff joined his pool; v7.19: Call the Suit joined them")
-        XCTAssertTrue(MysteryConfig.outcomeKeys.contains("redOrBlack"))
-        XCTAssertGreaterThan(data.items.mystery.weights["redOrBlack"] ?? 0, 0)
+                       "his games keep their canonical key list (the map node's roll)")
+        for k in MysteryConfig.kowboyKeys {
+            XCTAssertFalse(MysteryConfig.outcomeKeys.contains(k), "\(k) left the mystery outcome pool")
+            XCTAssertNil(data.items.mystery.weights[k], "\(k) has no mystery weight")
+            XCTAssertGreaterThan(data.items.mystery.kowboyGames[k] ?? 0, 0, "\(k) keeps a game weight")
+        }
+        let chance = data.items.mystery.kowboyDealChance
+        XCTAssertGreaterThan(chance, 0); XCTAssertLessThan(chance, 1)
         XCTAssertEqual(data.items.mystery.redOrBlackPiles, 3)
         XCTAssertEqual(RedOrBlack.piles(), 3)
         XCTAssertEqual(RedOrBlack.layout().cols, [1, 1, 1], "one pile per column")
+        // The key → character mapping survives (the map node's game roll, the
+        // debug jumps and telemetry all read it).
         XCTAssertEqual(CampaignState.characterForKey("redOrBlack"), "kowboy")
+        XCTAssertEqual(CampaignState.characterForKey("standoff"), "kowboy")
+        XCTAssertEqual(CampaignState.characterForKey("callTheSuit"), "kowboy")
         XCTAssertEqual(CampaignState.characterForKey("coinBonus"), "queen")
         XCTAssertEqual(CampaignState.characterForKey("ambush"), "two")
     }
@@ -73,33 +84,26 @@ final class V718KowboyTests: XCTestCase {
             counts[who, default: 0] += 1
         }
         // The Old Joker rolls first on his own stream at his share; the rest
-        // split queen | two | kowboy by weight on the key stream.
+        // split queen | two by weight on the key stream. v7.21: NEVER him.
+        XCTAssertEqual(counts["kowboy"] ?? 0, 0, "the mystery roll never deals the Kowboy anymore")
         let jokerShare = Double(counts["joker"] ?? 0) / Double(n)
         XCTAssertEqual(jokerShare, (cw["oldJoker"] ?? 0) / total, accuracy: 0.04, "the Joker keeps his share")
         let rest = Double(n - (counts["joker"] ?? 0))
-        let restW = (cw["queen"] ?? 0) + (cw["two"] ?? 0) + (cw["kowboy"] ?? 0)
-        for (who, key) in [("queen", "queen"), ("two", "two"), ("kowboy", "kowboy")] {
+        let restW = (cw["queen"] ?? 0) + (cw["two"] ?? 0)
+        for (who, key) in [("queen", "queen"), ("two", "two")] {
             XCTAssertEqual(Double(counts[who] ?? 0) / rest, (cw[key] ?? 0) / restW, accuracy: 0.04,
                            "\(who): the split follows characterWeights")
         }
-        XCTAssertGreaterThan(counts["kowboy"] ?? 0, 0, "he shows up")
     }
 
-    func testTheRollIsDeterministicAndNamesHim() {
+    func testTheRollIsDeterministicAndNeverHim() {
         let a = campaign(), b = campaign()
-        var seen = false
         for node in 0..<400 {
             XCTAssertEqual(a.rollMysteryEvent(node), b.rollMysteryEvent(node), "node \(node)")
-            let key = a.rollMysteryEvent(node)
-            if MysteryConfig.kowboyKeys.contains(key) {
-                seen = true
-                if a.rollOldJoker(node) == nil {
-                    XCTAssertEqual(a.mysteryCharacter(node), "kowboy", "node \(node)")
-                }
-            }
+            XCTAssertFalse(MysteryConfig.kowboyKeys.contains(a.rollMysteryEvent(node)),
+                           "node \(node): his games never roll as mystery outcomes")
         }
-        XCTAssertTrue(seen, "some node rolled his game")
-        // A debug-armed key names him too.
+        // A debug-armed key still names him (the debug jumps ride this).
         a.debugForceMystery("redOrBlack")
         XCTAssertEqual(a.mysteryCharacter(1), "kowboy")
         a.debugForceMystery(nil)

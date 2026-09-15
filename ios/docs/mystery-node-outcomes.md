@@ -2,12 +2,13 @@
 
 ## The classes of ? node
 
-There are exactly **four characters** a ? node can become. **The character rolls first** — `mystery.characterWeights`: **Old Joker 40, Beheaded Queen 30, Just a Two 30, Kowboy 20** (of 120: 33% / 25% / 25% / 17%) — then the action *within* that character rolls by the action weights, restricted to that character's pool:
+There are exactly **three characters** a ? node can become. **The character rolls first** — `mystery.characterWeights`: **Old Joker 40, Beheaded Queen 30, Just a Two 30** (of 100: 40% / 30% / 30%) — then the action *within* that character rolls by the action weights, restricted to that character's pool. **THE KOWBOY left the ? nodes in v7.21**: he is a MAP FEATURE now — at generation each deal node flips to his node at `mystery.kowboy.dealChance` (25%; never a boss, never the opening row), his framed portrait showing on the map before you route there.
 
 1. **THE OLD JOKER** takes the node over with an OFFER (a conversation modal), rolled over only the offers whose preconditions hold. Two of his visits pre-empt the character roll entirely: an unpaid **marker** (20% roll per node while debt is open) and a pending **drink** (25% roll per node).
 2. **THE BEHEADED QUEEN** delivers every *good* plain outcome (a reveal panel with her portrait and one spoken line) — including the store **Detour**.
 3. **JUST A TWO** delivers every *bad* plain outcome the same way — plus the **Windfall** (more cards = deck bloat, its one "gift") and two conversation-style offers: **The Con** and **The Two's Game**.
-4. **THE KOWBOY** (v7.18) pitches one of his two minigames in person — **RED OR BLACK**, and (v7.19) **THE STANDOFF** — each a whole special deal played on your current deck. SADDLE UP is the only choice (v7.19: his games are mandatory).
+
+**THE KOWBOY's node** (v7.21) pitches one of his three minigames in person — **RED OR BLACK**, **THE STANDOFF**, **CALL THE SUIT** — each a whole special deal played on your current deck, rolled on his own seeded stream by `mystery.kowboy.games` weights. SADDLE UP is the only choice (v7.19: his games are mandatory).
 
 *(The only presenter-less reveals left are the ones chained from the Old Joker's Two Doors, which run bare inside his frame.)*
 
@@ -207,6 +208,8 @@ There are exactly **four characters** a ? node can become. **The character rolls
 ---
 
 ## CLASS 4 · THE KOWBOY — 3 games (all mandatory, all whole deals)
+
+*v7.21: he is a MAP NODE now, not a mystery roll — his own node type, visible on the map, rolled per deal node at generation (`mystery.kowboy.dealChance`); the game he plays rolls at arrival on his own seeded stream (`mystery.kowboy.games` weights).*
 
 *The Old Joker's conversation modal wearing his too-big-hat King card: his line in quotes, the terms, and one GREEN **SADDLE UP** button (v7.19 — there is no walking away). Corner MAP chip; back button reads ◀ BACK TO THE KOWBOY. All three games deal from your CURRENT deck (every owned card, no subset), play with NO Pillars / Bases / Same Shield / Same-Power, fire stickers but NEVER convert them to curses, and leave no stats, no score and no durable deck change (the Standoff's prize purges excepted — those are the prize). All three resume as themselves from the deal checkpoint, and all three have a debug jump (nodeId −1 clears nothing).*
 

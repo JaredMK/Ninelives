@@ -128,22 +128,30 @@ public struct MysteryConfig: Sendable {
     public let standoff: StandoffConfig
     /// v7.19 CALL THE SUIT: the Kowboy's third game (`mystery.callTheSuit`).
     public let callTheSuit: CallTheSuitConfig
+    /// v7.21 THE KOWBOY AS A MAP FEATURE (`mystery.kowboy`): at generation
+    /// each rolled deal node flips to a Kowboy node at `kowboyDealChance`;
+    /// `kowboyGames` weights roll which of his games the node plays.
+    public let kowboyDealChance: Double
+    public let kowboyGames: [String: Double]
     public let raw: [String: JSONValue]
     /// The mystery outcome keys, in the fixed order the validator enforces —
     /// which is also the order the weighted roll walks them in.
+    /// v7.21: the Kowboy's games LEFT the pool (he is a map feature now).
     public static let outcomeKeys = [
         "coinBonus", "cards", "stickerPack", "freeRemoval", "stickerStrip",
         "joker", "store", "cursedSticker", "coinLoss", "ambush",
         "stickerTheft", "itemTheft", "priceDouble", "shieldDrain",
         "priceOne", "freeRefresh", "freeRedeal", "shieldCharge",
-        "coinDouble", "giftCard", "mammaLie", "twoGame", "redOrBlack",
-        "standoff", "callTheSuit",
+        "coinDouble", "giftCard", "mammaLie", "twoGame",
     ]
     /// The characterWeights keys, in the fixed order the character roll
-    /// walks them. v7.18: the Kowboy joins the three.
-    public static let characterKeys = ["oldJoker", "queen", "two", "kowboy"]
-    /// THE KOWBOY's pool (v7.18) — his three games (v7.19: the Standoff joins
-    /// Red or Black; v7.19: Call the Suit joins them).
+    /// walks them. v7.21: back to the pre-v7.18 three — the Kowboy is a map
+    /// feature, never a mystery roll.
+    public static let characterKeys = ["oldJoker", "queen", "two"]
+    /// THE KOWBOY's games (v7.18; the Standoff and Call the Suit joined in
+    /// v7.19). v7.21: no longer a mystery pool — the canonical key list for
+    /// his map node's game roll (`mystery.kowboy.games`), the debug jumps
+    /// and `characterForKey`.
     public static let kowboyKeys = ["redOrBlack", "standoff", "callTheSuit"]
     /// THE BEHEADED QUEEN's pool — every boon except the Windfall.
     public static let queenKeys = [
@@ -418,6 +426,7 @@ public struct ItemData: Sendable {
                                     standoff: StandoffConfig(piles: 9, killLimit: 5, prizePurges: 3,
                                                              aiBestPile: 0.9, aiCorrectCall: 0.9),
                                     callTheSuit: CallTheSuitConfig(piles: 4, payoutMult: 2),
+                                    kowboyDealChance: 0, kowboyGames: [:],
                                     raw: [:])
         if let my = root["mystery"]?.asObject {
             let mw = my["weights"]?.asObject ?? [:]
@@ -432,12 +441,27 @@ public struct ItemData: Sendable {
             // key in neither pool would be unrollable, a key in both double-
             // counted. Checked here so a future outcome can't be added to
             // outcomeKeys without being assigned a deliverer.
-            // v7.18: three pools — the Kowboy's joins the Queen's and the Two's.
-            let pooled = Set(MysteryConfig.queenKeys + MysteryConfig.twoKeys + MysteryConfig.kowboyKeys)
+            // v7.21: two pools again — the Kowboy's games left the mystery
+            // roll for his own map node (`mystery.kowboy`).
+            let pooled = Set(MysteryConfig.queenKeys + MysteryConfig.twoKeys)
             if pooled.count != MysteryConfig.queenKeys.count + MysteryConfig.twoKeys.count
-                    + MysteryConfig.kowboyKeys.count
                 || pooled != Set(MysteryConfig.outcomeKeys) {
-                problems.append("[ItemData] mystery pools: queenKeys + twoKeys + kowboyKeys must partition outcomeKeys exactly")
+                problems.append("[ItemData] mystery pools: queenKeys + twoKeys must partition outcomeKeys exactly")
+            }
+            // v7.21 THE KOWBOY's map feature: a deal-replacement chance in
+            // (0,1), and every one of his games carrying a positive weight in
+            // `kowboy.games` (no extras — a typo'd game key must fail loud).
+            let kw = my["kowboy"]?.asObject ?? [:]
+            let kchance = kw["dealChance"]?.asNumber ?? -1
+            if !(kchance > 0 && kchance < 1) {
+                problems.append("[items.js] mystery.kowboy.dealChance: must be a probability in (0,1)")
+            }
+            let kg = kw["games"]?.asObject ?? [:]
+            for k in MysteryConfig.kowboyKeys where !((kg[k]?.asNumber ?? 0) > 0) {
+                problems.append("[items.js] mystery.kowboy.games.\(k): must be a positive number")
+            }
+            for k in kg.keys where !MysteryConfig.kowboyKeys.contains(k) {
+                problems.append("[items.js] mystery.kowboy.games.\(k): not a Kowboy game (\(MysteryConfig.kowboyKeys.joined(separator: "/")))")
             }
             var coinRange: [[Double]] = []
             if let cr = my["coinRangeByStage"]?.asArray, !cr.isEmpty {
@@ -532,6 +556,8 @@ public struct ItemData: Sendable {
                                          aiCorrectCall: min(1, max(0, soCall))),
                 callTheSuit: CallTheSuitConfig(piles: max(1, Int(csPiles)),
                                                payoutMult: max(1, Int(csMult))),
+                kowboyDealChance: kchance > 0 ? kchance : 0,
+                kowboyGames: kg.compactMapValues(\.asNumber),
                 raw: my)
         } else {
             problems.append("[items.js] mystery: missing config object")

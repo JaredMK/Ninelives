@@ -228,8 +228,11 @@ extension RunMap {
             for id in route {
                 guard let n = ph.byId[id] else { continue }
                 cards += n.addOf
-                if n.type == "deal" { deals += 1 }
-                if n.type == "deal" || n.type == "boss" { dealSinceStore = true }
+                // v7.21: a KOWBOY node counts as a DEAL SLOT for the route
+                // quotas — it is a deal the player doesn't play, but the
+                // pacing (deals per route, a stop between stores) is intact.
+                if n.type == "deal" || n.type == "kowboy" { deals += 1 }
+                if n.type == "deal" || n.type == "kowboy" || n.type == "boss" { dealSinceStore = true }
                 let isStore = n.type == "store"
                 if isStore {
                     stores += 1

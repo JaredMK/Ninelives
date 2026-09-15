@@ -2733,8 +2733,7 @@
     "characterWeights": {
       "oldJoker": 40,
       "queen": 30,
-      "two": 30,
-      "kowboy": 20
+      "two": 30
     },
     "weights": {
       "coinBonus": 15,
@@ -2758,10 +2757,15 @@
       "coinDouble": 4,
       "giftCard": 5,
       "mammaLie": 4,
-      "twoGame": 5,
-      "redOrBlack": 1,
-      "standoff": 1,
-      "callTheSuit": 1
+      "twoGame": 5
+    },
+    "kowboy": {
+      "dealChance": 0.25,
+      "games": {
+        "redOrBlack": 1,
+        "standoff": 1,
+        "callTheSuit": 1
+      }
     },
     "coinRangeByStage": [
       [

@@ -462,16 +462,27 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   is the SINGLE exit** for every continuation — passive, pickers, store hook,
   ambush aftermath, impossible outcome. A revealed mystery re-tap completes,
   never re-rolls.
-- **The cast (v7.18: four characters).** The Old Joker rolls FIRST on his
-  own salted stream at his `characterWeights` share; the ONE key-stream draw
-  in `rollMysteryEvent` then carves queen | two | kowboy bands by weight
-  (`MysteryConfig.queenKeys` / `twoKeys` / `kowboyKeys` partition
-  `outcomeKeys` — ItemData fails loud otherwise; `CampaignState.
-  characterForKey` names the pool). **THE KOWBOY** (a King playing cowboy —
-  loud, delighted, "partner", never menacing; voice in `MysteryCast`) has one
-  action, `redOrBlack`: his game is a real deal the flow starts through
-  `DealPlanner.RedOrBlackSpec` → `redOrBlackPlan` (whole current deck,
-  `mystery.redOrBlack.piles` piles, its own `redorblack` seed stream). The
+- **The cast (v7.21: three mystery characters + the Kowboy as a MAP
+  FEATURE).** The Old Joker rolls FIRST on his own salted stream at his
+  `characterWeights` share; the ONE key-stream draw in `rollMysteryEvent`
+  then carves queen | two bands by weight (`MysteryConfig.queenKeys` /
+  `twoKeys` partition `outcomeKeys` — ItemData fails loud otherwise;
+  `CampaignState.characterForKey` names the pool). **THE KOWBOY** (a King
+  playing cowboy — loud, delighted, "partner", never menacing; voice in
+  `MysteryCast`) LEFT the mystery roll in v7.21: genV ≥ 6 flips each ROLLED
+  deal node to a `"kowboy"` node at `mystery.kowboy.dealChance` (items.js;
+  forced opening-row deals and quota-repair deals never flip, bosses never).
+  A Kowboy node is NEVER hidden (his framed portrait is the map symbol),
+  counts as a DEAL SLOT in every route quota (`dealSlot(...)` in
+  `tryBuildStage`, the validation counts, the store-gap rule), and on
+  arrival rolls one of his games on his own salted stream
+  (`rollKowboyGame`, `kowboyGameSalt`, weights in `mystery.kowboy.games` —
+  `MysteryConfig.kowboyKeys` is the canonical game list, no longer a
+  mystery pool). It is a deal the player doesn't play: no deal payout, no
+  deal-end item triggers, no deck progress. His games stay real deals the
+  flow starts (e.g. `DealPlanner.RedOrBlackSpec` → `redOrBlackPlan`, whole
+  current deck, `mystery.redOrBlack.piles` piles, its own `redorblack` seed
+  stream). The
   engine's `RunConfig.redOrBlack` switches THREE rules — only `Guess.red` /
   `.black` are accepted (v7.19: swipe UP = red, DOWN = black — the ▲/▼
   grammar; the ▲/▼ slabs re-style to RED/BLACK, Same hides), the last pile
