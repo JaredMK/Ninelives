@@ -499,6 +499,75 @@ enum IVStickers {
                         }),
                    killConverts(def)]
 
+        case "stickerWard":
+            // WARD (v7.22): no landing effect of its own — its moment is the
+            // KILL: the card's OTHER killCurse stickers are curse-proof; only
+            // the Ward itself converts.
+            return [
+                IV.Scenario("trigger-killConvertsOnlyTheWard", allowed: [.guesses, .board, .deck, .deaths],
+                    build: { IV.engine(tops: [IV.spec(1, 9), IV.spec(2, 6), IV.spec(3, 5)],
+                                       deckOrder: [IV.spec(50, 10, "♥", [def.id, "quickBury"]),
+                                                   IV.spec(51, 2)]) },
+                    fire: { $0.guess(0, .lower) },   // 10 on 9: wrong — the pile dies
+                    expect: { e, _, c in
+                        let types = e.board.piles[0].cards.last!.stickers.map(\.type)
+                        XCTAssertFalse(e.board.isActive(0), "\(c): the pile died")
+                        XCTAssertTrue(types.contains("quickBury"), "\(c): the other sticker is curse-proof")
+                        XCTAssertFalse(types.contains(def.id), "\(c): the Ward itself converted")
+                        XCTAssertEqual(types.filter { GameData.shared.stickerTypes.get($0)?.cursed == true }.count,
+                                       1, "\(c): exactly one curse (the Ward's)")
+                    }),
+                IV.Scenario("edge-wardAloneStillConverts", allowed: [.guesses, .board, .deck, .deaths],
+                    build: { IV.engine(tops: [IV.spec(1, 9), IV.spec(2, 6), IV.spec(3, 5)],
+                                       deckOrder: [IV.spec(50, 10, "♥", [def.id]), IV.spec(51, 2)]) },
+                    fire: { $0.guess(0, .lower) },
+                    expect: { e, _, c in
+                        let types = e.board.piles[0].cards.last!.stickers.map(\.type)
+                        XCTAssertFalse(types.contains(def.id), "\(c): the Ward converts like any flagged sticker")
+                        XCTAssertEqual(types.filter { GameData.shared.stickerTypes.get($0)?.cursed == true }.count,
+                                       1, "\(c)")
+                    }),
+                IV.Scenario("edge-noWardNormalConversion", allowed: [.guesses, .board, .deck, .deaths],
+                    build: { IV.engine(tops: [IV.spec(1, 9), IV.spec(2, 6), IV.spec(3, 5)],
+                                       deckOrder: [IV.spec(50, 10, "♥", ["quickBury"]), IV.spec(51, 2)]) },
+                    fire: { $0.guess(0, .lower) },
+                    expect: { e, _, c in
+                        XCTAssertFalse(e.board.piles[0].cards.last!.stickers.contains { $0.type == "quickBury" },
+                                       "\(c): no Ward → the killCurse sticker converts")
+                    }),
+            ]
+
+        case "revealer":
+            // REVEALER (v7.22): every landing reveals 3 deck cards — one is
+            // genuinely the next draw.
+            return [
+                IV.Scenario("trigger", allowed: [.guesses, .deck, .board],
+                    build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♣")],
+                                       deckOrder: [IV.spec(50, 9, "♠", [def.id]), IV.spec(51, 2),
+                                                   IV.spec(52, 3), IV.spec(53, 4), IV.spec(54, 7)]) },
+                    fire: { $0.guess(0, .higher) },
+                    expect: { e, _, c in
+                        XCTAssertEqual(e.run.revealCards.count, 3, "\(c): three revealed")
+                        XCTAssertTrue(e.run.revealCards.contains(51), "\(c): one is genuinely next")
+                    }),
+                IV.Scenario("edge-savedLandingAlsoReveals", allowed: [.guesses, .deck, .board, .charge],
+                    build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♣")],
+                                       deckOrder: [IV.spec(50, 2, "♠", [def.id]), IV.spec(51, 2),
+                                                   IV.spec(52, 3), IV.spec(53, 4)],
+                                       sameCharge: true) },
+                    fire: { $0.guess(0, .higher) },   // 2 on 5: wrong — the shield saves it
+                    expect: { e, _, c in
+                        XCTAssertTrue(e.board.isActive(0), "\(c): the shield saved it")
+                        XCTAssertEqual(e.run.revealCards.count, 3, "\(c): a saved landing reveals too")
+                    }),
+                IV.Scenario("mustNotFire-emptyDeck", allowed: [.guesses, .deck, .board],
+                    build: { IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♣")],
+                                       deckOrder: [IV.spec(50, 9, "♠")]) },
+                    fire: { $0.guess(0, .higher) },
+                    expect: { e, _, c in XCTAssertTrue(e.run.revealCards.isEmpty, "\(c): nothing to reveal") },
+                    skipSnapshot: true),
+            ]
+
         case "networkBury":
             // v7.19 — the multi-pile Quick Bury: buries 1 under EACH alive
             // pile whose top matches the carrier's suit, its OWN included
@@ -626,26 +695,17 @@ enum IVStickers {
             ]
 
         case "twinSpark":
-            // CONDITIONAL (v6.97 — the last held-back sticker joins the
-            // template): the rank bet — pile 2's 6 feeds the drawn 6; a
-            // board with no twin CONVERTS the sticker.
+            // v7.22 REWORK: peek the next X cards, X = the OTHER alive piles
+            // showing the carrier's rank. A board with no twin fires nothing
+            // (and converts nothing — conversion is the kill→curse rule's).
             return landingFamily(def, drawnRank: 6,
                 boardTops: [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 3)],
                 allowed: [.deck],
                 expect: { e, _, c in
-                    XCTAssertTrue(e.run.revealNextActive, "\(c): a rank twin on pile 2 → peek")
+                    XCTAssertEqual(e.run.peekNextCount, 1, "\(c): one rank twin → peek 1")
                 },
-                expectNoFire: { e, _, c in XCTAssertFalse(e.run.revealNextActive, "\(c)") })
-                + [IV.Scenario("trigger-noTwinStillPeeks", allowed: [.guesses, .deck, .board],
-                    build: { IV.engine(tops: [IV.spec(1, 5), IV.spec(2, 11), IV.spec(3, 3)],
-                                       deckOrder: [IV.spec(50, 6, "♠", ["twinSpark"]), IV.spec(51, 2)]) },
-                    fire: { $0.guess(0, .higher) },
-                    expect: { e, _, c in
-                        XCTAssertTrue(e.run.revealNextActive, "\(c): v7.07 — peeks on ANY landing, no rank bet")
-                        XCTAssertTrue(e.board.top(0)!.stickers.contains { $0.type == def.id },
-                                      "\(c): …and the sticker stays")
-                    }),
-                   killConverts(def)]
+                expectNoFire: { e, _, c in XCTAssertEqual(e.run.peekNextCount, 0, "\(c)") })
+                + [killConverts(def)]
 
         case "revealNext":
             return landingFamily(def, allowed: [.deck],
@@ -795,18 +855,19 @@ enum IVStickers {
         case "suitImmunity":
             // GUARD (CONDITIONAL, v6.85 — suit-agnostic; the retired per-suit
             // guards share this behavior and validate the same rule): the
-            // CARRIER's wrong landing is absorbed when another alive pile's
-            // top matches ITS suit; a missed bet converts — even on the
-            // fatal landing it failed to stop.
+            // CARRIER's wrong landing is SAFE when another alive pile's top
+            // matches ITS suit — v7.22: the card LANDS (new top), it no
+            // longer returns to the deck. Only a kill converts (v7.07).
             return [
                 IV.Scenario("trigger-guardAbsorbsWrongGuess", allowed: [.guesses, .board, .deck],
                     build: { IV.engine(tops: [IV.spec(1, 9, "♥"), IV.spec(2, 6, "♠"), IV.spec(3, 6, "♠")],
                                        deckOrder: [IV.spec(50, 2, "♠", [def.id]), IV.spec(51, 3)]) },
                     fire: { $0.guess(0, .higher) },   // 2 on 9: wrong — another ♠ top matches
                     expect: { e, f, c in
-                        XCTAssertTrue(e.board.isActive(0), "\(c): the guard absorbed it")
-                        XCTAssertEqual(e.deck.remaining(), f.deckRemaining - 1 + 1,
-                                       "\(c): the drawn card went back to the deck")
+                        XCTAssertTrue(e.board.isActive(0), "\(c): the guard kept it safe")
+                        XCTAssertEqual(e.board.top(0)?.id, 50, "\(c): the safe card LANDS as the new top (v7.22)")
+                        XCTAssertEqual(e.deck.remaining(), f.deckRemaining - 1,
+                                       "\(c): the drawn card stayed on the pile")
                     }),
                 IV.Scenario("edge-noMatchDiesAndConverts", allowed: [.guesses, .board, .deck, .deaths],
                     build: { IV.engine(tops: [IV.spec(1, 9, "♥"), IV.spec(2, 6, "♦"), IV.spec(3, 6, "♣")],

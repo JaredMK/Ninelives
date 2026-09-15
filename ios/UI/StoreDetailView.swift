@@ -311,6 +311,17 @@ final class StoreDetailView: UIView {
             descLabel.attributedText = CRTKit.attributed(
                 data.items.store.removal.description, size: 14,
                 color: CRT.cardFace.withAlphaComponent(0.86))
+        case "service":
+            // ONE-SHOT SERVICES (v7.22 — Copier/Scrub): the Purge sheet's
+            // shape — the def's art, name and description, no placement; the
+            // buy runs the deck picker (StoreViewController.buy).
+            guard let sd = data.items.store.service(itemId) else { return }
+            objView.image = ItemArt.service(itemId, width: 60, height: 84)
+            captionLabel.attributedText = nil
+            tierLabel.attributedText = nil
+            nameLabel.attributedText = CRTKit.attributed(sd.label, size: 14, color: CRT.cardFace, display: true)
+            descLabel.attributedText = CRTKit.attributed(sd.description, size: 14,
+                                                         color: CRT.cardFace.withAlphaComponent(0.86))
         default:
             guard let d = def() else { return }
             objView.image = ItemArt.forSlot(kind: kind, id: itemId, card: nil, deckId: campaign.deckId)
@@ -323,7 +334,7 @@ final class StoreDetailView: UIView {
             // (display face), gold — suit-red for a curse. Other kinds keep
             // the neutral cream name.
             let nameColor: UIColor = kind == "sticker"
-                ? (d.cursed ? CRT.suitRed : CRT.gold) : CRT.cardFace
+                ? (d.cursed ? CRT.suitRed : CRT.phosphor) : CRT.cardFace
             nameLabel.attributedText = CRTKit.attributed(d.label, size: 14, color: nameColor, display: true)
             // Same-Power descriptions are plain single-line effect text (v6.65
             // dropped the "Trigger: …\nEffect: …" preamble).

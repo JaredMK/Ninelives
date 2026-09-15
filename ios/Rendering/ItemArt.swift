@@ -826,6 +826,45 @@ public enum ItemArt {
             ".........KKKKK..",
             "................",
             "................"],
+        // v7.22 STORE SERVICES — the shelf objects for the "service" class.
+        // COPIER (⧉): two overlapping cards — the copy slides out from behind
+        // the original, identical, still fresh.
+        "serviceCopier": [
+            "................",
+            "..KKKKKK........",
+            "..KCCCCK........",
+            "..KCCCCK........",
+            "..KCCCCK........",
+            "..KCCCCKKKKKKK..",
+            "..KCCCCKKCCCCK..",
+            "..KCCCCKKCCCCK..",
+            "..KCCCCKKCCCCK..",
+            "..KKKKKKKCCCCK..",
+            "........KCCCCK..",
+            "........KCCCCK..",
+            "........KCCCCK..",
+            "........KKKKKK..",
+            "................",
+            "................"],
+        // SCRUB (🧽): a card with a gold sponge working its side, phosphor
+        // suds rising off the top — the stickers wash away, the card stays.
+        "serviceScrub": [
+            "................",
+            "....PP..........",
+            "...P..P.........",
+            "....PP..........",
+            "..KKKKKKKKKKKK..",
+            "..KCCCCCCCCCCK..",
+            "..KCCCCCCCCCCK..",
+            "..KCCCCCKKKKKK..",
+            "..KCCCCCKGGGKK..",
+            "..KCCCCCKGGGKK..",
+            "..KCCCCCKGGGKK..",
+            "..KCCCCCKKKKKK..",
+            "..KCCCCCCCCCCK..",
+            "..KKKKKKKKKKKK..",
+            "................",
+            "................"],
     ]
 
     // MARK: - PER-STICKER CHIP FACES (the web's `STICKER_ICONS`, CRT-STK)
@@ -1681,6 +1720,44 @@ public enum ItemArt {
             "................",
             "..K....KK....K..",
             ".K.....KK.....K.",
+            "................"],
+        // WARD (v7.22): the card under a gold shield — the other stickers on
+        // it can never turn into curses. Phosphor slit = the ward's charge.
+        "stickerWard": [
+            "................",
+            "..KKKKKKKKKKKK..",
+            "..KCCCCCCCCCCK..",
+            "..KCGGGGGGGGCK..",
+            "..KCGGGGGGGGCK..",
+            "..KCCGGGGGGCCK..",
+            "..KCCGGPPGGCCK..",
+            "..KCCGGPPGGCCK..",
+            "..KCCCGGGGCCCK..",
+            "..KCCCCGGCCCCK..",
+            "..KCCCCGGCCCCK..",
+            "..KCCCCCCCCCCK..",
+            "..KCCCCCCCCCCK..",
+            "..KKKKKKKKKKKK..",
+            "................",
+            "................"],
+        // REVEALER (v7.22): the card with a wide-open phosphor eye — every
+        // landing turns deck cards face up.
+        "revealer": [
+            "................",
+            "..KKKKKKKKKKKK..",
+            "..KCCCCCCCCCCK..",
+            "..KCCCCCCCCCCK..",
+            "..KCCKKKKKKCCK..",
+            "..KCKCCCCCCKCK..",
+            "..KKCCPPPPCCKK..",
+            "..KKCCPPPPCCKK..",
+            "..KCKCCCCCCKCK..",
+            "..KCCKKKKKKCCK..",
+            "..KCCCCCCCCCCK..",
+            "..KCCCCCCCCCCK..",
+            "..KCCCCCCCCCCK..",
+            "..KKKKKKKKKKKK..",
+            "................",
             "................"],
     ]
 
@@ -2725,6 +2802,38 @@ public enum ItemArt {
             "....X..X....",
             "....XXXX....",
             "............"],
+        // DIAMOND WEIGHT (v7.22): a ♦ landing counts as 2 toward pile size —
+        // the small diamond growing into the large one (suit-red pips, the
+        // family's ♦ read; iconSuit ♦ adds the corner badge).
+        "diamondDoubleSize": [
+            "............",
+            "..RR........",
+            ".RRRR.......",
+            "..RR...RR...",
+            "......RRRR..",
+            ".....RRRRRR.",
+            "....RRRRRRRR",
+            ".....RRRRRR.",
+            "......RRRR..",
+            ".......RR...",
+            "............",
+            "............"],
+        // DIAMOND REVEAL (v7.22): a ♦ landing reveals 3 — the suit-red
+        // diamond over the three accent revealed-card pips (iconSuit ♦ adds
+        // the corner badge).
+        "diamondReveal": [
+            "............",
+            ".....RR.....",
+            "....RRRR....",
+            "...RRRRRR...",
+            "....RRRR....",
+            ".....RR.....",
+            "............",
+            "..X...X...X.",
+            ".XXX.XXX.XXX",
+            "..X...X...X.",
+            "............",
+            "............"],
     ]
 
     /// The bases' own 12×12 symbols (same "X" = accent convention).
@@ -3754,6 +3863,20 @@ public enum ItemArt {
         }
     }
 
+    /// A one-shot SERVICE slot object (v7.22): the Copier's overlapping cards
+    /// / the Scrub's sponge-and-suds card, trimmed like the Removal art. An
+    /// unknown service id falls back to the torn card (the store validators
+    /// keep the id set and this art 1:1 long before that can show).
+    public static func service(_ id: String, width: CGFloat = 52, height: CGFloat = 66) -> UIImage {
+        baked("service-\(id)-\(Int(width))x\(Int(height))") {
+            let key = id == "copier" ? "serviceCopier" : "serviceScrub"
+            let rows = trimmed(classArt[key] ?? classArt["removal"] ?? [])
+            let cols = rows[0].count
+            let k = max(3, Int(min(width / CGFloat(cols), height / CGFloat(rows.count)).rounded(.up)))
+            return matrixImage(rows, scale: k)
+        }
+    }
+
     /// The shelf's removal object: the torn card with the web's "REMOVAL"
     /// caption hanging under the art.
     public static func removalWithLabel() -> UIImage {
@@ -3782,6 +3905,7 @@ public enum ItemArt {
             if let card { return CardArt.image(CardArt.Face(card), scale: .half) }
             return removal()
         case "removal": return removalWithLabel()
+        case "service": return service(id)
         case "pillar": if let d = data.pillarTypes.get(id) { return pillar(d) }
         case "base": if let d = data.baseTypes.get(id) { return base(d) }
         case "pack": if let d = data.packTypes.get(id) { return pack(d, deckId: deckId) }

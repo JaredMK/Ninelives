@@ -138,40 +138,39 @@ enum MysteryCast {
         }
     }
 
-    // MARK: - The Standoff (v7.19)
+    // MARK: - The Standoff (v7.19; the v7.22 win sequence + copy)
 
     /// His pitch for the duel, in person — the conversation card's line.
-    static let kowboyStandoffPitch = "Well HOWDY, partner! Ever have a good old-fashioned STANDOFF? "
-        + "You call a pile, then I call one — turn and turn about, nice and neighborly. "
-        + "First one to shoot five piles full of holes LOSES. Saddle up?"
+    static let kowboyStandoffPitch = "Well HOWDY, partner! Ever have a good old-fashioned standoff? "
+        + "First to shoot five piles full of holes loses. Saddle up"
 
     /// The terms under the pitch (the conversation card's offer text).
-    static func kowboyStandoffTerms(piles: Int, killLimit: Int, prizePurges: Int) -> String {
-        "\(piles) piles dealt from your deck. Higher or lower calls only — no Same. "
-        + "You take a turn, he takes a turn. First side to kill \(killLimit) piles loses; "
-        + "run out of piles or cards first and the lighter trigger-finger wins. "
-        + "Beat him and he'll purge \(prizePurges) cards of your choosing."
+    static func kowboyStandoffTerms(piles: Int, killLimit: Int) -> String {
+        "Take turns calling \(piles) piles. First to kill \(killLimit) piles loses."
     }
 
     /// His bark when he makes his call — floated over the pile he picked.
-    static func kowboyCallBark(higher: Bool) -> String {
-        higher ? "HIGHER!" : "LOWER!"
+    /// v7.22: Same is a legal call in the duel.
+    static func kowboyCallBark(_ call: Guess) -> String {
+        switch call {
+        case .higher: return "HIGHER!"
+        case .lower:  return "LOWER!"
+        default:      return "SAME!"
+        }
+    }
+
+    /// WIN SEQUENCE (v7.22), in order — the yelp, the tally, then the picks,
+    /// then the summary card. The prize is the MARGIN: Z = his kills − yours.
+    static let kowboyStandoffWinYelp = "YEE-HAW! I shot my own piles clean out from under me! "
+        + "Fair's fair. Pick which to purge"
+    static func kowboyStandoffTally(kowboyKills x: Int, playerKills y: Int, purges z: Int) -> String {
+        "He gunned down \(x) piles to your \(y). Pick \(z) card\(z == 1 ? "" : "s") to purge"
     }
 
     /// His reaction to the duel's end — delighted either way, never menacing.
     static func kowboyStandoffResultLine(won: Bool, playerKills: Int, kowboyKills: Int) -> String {
-        if won {
-            return kowboyKills >= playerKills
-                ? "YEE-HAW! I shot my own piles clean out from under me! \(prizePurgesLine) Fair's fair, partner!"
-                : "Whoo-ee! Outgunned by a greener gun! \(prizePurgesLine) Fair's fair, partner!"
-        }
+        if won { return "Fair's fair, partner — spend 'em well. Come back and we'll go again!" }
         return "HAW! Five piles full of holes, partner — table's mine this time! Come back and we'll go again!"
-    }
-
-    /// The prize half-sentence inside his win line (reads the data knob).
-    private static var prizePurgesLine: String {
-        let n = GameData.shared.items.mystery.standoff.prizePurges
-        return "Them \(n) cards of yours are firewood — pick 'em."
     }
 
     // MARK: - Call the Suit (v7.19)

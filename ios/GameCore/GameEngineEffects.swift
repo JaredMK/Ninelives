@@ -126,6 +126,32 @@ extension GameEngine {
         return pick
     }
 
+    /// REVEAL (v7.22 — Revealer sticker, Diamond Reveal pillar): arm three
+    /// deck cards for display — one IS the next draw, two are random picks
+    /// from elsewhere in the deck, the display order shuffled so the real
+    /// one's slot stays secret. Display-only state (`run.revealCards`); the
+    /// next draw spends it, like a peek. Picks and the shuffle ride the
+    /// action stream, like every in-deal random.
+    func fireReveal3(klass: String, sourceId: String, label: String) {
+        guard let run, let deck else { return }
+        let all = deck.peekAll()
+        guard let next = all.first else { return }
+        var picks = [next]
+        var pool = Array(all.dropFirst())
+        while picks.count < 3 && !pool.isEmpty {
+            picks.append(pool.remove(at: rng.index(pool.count)))
+        }
+        // Fisher-Yates over the display order — the real card's slot is the secret.
+        if picks.count > 1 {
+            for i in stride(from: picks.count - 1, through: 1, by: -1) {
+                picks.swapAt(i, rng.index(i + 1))
+            }
+        }
+        run.revealCards = picks.map(\.id)
+        recT(klass, sourceId, label, ["revealed": Double(picks.count)])
+        logLine("\(label): \(picks.count) cards revealed — one of them is next")
+    }
+
     /// THE CONVERSION — a conditional sticker's failed bet: remove ONE
     /// instance of `type` from the card and put a rolled curse in its
     /// place. The curse is appended AFTER this landing's curseTouch already
@@ -154,7 +180,7 @@ extension GameEngine {
             logLine("\(type.label) fizzled on \(cardName(card)) — nothing could stick")
             emit(.stickerConverted(index: index, cardId: card.id, from: type.id, to: nil))
         }
-        recT("sticker", type.id, type.label, ["converted": 1])
+        recT("sticker", type.id, type.label, ["converted": 1], detail: cardName(card))
     }
 
     /// v7.07 THE KILL→CURSE RULE — the ONE conversion trigger. When the
@@ -172,9 +198,14 @@ extension GameEngine {
         // the Kowboy's games never mint a curse — a killing carrier keeps its
         // stickers exactly as they were.
         guard !runConfig.redOrBlack && !runConfig.standoff && !runConfig.callTheSuit else { return }
-        let victims = drawn.stickers.compactMap { st -> ItemDef? in
+        var victims = drawn.stickers.compactMap { st -> ItemDef? in
             guard let t = stickerTypes.get(st.type), t.raw["killCurse"]?.asBool == true else { return nil }
             return t
+        }
+        // WARD (v7.22): a warded card's OTHER stickers cannot become curses —
+        // a kill converts only the Ward itself.
+        if drawn.stickers.contains(where: { stickerTypes.get($0.type)?.behavior == "stickerWard" }) {
+            victims = victims.filter { $0.behavior == "stickerWard" }
         }
         guard !victims.isEmpty else { return }
         for t in victims { convertStickerToCurse(index, drawn, t) }
@@ -261,7 +292,7 @@ extension GameEngine {
                 projectStickerOntoCard(drawn, typeId)
                 firePillar(col, "flypaper", pillar.label, 0)
                 emit(.pillarSticker(col: col, pileIndex: index, cardId: drawn.id, typeId: typeId))
-                recT("pillar", pillar.id, pillar.label, ["applied": 1])
+                recT("pillar", pillar.id, pillar.label, ["applied": 1], detail: cardName(drawn))
                 logLine("\(pillar.label): \(stickerTypes.get(typeId)?.label ?? typeId) stuck to \(cardName(drawn))")
             }
 
@@ -301,6 +332,20 @@ extension GameEngine {
                 logLine("\(pillar.label): redistributed \(moved) buried card\(moved == 1 ? "" : "s") to even the column")
                 recT("pillar", pillar.id, pillar.label, ["moved": Double(moved)])
             }
+
+        case "diamondDoubleSize" where isDiamond:
+            // DIAMOND WEIGHT (v7.22): the landed ♦ counts as 2 toward pile
+            // size — one latched sizeBonus on top of the card itself (the
+            // Same Heavy mechanism), so the pile's score size follows.
+            board.addSizeBonus(index, 1)
+            firePillar(col, "diamondDoubleSize", pillar.label, 0)
+            recT("pillar", pillar.id, pillar.label, ["size": 1])
+            logLine("\(pillar.label): \(cardName(drawn)) counts double on pile \(index + 1)")
+
+        case "diamondReveal" where isDiamond:
+            // DIAMOND REVEAL (v7.22): the Revealer sticker's reveal-3.
+            fireReveal3(klass: "pillar", sourceId: pillar.id, label: pillar.label)
+            firePillar(col, "diamondReveal", pillar.label, 0)
 
         // ── v6.76 archetype batch ─────────────────────────────────────────
 
@@ -661,7 +706,7 @@ extension GameEngine {
         for card in [drawn, current] where card.stickers.contains(where: { $0.type == "duplicate" }) {
             logLine("Duplicate: \(cardName(card)) survived a Same — copied to inventory")
             emit(.cardDuplicated(cardId: card.id, index: index))
-            recT("sticker", "duplicate", "Duplicate", ["copies": 1])
+            recT("sticker", "duplicate", "Duplicate", ["copies": 1], detail: cardName(card))
         }
     }
 
@@ -924,13 +969,19 @@ extension GameEngine {
             }
         }
 
-        // --- Twin Spark: peek the next card. v7.07: UNCONDITIONAL (the
-        // v6.97 rank bet is gone).
+        // --- Twin Spark (v7.22 rework): peek the next X cards, X = the OTHER
+        // alive piles showing the carrier's rank (the [[match]] rank axis;
+        // v7.07's unconditional single peek is gone). No rank twin → no peek.
         let ts = n("twinSpark")
-        if ts > 0 {
-            run.revealNextActive = true
+        if ts > 0, let tsMatches = conditionalRankMatches(index, drawn), !tsMatches.isEmpty {
+            run.peekNextCount = max(run.peekNextCount, tsMatches.count)
             firePillar(col, "twinSpark", "Twin Spark", 0)
-            recT("sticker", "twinSpark", "Twin Spark", ["peeks": 1])
+            recT("sticker", "twinSpark", "Twin Spark", ["peeks": Double(tsMatches.count)])
+        }
+
+        // --- REVEALER (v7.22): reveal 3 deck cards — one is genuinely next.
+        if n("revealer") > 0, let rvdef = stickerTypes.get("revealer") {
+            fireReveal3(klass: "sticker", sourceId: rvdef.id, label: rvdef.label)
         }
 
         // --- scouts: only peek while THIS column has no Pillar/Base. ---

@@ -181,10 +181,10 @@ final class GuessRuleTests: XCTestCase {
         e.debug.setNextCardObj(DeckManager.toCard(specs[carrier]))
         let before = e.deck.remaining()
         e.guess(0, .higher)                                  // 5 → 3 is wrong
-        XCTAssertTrue(e.board.isActive(0), "the guard absorbs the miss")
+        XCTAssertTrue(e.board.isActive(0), "the guard keeps the miss safe")
         XCTAssertTrue(e.sameCharge, "the charge is untouched — the guard outranks it")
-        XCTAssertEqual(e.board.top(0)?.value, 5, "the pile keeps its top")
-        XCTAssertEqual(e.deck.remaining(), before, "the drawn card is reshuffled back in")
+        XCTAssertEqual(e.board.top(0)?.value, 3, "v7.22: the safe card LANDS as the new top")
+        XCTAssertEqual(e.deck.remaining(), before - 1, "…and never returns to the deck")
     }
 
     func testGuardNeverSpendsWhileItsBetHolds() {

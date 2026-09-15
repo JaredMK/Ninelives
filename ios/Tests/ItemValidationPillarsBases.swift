@@ -663,6 +663,8 @@ enum IVPillarsBases {
         case "startPileSizeEight":       return eightStartScenarios(def)
         case "diamondDupeSize":          return diamondDupeScenarios(def)
         case "eightTell":                return eightTellScenarios(def)
+        case "diamondDoubleSize":        return diamondDoubleSizeScenarios(def)
+        case "diamondReveal":            return diamondRevealScenarios(def)
         case "pauperHeartTell":          return pauperHeartSafeScenarios(def)
         case "stickerCurseWard":         return curseWardScenarios(def)
         case "finalPilePurge":           return finalCutScenarios(def)
@@ -1484,6 +1486,58 @@ enum IVPillarsBases {
             fire: { $0.guess(0, .higher) },
             expect: { e, _, c in XCTAssertTrue(e.run.tellPiles.isEmpty, "\(c)") })
         return [trigger, edge, mustNot]
+    }
+
+    /// DIAMOND WEIGHT (v7.22): a ♦ landing in the column counts double.
+    static func diamondDoubleSizeScenarios(_ def: ItemDef) -> [IV.Scenario] {
+        let tops = [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♣")]
+        let trigger = IV.Scenario("trigger-diamondCountsDouble", allowed: [.guesses, .deck, .board],
+            build: { IV.engine(tops: tops, deckOrder: [IV.spec(50, 7, "♦"), IV.spec(51, 3, "♦")],
+                               pillars: [def.id, nil, nil]) },
+            fire: { $0.guess(0, .higher) },
+            expect: { e, _, c in
+                XCTAssertEqual(e.board.pileSize(0), 3, "\(c): 1 base + the ♦ counting as 2")
+            })
+        let mustNot = IV.Scenario("mustNotFire-nonDiamond", allowed: [.guesses, .deck, .board],
+            build: { IV.engine(tops: tops, deckOrder: [IV.spec(50, 7, "♥"), IV.spec(51, 3, "♦")],
+                               pillars: [def.id, nil, nil]) },
+            fire: { $0.guess(0, .higher) },
+            expect: { e, _, c in XCTAssertEqual(e.board.pileSize(0), 2, "\(c): a non-♦ lands plain") })
+        let edge = IV.Scenario("edge-otherColumn", allowed: [.guesses, .deck, .board],
+            build: { IV.engine(tops: tops, deckOrder: [IV.spec(50, 7, "♦"), IV.spec(51, 3, "♦")],
+                               pillars: [nil, def.id, nil]) },
+            fire: { $0.guess(0, .higher) },
+            expect: { e, _, c in XCTAssertEqual(e.board.pileSize(0), 2, "\(c): column-scoped") })
+        return [trigger, mustNot, edge]
+    }
+
+    /// DIAMOND REVEAL (v7.22): a ♦ landing in the column reveals 3 (one is
+    /// genuinely the next draw).
+    static func diamondRevealScenarios(_ def: ItemDef) -> [IV.Scenario] {
+        let tops = [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♣")]
+        let trigger = IV.Scenario("trigger-diamondReveals", allowed: [.guesses, .deck, .board],
+            build: { IV.engine(tops: tops,
+                               deckOrder: [IV.spec(50, 7, "♦"), IV.spec(51, 3), IV.spec(52, 4),
+                                           IV.spec(53, 5), IV.spec(54, 6)],
+                               pillars: [def.id, nil, nil]) },
+            fire: { $0.guess(0, .higher) },
+            expect: { e, _, c in
+                XCTAssertEqual(e.run.revealCards.count, 3, "\(c): three revealed")
+                XCTAssertTrue(e.run.revealCards.contains(51), "\(c): one is genuinely next")
+            })
+        let mustNot = IV.Scenario("mustNotFire-nonDiamond", allowed: [.guesses, .deck, .board],
+            build: { IV.engine(tops: tops, deckOrder: [IV.spec(50, 7, "♥"), IV.spec(51, 3)],
+                               pillars: [def.id, nil, nil]) },
+            fire: { $0.guess(0, .higher) },
+            expect: { e, _, c in XCTAssertTrue(e.run.revealCards.isEmpty, "\(c)") })
+        let edge = IV.Scenario("edge-otherColumn", allowed: [.guesses, .deck, .board],
+            build: { IV.engine(tops: tops,
+                               deckOrder: [IV.spec(50, 7, "♦"), IV.spec(51, 3), IV.spec(52, 4),
+                                           IV.spec(53, 5), IV.spec(54, 6)],
+                               pillars: [nil, def.id, nil]) },
+            fire: { $0.guess(0, .higher) },
+            expect: { e, _, c in XCTAssertTrue(e.run.revealCards.isEmpty, "\(c): column-scoped") })
+        return [trigger, mustNot, edge]
     }
 
     /// PAUPER'S HEART (v7.15): a ♥ landing while the purse is under the

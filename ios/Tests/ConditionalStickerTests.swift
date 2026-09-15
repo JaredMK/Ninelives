@@ -204,7 +204,8 @@ final class ConditionalStickerTests: XCTestCase {
         XCTAssertEqual(land("gainCoin").run.bonusCoins, coin, "Bonus Coin: flat +\(Int(coin))")
         XCTAssertEqual(land("quickBury").board.piles[0].cards.count, 3, "Quick Bury: landing + 1 buried")
         XCTAssertTrue(land("tell").run.tellPiles.contains(0), "Tell: armed")
-        XCTAssertTrue(land("twinSpark").run.revealNextActive, "Twin Spark: peeked")
+        // (Twin Spark left the dropper family in v7.22 — its X-peek needs a
+        // rank twin; pinned in V722BatchTests.)
         XCTAssertTrue(land("rechargeSameShield").sameCharge, "Recharge Shield: banked")
         XCTAssertGreaterThan(land("activateSamePower", samePower: "linkCoins").run.bonusCoins, 0, "Tap Power: fired Link Coins")
         XCTAssertEqual(land("diamondSnob").run.pendingActions.map(\.kind), ["suitRipple"], "Ripple: offered")
@@ -233,7 +234,7 @@ final class ConditionalStickerTests: XCTestCase {
 
     func testInactiveStickersNeverAppearFromAnyAcquisitionPath() {
         let inactiveIds = Set(data.items.stickers.filter(\.inactive).map(\.id))
-        XCTAssertEqual(inactiveIds.count, 20, "the v6.85 retirement set + v6.94 Heavy, minus Snowball Bury (un-retired v7.07)")
+        XCTAssertEqual(inactiveIds.count, 18, "the retirement set — v7.22 un-retired Heavy and Scout (revealNext)")
         // The one chokepoint every pool flows through…
         XCTAssertFalse(data.stickerTypes.grantableBase().contains { inactiveIds.contains($0.id) })
         // …and the live paths on top of it. Store shelves:

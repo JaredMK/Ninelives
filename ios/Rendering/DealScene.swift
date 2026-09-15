@@ -780,9 +780,9 @@ public final class DealScene: SKScene {
                        showSuits: !isZen)
     }
 
-    /// The revealed NEXT draw (Scout / peek Pillars), or nil to clear.
-    /// v6.94: the REAL card — its sticker/curse chips ride the peek card.
-    public func syncDeckPeek(_ card: LiveCard?) { deckPanel.syncPeek(card) }
+    /// The revealed NEXT draw(s) (Scout / peek Pillars / Twin Spark's X-peek /
+    /// the v7.22 reveal-3), or empty to clear.
+    public func syncDeckPeek(_ cards: [LiveCard]) { deckPanel.syncPeek(cards) }
 
     /// The rail's faces for the current mode: ▲ ＝ ▼ for a deal; RED / BLACK
     /// (suit-red / ink faces, the Same slab hidden) for the Kowboy's colour
@@ -1841,6 +1841,30 @@ public final class DealScene: SKScene {
     public func floatCue(_ text: String, at pile: Int, color: UIColor) {
         guard let c = pileCenters[pile] else { return }
         floatCue(text, atPoint: c, color: color)
+    }
+
+    /// THE KOWBOY's call bark (v7.21 — bigger, bolder, held): the duel's
+    /// whole beat hangs on reading HIS call, so it renders on the display
+    /// face at 28 with the phosphor glow and holds well past the shared
+    /// cue's rise. Transform/opacity only, self-terminating, same floatLayer
+    /// overlay-pause contract.
+    public func kowboyBark(_ text: String, at pile: Int) {
+        guard let c = pileCenters[pile] else { return }
+        let n = PixelTexture.label(text, size: 28, color: CRT.gold, display: true, glow: true)
+        n.position = c
+        n.zPosition = Layer.float
+        floatLayer.addChild(n)
+        if reduceMotion {
+            n.run(.sequence([.wait(forDuration: 1.3), .removeFromParent()]))
+            return
+        }
+        n.setScale(0.7)
+        n.run(.sequence([
+            .scale(to: 1.0, duration: 0.14),
+            .wait(forDuration: 0.6),
+            .group([.moveBy(x: 0, y: 22, duration: 0.9), .fadeOut(withDuration: 0.9)]),
+            .removeFromParent(),
+        ]))
     }
 
     public func floatCue(_ text: String, atPoint c: CGPoint, color: UIColor, dwell: Double = 0) {

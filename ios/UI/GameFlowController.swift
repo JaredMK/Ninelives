@@ -2200,8 +2200,10 @@ extension GameFlowController: MapScreenDelegate {
         let piles = o.ambushPiles
             ?? (isStandoff ? Standoff.piles() : isSuit ? CallTheSuit.piles() : RedOrBlack.piles())
         let options: [OldJokerView.Option] = [
+            // v7.22: no subtext under SADDLE UP on the Standoff pitch — the
+            // terms line above says it all.
             .init(label: "SADDLE UP",
-                  detail: isStandoff ? "play The Standoff"
+                  detail: isStandoff ? nil
                       : isSuit ? "play Call the Suit" : "play Red or Black",
                   role: .cta, choice: .accept),
         ]
@@ -2211,8 +2213,7 @@ extension GameFlowController: MapScreenDelegate {
                 : isSuit ? MysteryCast.kowboySuitPitch : MysteryCast.kowboyPitch,
             eventTitle: o.title,
             offer: isStandoff
-                ? MysteryCast.kowboyStandoffTerms(piles: piles, killLimit: soCfg.killLimit,
-                                                  prizePurges: soCfg.prizePurges)
+                ? MysteryCast.kowboyStandoffTerms(piles: piles, killLimit: soCfg.killLimit)
                 : isSuit
                 ? MysteryCast.kowboySuitTerms(piles: piles, payoutMult: csCfg.payoutMult)
                 : MysteryCast.kowboyTerms(piles: piles),
@@ -2295,14 +2296,17 @@ extension GameFlowController: MapScreenDelegate {
         return true
     }
 
-    /// THE STANDOFF's end (v7.19): the duel is scored off the kill ledger the
-    /// outcome carries (first side to the limit LOSES; otherwise fewer kills
-    /// wins, ties to the player). His node clears, and a player WIN pays the
-    /// prize — free purges through the SAME forced picker the Old Joker's
-    /// purge uses — before he says his piece over the result card. No coins,
-    /// no deal stats, no score, no durable deck write beyond the purged
-    /// cards (those ARE the prize). (A debug jump has no node: nothing to
-    /// clear — the prize purges still land, like his other game's coins).
+    /// THE STANDOFF's end (v7.19; the v7.22 win sequence): the duel is scored
+    /// off the kill ledger the outcome carries (first side to the limit
+    /// LOSES; otherwise fewer kills wins, ties to the player). His node
+    /// clears either way. A player WIN runs the sequence: his YEE-HAW popup →
+    /// the tally line ("He gunned down X piles to your Y. Pick Z cards to
+    /// purge", Z = X − Y — the MARGIN, replacing the flat prizePurges knob)
+    /// → Z forced purge picks (the Old Joker purge flow's exact shape) → the
+    /// summary card titled "Standoff" with the purge symbol and the chosen
+    /// cards. No coins, no deal stats, no score, no durable deck write beyond
+    /// the purged cards (those ARE the prize). (A debug jump has no node:
+    /// nothing to clear — the prize still lands, like his other games'.)
     private func finishStandoff(_ o: DealOutcome, spec: DealPlanner.StandoffSpec) {
         currentStandoff = nil
         let cfg = GameData.shared.items.mystery.standoff
@@ -2319,22 +2323,27 @@ extension GameFlowController: MapScreenDelegate {
         ])
         if won { Sound.shared.good() } else { Sound.shared.bad() }
 
+        let x = o.standoffKowboyKills, y = o.standoffPlayerKills
+        // b. The tally — how the purse of picks is sized (the margin rule).
+        let z = Standoff.prizeMargin(kowboyKills: x, playerKills: y)
+
         var removed: [CardSpec] = []
-        /// The closing card — after the purges (a win) or straight away.
+        /// d. The summary card — titled "Standoff", the purge symbol up front,
+        /// every chosen card below, a Continue home.
         func resultCard() {
             let after = MysteryOutcome(
                 key: "standoff",
-                title: won ? "Standoff — Yours" : "Standoff — His",
+                title: "Standoff",
                 desc: won
-                    ? "He gunned down \(o.standoffKowboyKills) piles to your \(o.standoffPlayerKills). \(removed.count) cards purged."
-                    : "You killed \(o.standoffPlayerKills) piles to his \(o.standoffKowboyKills). The table is his.",
+                    ? "He gunned down \(x) piles to your \(y). \(removed.count) card\(removed.count == 1 ? "" : "s") purged."
+                    : "You killed \(y) piles to his \(x). The table is his.",
                 cards: removed)
             let presenter = MysteryCast.Presenter(
                 name: MysteryCast.kowboyName,
-                art: ItemArt.kowboy(scale: 4),
+                art: won ? ItemArt.removal(width: 44, height: 62) : ItemArt.kowboy(scale: 4),
                 line: MysteryCast.kowboyStandoffResultLine(won: won,
-                                                           playerKills: o.standoffPlayerKills,
-                                                           kowboyKills: o.standoffKowboyKills))
+                                                           playerKills: y,
+                                                           kowboyKills: x))
             self.presentOverlay(PhaseOverlayView.mystery(outcome: after, presenter: presenter,
                                                          deckId: self.campaign.deckId) { [weak self] in
                 guard let self else { return }
@@ -2342,10 +2351,12 @@ extension GameFlowController: MapScreenDelegate {
                 self.showMap()
             })
         }
-        // THE PRIZE: `prizePurges` forced removal picks at price 0 — the Old
-        // Joker purge flow's exact shape (picker chain, deck snapshotted
-        // before each pick so the result can NAME what left).
-        var left = won ? cfg.prizePurges : 0
+        guard won else { resultCard(); return }
+
+        // c. THE PICKS: Z forced removal picks at price 0 — the Old Joker
+        // purge flow's exact shape (picker chain, deck snapshotted before
+        // each pick so the summary can NAME what left).
+        var left = z
         func pickNext() {
             guard left > 0, self.campaign.getRunDeck().count > 1 else { resultCard(); return }
             left -= 1
@@ -2362,7 +2373,30 @@ extension GameFlowController: MapScreenDelegate {
             picker.forced = true   // the prize is taken, not declined
             self.present(picker, animated: false)
         }
-        pickNext()
+        // b. The tally — how the purse of picks is sized.
+        func tallyCard() {
+            let tally = MysteryOutcome(key: "standoff", title: "Standoff — Yours", desc: "")
+            let presenter = MysteryCast.Presenter(
+                name: MysteryCast.kowboyName, art: ItemArt.kowboy(scale: 4),
+                line: MysteryCast.kowboyStandoffTally(kowboyKills: x, playerKills: y, purges: z))
+            self.presentOverlay(PhaseOverlayView.mystery(outcome: tally, presenter: presenter,
+                                                         deckId: self.campaign.deckId) { [weak self] in
+                guard let self else { return }
+                self.dismissOverlay()
+                pickNext()
+            })
+        }
+        // a. The yelp.
+        let yelp = MysteryOutcome(key: "standoff", title: "Standoff — Yours", desc: "")
+        let presenter = MysteryCast.Presenter(name: MysteryCast.kowboyName,
+                                              art: ItemArt.kowboy(scale: 4),
+                                              line: MysteryCast.kowboyStandoffWinYelp)
+        presentOverlay(PhaseOverlayView.mystery(outcome: yelp, presenter: presenter,
+                                                deckId: campaign.deckId) { [weak self] in
+            guard let self else { return }
+            self.dismissOverlay()
+            tallyCard()
+        })
     }
 
     /// DEBUG: jump straight into the Kowboy's Standoff on the current deck —

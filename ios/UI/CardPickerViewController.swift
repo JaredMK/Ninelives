@@ -1,13 +1,18 @@
 import UIKit
 import GameCore
 
-/// The card picker modal — the web's #stickerApplyModal, all five modes:
+/// The card picker modal — the web's #stickerApplyModal, all six modes:
 ///   .applySticker(typeId)      — apply an owned sticker (inventory)
 ///   .buySticker(slot, typeId)  — store buy: place-then-confirm-THEN-pay
 ///   .removal(paid:)            — pick a card to permanently remove
 ///   .strip                     — mystery Cleanse: pick a stickered card, it
 ///                                comes back BARE (every sticker, v6.64)
 ///   .swap(trayIndex)           — swap a held pack card into the deck
+///   .service(slot, serviceId)  — v7.22 store services: the Copier duplicates
+///                                the pick (stickers and all), the Scrub
+///                                strips it bare. Charged AT CONFIRM
+///                                (buyService), exactly like the paid Purge —
+///                                a cancelled pick costs nothing.
 ///
 /// A BOTTOM SHEET over the dimmed store/map (the web's .deck-modal): header
 /// row (title + Skip + ✕), the item row (icon + name + registry description),
@@ -22,6 +27,9 @@ public final class CardPickerViewController: UIViewController {
         case removal(price: Int)
         case strip
         case swap(trayIndex: Int, step: String?)
+        /// v7.22 store SERVICES (Copier / Scrub): pick a deck card, the
+        /// confirm charges the slot and applies the service to the pick.
+        case service(slot: Int, serviceId: String)
         /// PICK ONLY — the picker reports the chosen card and changes NOTHING.
         /// The caller applies whatever the pick meant. Used by the Old Joker's
         /// Duplicate, which needs two picks (copy this / replace that) before
@@ -277,7 +285,7 @@ public final class CardPickerViewController: UIViewController {
 
     private func headerText() -> String {
         switch mode {
-        case .applySticker, .buySticker, .removal, .strip:
+        case .applySticker, .buySticker, .removal, .strip, .service:
             // No header: the banner right below already carries the chip, the
             // name and the description — naming it here said it twice (v6.52
             // sweep: every pick flow states the name ONCE, the instruction
@@ -380,7 +388,7 @@ public final class CardPickerViewController: UIViewController {
                 // (16), BOLD (display face), gold — suit-red for a curse.
                 // Never oversized.
                 setBanner(name: def.label, desc: desc,
-                          nameColor: def.cursed ? CRT.suitRed : CRT.gold,
+                          nameColor: def.cursed ? CRT.suitRed : CRT.phosphor,
                           nameSize: 16, glow: false)
             }
         case .removal(let price):
@@ -392,6 +400,14 @@ public final class CardPickerViewController: UIViewController {
             bannerIcon.image = ItemArt.removal()
             setBanner(name: "∅ Purge",
                       desc: price > 0 ? "◉ \(price) · permanent. The slot stays for more." : "")
+        case .service(_, let serviceId):
+            // v7.22 store services: the def's own art + label + registry
+            // description (never re-typed). The price rides the confirm
+            // prompt — the same resolved number the shelf tile quotes.
+            if let def = GameData.shared.items.store.service(serviceId) {
+                bannerIcon.image = ItemArt.service(serviceId)
+                setBanner(name: def.label, desc: def.description)
+            }
         case .choose(let title, _, let prompt, _, let subject, let extraSticker):
             // When the pick is ABOUT a specific card (the Old Joker's copy),
             // show that card in the banner — his own mark says nothing about
@@ -451,6 +467,10 @@ public final class CardPickerViewController: UIViewController {
                 let label = GameData.shared.stickerTypes.get(t)?.label ?? "This sticker"
                 return "No card in your deck can take \(label) right now. Close to keep it."
             case .strip: return "No card is carrying a sticker to strip."
+            case .service(_, let serviceId):
+                return serviceId == "scrub"
+                    ? "No card is carrying a sticker to scrub. Close to keep the slot."
+                    : "No card can be copied. Close to keep the slot."
             default: break
             }
         }
@@ -460,6 +480,8 @@ public final class CardPickerViewController: UIViewController {
             // label here said it twice (v6.52 sweep).
             return queenGrantCopy ? "Choose a card to apply it." : "Tap a card to apply it."
         case .removal(let price): return price > 0 ? "Tap the card to purge." : "Choose a card to purge."
+        case .service(_, let serviceId):
+            return serviceId == "scrub" ? "Choose a card to scrub bare." : "Choose a card to copy."
         case .choose(_, let verb, _, _, _, _): return "Choose a card to \(verb.lowercased())."
         case .strip:
             // v6.64: the Cleanse strips the card bare; one instruction, no
@@ -482,6 +504,12 @@ public final class CardPickerViewController: UIViewController {
         case .removal: return true
         case .strip: return !c.stickers.isEmpty
         case .swap: return true
+        // SERVICES (v7.22): the Scrub needs a card with something to strip
+        // (curses ride the same list); the Copier refuses Jokers and Blanks
+        // (a copied Joker would bypass the joker caps — the engine refuses
+        // them too, so the grey here can never disagree with the register).
+        case .service(_, let serviceId):
+            return serviceId == "scrub" ? !c.stickers.isEmpty : (!c.joker && !c.blank)
         // PICK-ONLY: every card is a legal answer except a Joker when the
         // caller has excluded one (the Old Joker will not copy himself).
         case .choose(_, _, _, let allowJokers, _, _): return allowJokers || !c.joker
@@ -560,6 +588,9 @@ public final class CardPickerViewController: UIViewController {
             why = reason.message
         case .strip:
             why = "This card has no stickers to strip"
+        case .service(_, let serviceId):
+            why = serviceId == "scrub" ? "This card has no stickers to scrub"
+                                       : "Jokers and Blanks can't be copied"
         case .choose:
             why = "A Joker can't be chosen here"
         case .removal, .swap:
@@ -821,6 +852,14 @@ public final class CardPickerViewController: UIViewController {
                 .init("Back", role: .plain) { [weak self] in self?.cancelChoice() },
                 .init("Purge", role: .danger) { [weak self] in self?.confirm() },
             ]) { [weak self] in self?.cancelChoice() }
+        case .service(let slot, let serviceId):
+            // v7.22 SERVICES: the confirm is also the PURCHASE (the buySticker
+            // idiom) — the charge lands at this tap, at the slot's price.
+            let verb = serviceId == "scrub" ? "Scrub" : "Copy"
+            prompt.show("\(verb) \(name)? (◉ \(Int(campaign.priceOfMixed(slot))))", actions: [
+                .init("Back", role: .plain) { [weak self] in self?.cancelChoice() },
+                .init("Buy & \(verb)", role: .cta) { [weak self] in self?.confirm() },
+            ]) { [weak self] in self?.cancelChoice() }
         case .choose(_, let verb, _, _, _, _):
             prompt.show("\(verb) \(name)?", actions: [
                 .init("Back", role: .plain) { [weak self] in self?.cancelChoice() },
@@ -886,6 +925,10 @@ public final class CardPickerViewController: UIViewController {
             }
         case .removal(let price):
             ok = price > 0 ? campaign.buyRemoval(id) : campaign.removeDeckCard(id)
+        case .service(let slot, _):
+            // v7.22: the buy applies AT the confirm (buyService charges and
+            // runs the effect; a refused pick never charges).
+            ok = campaign.buyService(slot: slot, cardId: id)
         case .strip:
             // v6.64: strips EVERY sticker on the card (was: one random one).
             ok = !campaign.stripAllStickersFrom(id).isEmpty
@@ -901,6 +944,8 @@ public final class CardPickerViewController: UIViewController {
         case .applySticker, .buySticker: Sound.shared.sticker()
         case .removal: Sound.shared.removeCard()
         case .strip: Sound.shared.stripSticker()
+        case .service(_, let serviceId):
+            serviceId == "scrub" ? Sound.shared.stripSticker() : Sound.shared.swapCard()
         case .swap: Sound.shared.swapCard()
         case .choose: Sound.shared.continueTap()
         }
@@ -917,6 +962,11 @@ public final class CardPickerViewController: UIViewController {
             // whole card said "removed", which is the Purge animation and the
             // exact wrong story for a Cleanse.
             peelStickerThenClose(cardBtn, cardId: id)
+        case .service(_, let serviceId):
+            // v7.22: the Scrub is the Cleanse's peel; the Copier's pick is
+            // NAMED, not changed (the copy joins the deck) — the choose idiom.
+            if serviceId == "scrub" { peelStickerThenClose(cardBtn, cardId: id) }
+            else { close(after: 0.12, cardId: id) }
         case .choose:
             // Nothing happened TO the card — it was named, not changed. The
             // crumple would read as "this card is gone", which is the exact

@@ -1,12 +1,14 @@
 import XCTest
 @testable import GameCore
 
-/// v7.19 — THE STANDOFF: the Kowboy's second game. Nine piles, higher/lower
-/// only, ALTERNATING turns against his seeded AI, every kill attributed to
-/// the side whose call made it, and the FIRST SIDE TO KILL FIVE PILES LOSES
-/// (attrition ruling when the piles/deck run out: fewer kills wins, ties to
-/// the player). The prize (3 free purges) is flow-side — the app target's
-/// picker chain — so what pins here is the config knob the flow reads.
+/// v7.19 — THE STANDOFF: the Kowboy's second game. Nine piles,
+/// higher/lower (v7.22: SAME is a legal call too — a correct tie just
+/// lands; the duel still banks no shield), ALTERNATING turns against his
+/// seeded AI, every kill attributed to the side whose call made it, and the
+/// FIRST SIDE TO KILL FIVE PILES LOSES (attrition ruling when the
+/// piles/deck run out: fewer kills wins, ties to the player). The prize (3
+/// free purges) is flow-side — the app target's picker chain — so what pins
+/// here is the config knob the flow reads.
 final class V719StandoffTests: XCTestCase {
 
     private let data = GameData.shared
@@ -77,12 +79,14 @@ final class V719StandoffTests: XCTestCase {
         let cfg = data.items.mystery.standoff
         XCTAssertEqual(cfg.piles, 9)
         XCTAssertEqual(cfg.killLimit, 5)
-        XCTAssertEqual(cfg.prizePurges, 3)
         XCTAssertEqual(cfg.aiBestPile, 0.9, accuracy: 1e-9)
         XCTAssertEqual(cfg.aiCorrectCall, 0.9, accuracy: 1e-9)
         XCTAssertEqual(Standoff.piles(), 9)
         XCTAssertEqual(Standoff.killLimit(), 5)
-        XCTAssertEqual(Standoff.prizePurges(), 3, "the prize knob the flow's purge picker reads")
+        // v7.22: the prize is the kill MARGIN — Z = his kills − yours.
+        XCTAssertEqual(Standoff.prizeMargin(kowboyKills: 5, playerKills: 2), 3)
+        XCTAssertEqual(Standoff.prizeMargin(kowboyKills: 5, playerKills: 0), 5, "up to the kill limit")
+        XCTAssertEqual(Standoff.prizeMargin(kowboyKills: 3, playerKills: 3), 0, "a tied attrition pays nothing")
         XCTAssertEqual(Standoff.layout().cols, [3, 3, 3], "nine piles over three columns")
         XCTAssertEqual(CampaignState.characterForKey("standoff"), "kowboy")
     }
@@ -102,19 +106,27 @@ final class V719StandoffTests: XCTestCase {
 
     // MARK: - The rules switch
 
-    func testSameAndColourCallsAreRefusedInTheDuel() {
+    func testColourCallsAreRefusedButSameResolvesInTheDuel() {
         let e = standoffEngine()
         let drawn = e.deck.drawn()
-        e.guess(0, .same)
         e.guess(0, .red)
         e.guess(0, .black)
-        XCTAssertEqual(e.run.totalGuesses, 0, "Same/Red/Black do nothing in the Standoff")
+        XCTAssertEqual(e.run.totalGuesses, 0, "Red/Black do nothing in the Standoff")
         XCTAssertEqual(e.deck.drawn(), drawn, "…and consume no draw")
-        XCTAssertTrue(e.board.isActive(0))
-        // …and the two legal calls resolve.
-        let next = e.deck.peekAll().first!
-        e.guess(0, next.value >= e.board.top(0)!.value ? .lower : .higher)
-        XCTAssertEqual(e.run.totalGuesses, 1)
+        // v7.22: SAME is a legal call in the duel. A correct tie LANDS and
+        // banks no shield (the duel has none)…
+        let top = e.board.top(0)!.value
+        e.debug.setNextCard(top)
+        e.guess(0, .same)
+        XCTAssertEqual(e.run.totalGuesses, 1, "the Same call resolves")
+        XCTAssertTrue(e.board.isActive(0), "a called tie lands")
+        XCTAssertFalse(e.sameCharge, "…banking no shield in the duel")
+        XCTAssertEqual(e.run.standoffPlayerKills, 0, "nothing died")
+        // …and a missed Same kills like any miss, attributed to the caller.
+        e.debug.setNextCard(top == 14 ? 2 : 14)
+        e.guess(0, .same)
+        XCTAssertFalse(e.board.isActive(0), "a missed Same kills")
+        XCTAssertEqual(e.run.standoffPlayerKills, 1, "the kill is the player's")
     }
 
     func testHisConfigIsBareNoShieldNoPowerNoItems() {
@@ -263,13 +275,15 @@ final class V719StandoffTests: XCTestCase {
                 // The board moves with every resolved call — re-read the odds.
                 let table = e.standoffOdds()
                 guard !table.isEmpty else { break }
-                let perPile = table.map { ($0.pile, max($0.higher, $0.lower)) }
+                // v7.22: three legal calls — the best pile/read spans Same too.
+                let perPile = table.map { ($0.pile, max($0.higher, $0.lower, $0.same)) }
                 let bestP = perPile.map(\.1).max() ?? 0
                 let bestPiles = Set(perPile.filter { abs($0.1 - bestP) <= 1e-9 }.map(\.0))
                 guard let move = e.standoffKowboyChoice() else { break }
                 XCTAssertTrue(bestPiles.contains(move.pile), "seed \(seed): at aiBestPile 1.0 he never picks a suboptimal pile")
                 let t = table.first { $0.pile == move.pile }!
-                let correctCall: Guess = t.higher >= t.lower ? .higher : .lower
+                let correctCall: Guess = t.same > max(t.higher, t.lower) ? .same
+                    : (t.higher >= t.lower ? .higher : .lower)
                 XCTAssertEqual(move.call, correctCall, "seed \(seed): at aiCorrectCall 1.0 he never makes the wrong-odds call")
                 e.guess(move.pile, move.call, actor: .kowboy)   // resolve it; the loop re-reads
                 checked += 1
@@ -286,7 +300,7 @@ final class V719StandoffTests: XCTestCase {
             let e = standoffEngine(seed: seed, data: d)
             let table = e.standoffOdds()
             guard !table.isEmpty else { continue }
-            let perPile = table.map { ($0.pile, max($0.higher, $0.lower)) }
+            let perPile = table.map { ($0.pile, max($0.higher, $0.lower, $0.same)) }
             let bestP = perPile.map(\.1).max() ?? 0
             let suboptimal = Set(perPile.filter { $0.1 < bestP - 1e-9 }.map(\.0))
             guard let move = e.standoffKowboyChoice() else { continue }
@@ -295,13 +309,14 @@ final class V719StandoffTests: XCTestCase {
                               "seed \(seed): at aiBestPile 0.0 he must pick a SUBOPTIMAL pile when one exists")
                 roguePiles += 1
             }
-            // The wrong-odds call: the other direction, when it is genuinely
-            // worse and legal on that pile.
+            // The wrong-odds call: any legal call strictly worse than the
+            // pile's best (v7.22: Same is one of the three).
             let t = table.first { $0.pile == move.pile }!
-            let bestCall: Guess = t.higher >= t.lower ? .higher : .lower
-            let bestCallP = max(t.higher, t.lower)
-            let otherP = bestCall == .higher ? t.lower : t.higher
-            if otherP >= 0, otherP < bestCallP - 1e-9 {
+            let bestCall: Guess = t.same > max(t.higher, t.lower) ? .same
+                : (t.higher >= t.lower ? .higher : .lower)
+            let bestCallP = max(t.higher, t.lower, t.same)
+            let hasWorse = [t.higher, t.lower, t.same].contains { $0 >= 0 && $0 < bestCallP - 1e-9 }
+            if hasWorse {
                 XCTAssertNotEqual(move.call, bestCall,
                                   "seed \(seed): at aiCorrectCall 0.0 he must make the wrong-odds call when one exists")
                 rogueCalls += 1

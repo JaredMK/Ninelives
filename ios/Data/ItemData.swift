@@ -43,6 +43,15 @@ public struct StoreMysterySamePowerConfig: Sendable {
     public let price: Double
 }
 
+/// A ONE-SHOT store SERVICE (v7.22): a rolled shelf slot (class "service")
+/// whose purchase opens a choose-a-card picker and applies a deck operation
+/// to the pick (the Copier duplicates a card, the Scrub strips it bare).
+/// Charged AT CONFIRM, like the Purge — never through buyMixedSlot.
+public struct StoreServiceDef: Sendable, Equatable {
+    public let id: String, label: String, icon: String, description: String
+    public let price: Double
+}
+
 public struct StoreConfig: Sendable {
     /// Shelf slot count.
     public let slots: Int
@@ -55,18 +64,27 @@ public struct StoreConfig: Sendable {
     public let card: StoreCardConfig
     public let removal: StoreRemovalConfig
     public let mysterySamePower: StoreMysterySamePowerConfig
+    /// The "service" class pool (v7.22) — `classWeights["service"]` is its
+    /// shelf weight. Validated fail-loud: id/label non-empty, price > 0.
+    public let services: [StoreServiceDef]
     public let raw: [String: JSONValue]
+
+    /// The service def behind a "service" slot id (nil = unknown id).
+    public func service(_ id: String) -> StoreServiceDef? {
+        services.first { $0.id == id }
+    }
 }
 
 public struct AmbushConfig: Sendable { public let cards: Double, piles: Double, bounty: Double }
 
 /// v7.19 THE STANDOFF (`mystery.standoff`): the Kowboy's alternating-turns
 /// duel. `killLimit` kills LOSES; `aiBestPile`/`aiCorrectCall` are his two
-/// odds knobs (1 − each = how often he goes rogue).
+/// odds knobs (1 − each = how often he goes rogue). v7.22: the flat
+/// `prizePurges` knob retired — the prize is the kill MARGIN
+/// (`Standoff.prizeMargin`).
 public struct StandoffConfig: Sendable {
     public let piles: Int
     public let killLimit: Int
-    public let prizePurges: Int
     public let aiBestPile: Double
     public let aiCorrectCall: Double
 }
@@ -350,6 +368,7 @@ public struct ItemData: Sendable {
                                   stickerStep: 0, stickerOdds: []),
             removal: StoreRemovalConfig(id: "", label: "", icon: "", description: "", price: 0, priceStep: 0),
             mysterySamePower: StoreMysterySamePowerConfig(label: "", icon: "", description: "", price: 0),
+            services: [],
             raw: [:]
         )
         if let s = root["store"]?.asObject {
@@ -377,8 +396,27 @@ public struct ItemData: Sendable {
                 problems.append("[items.js] store.mysterySamePower: needs a numeric `price` and a `description`")
             }
             let cw = s["classWeights"]?.asObject ?? [:]
-            for k in ["sticker", "pillar", "base", "pack", "card", "samepower"] where !((cw[k]?.asNumber ?? -1) >= 0) {
+            for k in ["sticker", "pillar", "base", "pack", "card", "samepower", "service"] where !((cw[k]?.asNumber ?? -1) >= 0) {
                 problems.append("[items.js] store.classWeights.\(k): must be a number ≥ 0")
+            }
+            // ONE-SHOT SERVICES (v7.22): the "service" class pool. Every entry
+            // needs a stable id, a player-facing label and a price > 0.
+            var services: [StoreServiceDef] = []
+            for (idx, e) in (s["services"]?.asArray ?? []).enumerated() {
+                let o = e.asObject
+                let sid = o?["id"]?.asString ?? ""
+                let slabel = o?["label"]?.asString ?? ""
+                let sprice = o?["price"]?.asNumber ?? -1
+                if o == nil || sid.isEmpty || slabel.isEmpty || !(sprice > 0) {
+                    problems.append("[items.js] store.services[\(idx)]: needs a non-empty `id` and `label` and a numeric `price` > 0")
+                }
+                services.append(StoreServiceDef(id: sid, label: slabel,
+                                                icon: o?["icon"]?.asString ?? "",
+                                                description: o?["description"]?.asString ?? "",
+                                                price: max(0, sprice)))
+            }
+            if (cw["service"]?.asNumber ?? 0) > 0 && services.isEmpty {
+                problems.append("[items.js] store.classWeights.service is non-zero but store.services is empty (the class would roll dead)")
             }
             let cd = s["card"]?.asObject
             if cd == nil || !((cd?["price"]?.asNumber ?? -1) >= 0) || !((cd?["jokerPrice"]?.asNumber ?? -1) >= 0) {
@@ -409,6 +447,7 @@ public struct ItemData: Sendable {
                     icon: ms?["icon"]?.asString ?? "",
                     description: ms?["description"]?.asString ?? "",
                     price: ms?["price"]?.asNumber ?? 0),
+                services: services,
                 raw: s
             )
         } else {
@@ -423,7 +462,7 @@ public struct ItemData: Sendable {
                                     coinRangeByStage: [], cardGrantRange: [1, 1],
                                     ambush: AmbushConfig(cards: 0, piles: 0, bounty: 0),
                                     redOrBlackPiles: 3,
-                                    standoff: StandoffConfig(piles: 9, killLimit: 5, prizePurges: 3,
+                                    standoff: StandoffConfig(piles: 9, killLimit: 5,
                                                              aiBestPile: 0.9, aiCorrectCall: 0.9),
                                     callTheSuit: CallTheSuitConfig(piles: 4, payoutMult: 2),
                                     kowboyDealChance: 0, kowboyGames: [:],
@@ -495,13 +534,13 @@ public struct ItemData: Sendable {
             if !(robPiles >= 1 && robPiles.rounded(.down) == robPiles) {
                 problems.append("[items.js] mystery.redOrBlack.piles: must be a positive integer")
             }
-            // v7.19 THE STANDOFF: whole positive piles/killLimit/prizePurges,
-            // and the two AI odds are probabilities (0…1).
+            // v7.19 THE STANDOFF: whole positive piles/killLimit, and the
+            // two AI odds are probabilities (0…1). (v7.22: `prizePurges`
+            // retired — the prize is the kill margin.)
             let so = my["standoff"]?.asObject ?? [:]
             let soPiles = so["piles"]?.asNumber ?? 0
             let soLimit = so["killLimit"]?.asNumber ?? 0
-            let soPrize = so["prizePurges"]?.asNumber ?? 0
-            for (k, v) in [("piles", soPiles), ("killLimit", soLimit), ("prizePurges", soPrize)]
+            for (k, v) in [("piles", soPiles), ("killLimit", soLimit)]
             where !(v >= 1 && v.rounded(.down) == v) {
                 problems.append("[items.js] mystery.standoff.\(k): must be a positive integer")
             }
@@ -551,7 +590,6 @@ public struct ItemData: Sendable {
                 redOrBlackPiles: max(1, Int(robPiles)),
                 standoff: StandoffConfig(piles: max(1, Int(soPiles)),
                                          killLimit: max(1, Int(soLimit)),
-                                         prizePurges: max(1, Int(soPrize)),
                                          aiBestPile: min(1, max(0, soBest)),
                                          aiCorrectCall: min(1, max(0, soCall))),
                 callTheSuit: CallTheSuitConfig(piles: max(1, Int(csPiles)),

@@ -956,7 +956,7 @@ extension GameEngine {
             result.amount = 1
             result.purgedCardId = beneath.id
             logLine("\(def.label): purged \(cardName(beneath)) from under \(cardName(cards[cards.count - 1]))")
-            recT("samePower", def.id, def.label, ["purged": 1])
+            recT("samePower", def.id, def.label, ["purged": 1], detail: cardName(beneath))
 
         case "linkHeavy":
             // +value pile size to EVERY alive pile, plus hubValue on top for the

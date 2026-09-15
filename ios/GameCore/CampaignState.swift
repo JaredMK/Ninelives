@@ -1539,6 +1539,38 @@ public final class CampaignState {
         return true
     }
 
+    /// COPIER (v7.22 store service): mint an exact DUPLICATE of the owned
+    /// card — same suit/rank, STICKERS AND CURSES INCLUDED — under a fresh id.
+    /// Unlike the Old Joker's duplicate this is a GROWTH, not a substitution:
+    /// the deck gains a card (baseDeck + ownedIds both grow by one). Jokers
+    /// and Blanks refuse (a copied Joker would bypass the joker caps; a Blank
+    /// copies nothing). Returns the copy's id, or nil for a card the climb
+    /// doesn't own / can't copy.
+    @discardableResult
+    public func copyDeckCard(_ id: Int) -> Int? {
+        guard ownedIds.contains(id), let i = baseDeck.firstIndex(where: { $0.id == id }),
+              !baseDeck[i].joker, !baseDeck[i].blank else { return nil }
+        var copy = baseDeck[i]
+        copy.id = nextCardId
+        nextCardId += 1
+        baseDeck.append(copy)
+        ownedIds.append(copy.id)
+        return copy.id
+    }
+
+    /// SCRUB (v7.22 store service): strip EVERY sticker from the owned card,
+    /// in place — curses included (they ride the same `stickers` list; the
+    /// Old Joker's strip-everything writes back the same way). The card stays
+    /// in the deck; ownedIds never moves. False when the card is unknown,
+    /// unowned, or already bare.
+    @discardableResult
+    public func scrubDeckCard(_ id: Int) -> Bool {
+        guard ownedIds.contains(id), let i = baseDeck.firstIndex(where: { $0.id == id }),
+              !baseDeck[i].stickers.isEmpty else { return false }
+        baseDeck[i].stickers.removeAll()
+        return true
+    }
+
     /// RANK PURGE (v6.76): permanently remove EVERY owned card of `rank` —
     /// from the draft and the card universe — at purchase time. Goes through
     /// the shared removal chokepoint but is NO LADDER CHARGE: `removalsBought`
@@ -2401,6 +2433,10 @@ public final class CampaignState {
         // The shelf tile must quote what the picker will actually charge —
         // both the climb ladder and the deck multiplier.
         case "removal":   return removalPrice()
+        // ONE-SHOT SERVICES (v7.22): priced from their own store.services
+        // def, through the same shopPrice/mod chokepoint as the mystery slot.
+        case "service":
+            return data.items.store.service(s.id).map { storeModPrice(shopPrice($0.price)) } ?? .infinity
         // A single card is priced by what it carries: base plus stickerStep
         // for every sticker on it (Jokers keep their own flat price).
         case "card":
@@ -2469,15 +2505,16 @@ public final class CampaignState {
             if let def = data.pillarTypes.get(s.id), def.shopRoll != nil {
                 shopRoll = lockShopRoll(for: def, slot: s)
             }
-            // FLAT PURGE (v6.87 rework): an ON-PURCHASE one-shot — the
-            // Purge ladder's CURRENT price halves (odd rounds up), never
-            // below `value`, and later steps climb from the cut price. Rides
-            // the Old Joker's purgeDiscount mechanism, minus his
+            // FLAT PURGE (v6.87 rework; repriced v7.22): an ON-PURCHASE
+            // one-shot — the Purge ladder's CURRENT price drops to
+            // `fraction` of itself, rounded UP, no floor (v7.22 dropped the
+            // value-floor: 5 → 3). Later steps climb from the cut price.
+            // Rides the Old Joker's purgeDiscount mechanism, minus his
             // steeper-step clawback. The pillar still occupies its column
             // slot afterward (STOP-FLAGGED in the batch report).
             if let def = data.pillarTypes.get(s.id), def.effect == "purgeHalve" {
                 let before = Int(removalPrice())
-                let target = max(Int(def.num("value", 5)), (before + 1) / 2)
+                let target = Int((Double(before) * def.num("fraction", 0.5)).rounded(.up))
                 purgeDiscount += max(0, before - target)
                 DebugEventLog.shared.add("store: \(def.label) cut the Purge ◉\(before) → ◉\(Int(removalPrice()))")
             }
@@ -2558,7 +2595,10 @@ public final class CampaignState {
             baseDeck.append(card)
             return BuyResult(ok: true, kind: "card", card: card, trayIndex: packTray.count - 1)
         default:
-            return BuyResult(ok: false)   // removal is bought via buyRemoval
+            // removal is bought via buyRemoval; services via buyService — both
+            // charge AT the picker's confirm, so a cancelled pick never
+            // touches the purse (v6.49/v7.22).
+            return BuyResult(ok: false)
         }
         offer.slots[i] = nil
         storeOffer = offer
@@ -2583,6 +2623,34 @@ public final class CampaignState {
             offer.slots[i] = nil
             storeOffer = offer
         }
+        return true
+    }
+
+    /// Buy a ONE-SHOT SERVICE slot (v7.22: the Copier / the Scrub) applied to
+    /// the deck card the player picked. Same idiom as `buyRemoval`: the
+    /// store's choose-a-card picker opens FIRST and this runs at its CONFIRM,
+    /// so a cancelled pick never touches the purse. Charges the slot's
+    /// resolved price (`priceOfMixed` — Freebie/comp included), applies the
+    /// effect, depletes the slot. The whole buy is refused (no charge) when
+    /// the pick can't take the effect — e.g. a bare card under the Scrub.
+    @discardableResult
+    public func buyService(slot i: Int, cardId: Int) -> Bool {
+        guard var offer = storeOffer, let s = offer.slots[safe: i] ?? nil,
+              s.kind == "service", let def = data.items.store.service(s.id) else { return false }
+        let price = priceOfMixed(i)
+        guard price.isFinite, Double(coins) >= price else { return false }
+        let applied: Bool
+        switch s.id {
+        case "copier": applied = copyDeckCard(cardId) != nil
+        case "scrub":  applied = scrubDeckCard(cardId)
+        default:       return false   // a service id with no handler fails loud (no charge)
+        }
+        guard applied else { return false }
+        coins -= Int(price)
+        offer.slots[i] = nil
+        storeOffer = offer
+        TelemetryCore.shared.record("service_used", ["service": s.id, "price": String(Int(price))])
+        DebugEventLog.shared.add("store: \(def.label) applied to card \(cardId) · ◉\(Int(price)) · purse \(coins)")
         return true
     }
 

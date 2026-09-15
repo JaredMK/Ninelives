@@ -370,6 +370,7 @@ public final class StoreViewController: UIViewController {
         case "pillar":    return d.pillarTypes.get(s.id)?.label
         case "base":      return d.baseTypes.get(s.id)?.label
         case "samepower": return d.samePowerTypes.get(s.id)?.label
+        case "service":   return d.items.store.service(s.id)?.label
         case "card":
             guard let c = s.card else { return d.items.store.card.label }
             return c.joker ? "★ Joker" : "\(rankLabel(c.currentRank) ?? "?")\(c.suit)"
@@ -538,6 +539,10 @@ public final class StoreViewController: UIViewController {
         case "removal":
             title = data.items.store.removal.label
             desc = data.items.store.removal.description
+        case "service":
+            guard let sd = data.items.store.service(id) else { return }
+            title = sd.label
+            desc = sd.description
         default:
             let def = kind == "pillar" ? data.pillarTypes.get(id)
                 : kind == "base" ? data.baseTypes.get(id)
@@ -622,6 +627,28 @@ public final class StoreViewController: UIViewController {
                 if picked != nil {
                     Haptics.purchase()
                     self.setMessage("A card was purged. The deck is thinner.")
+                }
+                self.render()
+            }
+            present(picker, animated: false)
+
+        case "service":
+            // ONE-SHOT SERVICES (v7.22 — Copier/Scrub): the Purge slot's
+            // idiom — the deck picker opens FIRST and the charge lands at
+            // its confirm (buyService), so a cancelled pick never touches
+            // the purse.
+            closeDetail()
+            guard GameData.shared.items.store.service(s.id) != nil else { return }
+            let price = Int(campaign.priceOfMixed(slot))
+            guard price > 0, campaign.getCoins() >= price else { return }
+            let picker = CardPickerViewController(campaign: campaign,
+                                                  mode: .service(slot: slot, serviceId: s.id)) { [weak self] picked in
+                guard let self else { return }
+                if picked != nil {
+                    Haptics.purchase()
+                    self.setMessage(s.id == "copier"
+                        ? "A copy joins the deck."
+                        : "The card is scrubbed clean.")
                 }
                 self.render()
             }

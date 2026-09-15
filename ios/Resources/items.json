@@ -13,13 +13,30 @@
       "base": 15,
       "card": 10,
       "pack": 10,
-      "samepower": 5
+      "samepower": 5,
+      "service": 12
     },
     "tierWeights": {
       "common": 100,
       "uncommon": 50,
       "rare": 20
     },
+    "services": [
+      {
+        "id": "copier",
+        "label": "Copier",
+        "icon": "⧉",
+        "price": 5,
+        "description": "Choose a card → a copy of it joins your deck"
+      },
+      {
+        "id": "scrub",
+        "label": "Scrub",
+        "icon": "🧽",
+        "price": 3,
+        "description": "Choose a card → remove all its stickers and curses"
+      }
+    ],
     "mysterySamePower": {
       "label": "Mystery Same-Power",
       "icon": "❓",
@@ -137,6 +154,11 @@
       "id": "curse",
       "term": "Curse",
       "definition": "A sticker that hurts the card carrying it, rolled at random from the curse pool. A curse stays until it is cleansed or the card is purged"
+    },
+    {
+      "id": "reveal",
+      "term": "Reveal",
+      "definition": "Show 3 cards from the draw pile face up, stickers included — one is genuinely the next card, the other two are random, and which is which stays hidden. The next draw anywhere spends it"
     }
   ],
   "stickers": [
@@ -409,16 +431,18 @@
     },
     {
       "id": "heavy",
-      "inactive": true,
       "label": "Heavy",
       "icon": "🧱",
       "kind": "behavior",
       "behavior": "heavy",
-      "value": 1,
+      "value": 2,
       "tier": "uncommon",
       "price": 1,
       "killCurse": true,
-      "description": "If another pile shows this suit → +1 pile size to every pile whose top matches, including this one\n[[cursable]]"
+      "description": "[[match|Suit match]] → +2 pile size to every matching pile, this one included\n[[cursable]]",
+      "suits": [
+        "♦"
+      ]
     },
     {
       "id": "massive",
@@ -483,7 +507,6 @@
     },
     {
       "id": "revealNext",
-      "inactive": true,
       "unlock": {
         "type": "behavior",
         "stat": "zenEasyWon",
@@ -495,7 +518,7 @@
       "behavior": "revealNext",
       "tier": "rare",
       "price": 10,
-      "description": "Peek at the next deck card",
+      "description": "[[peek|Peek]] the next card",
       "suits": [
         "♠"
       ]
@@ -562,7 +585,29 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Each time this card lands → [[peek|peek]] the next card\n[[cursable]]"
+      "description": "[[peek|Peek]] the next X cards — X = piles with a [[match|rank match]]\n[[cursable]]"
+    },
+    {
+      "id": "stickerWard",
+      "label": "Ward",
+      "icon": "⚕️",
+      "kind": "behavior",
+      "behavior": "stickerWard",
+      "tier": "uncommon",
+      "price": 3,
+      "killCurse": true,
+      "description": "Other stickers on this card cannot become [[curse|curses]]\n[[cursable]]"
+    },
+    {
+      "id": "revealer",
+      "label": "Revealer",
+      "icon": "🎴",
+      "kind": "behavior",
+      "behavior": "revealer",
+      "tier": "uncommon",
+      "price": 4,
+      "killCurse": true,
+      "description": "When this card lands → [[reveal|Reveal]] 3 cards from the deck\n[[cursable]]"
     },
     {
       "id": "networkBury",
@@ -743,7 +788,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Optionally shuffle every pile topped by this suit\n[[cursable]]"
+      "description": "Optionally shuffle every pile with a [[match|suit match]]\n[[cursable]]"
     },
     {
       "id": "clubSnob",
@@ -1684,6 +1729,28 @@
       "description": "When a ♦ lands in this column → make this column's piles equal size"
     },
     {
+      "id": "diamondDoubleSize",
+      "iconSuit": "♦",
+      "label": "Diamond Weight",
+      "icon": "🏋️",
+      "kind": "guess",
+      "effect": "diamondDoubleSize",
+      "tier": "uncommon",
+      "price": 5,
+      "description": "When a ♦ lands in this column → it counts as 2 toward pile size"
+    },
+    {
+      "id": "diamondReveal",
+      "iconSuit": "♦",
+      "label": "Diamond Reveal",
+      "icon": "🔍",
+      "kind": "guess",
+      "effect": "diamondReveal",
+      "tier": "uncommon",
+      "price": 6,
+      "description": "When a ♦ lands in this column → [[reveal|Reveal]] 3 cards"
+    },
+    {
       "id": "zeroRanksBury",
       "iconSuit": "♣",
       "unlock": {
@@ -1923,7 +1990,7 @@
       "tol": "royalPair",
       "tier": "uncommon",
       "price": 6,
-      "description": "A royal landing on a royal survives a Same call in this column"
+      "description": "A royal landing on a royal is [[safe]] on a Same call in this column"
     },
     {
       "id": "sameTolSum10",
@@ -1977,11 +2044,11 @@
       "icon": "✋",
       "kind": "meta",
       "effect": "purgeHalve",
-      "value": 5,
+      "fraction": 0.5,
       "payoutPurge": "price",
       "tier": "uncommon",
       "price": 6,
-      "description": "On purchase → halve the store's [[purge|Purge]] price (minimum 5)\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price"
+      "description": "On purchase → halve the store's [[purge|Purge]] price\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price"
     },
     {
       "id": "firstFree",
@@ -2394,7 +2461,7 @@
       "effect": "sameTell",
       "tier": "uncommon",
       "price": 6,
-      "description": "If the next card matches a top card's rank anywhere on the board → that card shows the = mark"
+      "description": "If the next card matches a top card's rank anywhere on the board → that pile shows a [[tell]]"
     },
     {
       "id": "lonePeek",
@@ -2796,7 +2863,6 @@
     "standoff": {
       "piles": 9,
       "killLimit": 5,
-      "prizePurges": 3,
       "aiBestPile": 0.9,
       "aiCorrectCall": 0.9
     },

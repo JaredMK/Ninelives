@@ -183,7 +183,7 @@ public final class PackRevealViewController: UIViewController {
                     let name = UILabel()
                     // Sticker names read GOLD (suit-red for a curse) — v6.72.
                     name.attributedText = CRTKit.attributed(
-                        def.label, size: 14, color: def.cursed ? CRT.suitRed : CRT.gold)
+                        def.label, size: 14, color: def.cursed ? CRT.suitRed : CRT.phosphor)
                     name.textAlignment = .center
                     name.numberOfLines = 2
                     name.isUserInteractionEnabled = false
@@ -413,7 +413,7 @@ public final class PackRevealViewController: UIViewController {
                 // A lone sticker IS the subject: its name takes the title slot
                 // in its canonical colours — gold, suit-red for a curse (v6.72).
                 infoView.show(title: t.label,
-                              titleColor: t.cursed ? CRT.suitRed : CRT.gold,
+                              titleColor: t.cursed ? CRT.suitRed : CRT.phosphor,
                               body: t.descriptionMarkup)
             }
         }

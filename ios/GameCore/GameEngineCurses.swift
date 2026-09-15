@@ -155,7 +155,7 @@ extension GameEngine {
         card.suitGuards = []
         logLine("Peeler: \(types.count) sticker\(types.count == 1 ? "" : "s") torn off \(cardName(card))")
         emit(.cursePeeled(index: index, cardId: card.id, types: types))
-        recT("sticker", "peeler", "Peeler", ["peeled": Double(types.count)])
+        recT("sticker", "peeler", "Peeler", ["peeled": Double(types.count)], detail: cardName(card))
     }
 
     /// MALFUNCTION: guessing correctly AGAINST a malfunction top card rolls

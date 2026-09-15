@@ -188,8 +188,19 @@ public final class RunState {
     public var standoffPlayerKills = 0
     public var standoffKowboyKills = 0
 
-    /// Display-only: the next deck card is revealed.
-    public var revealNextActive = false
+    /// Display-only: the next deck card(s) are revealed — `peekNextCount`
+    /// upcoming draws run face-up (v7.22: Twin Spark's X-peek made it a
+    /// count; the bool API stays for every arming site).
+    public var peekNextCount = 0
+    public var revealNextActive: Bool {
+        get { peekNextCount > 0 }
+        set { peekNextCount = newValue ? max(1, peekNextCount) : 0 }
+    }
+    /// REVEAL (v7.22): the Revealer sticker / Diamond Reveal pillar's three
+    /// deck cards — one IS the next draw, two are random, display order
+    /// shuffled (the player never learns which). Card ids; the next draw
+    /// clears it, like a peek.
+    public var revealCards: [Int] = []
     /// Pile indices with an active directional hint (display only).
     public var tellPiles = Set<Int>()
     /// Piles armed by SPADE WHISPERS. Kept apart from `tellPiles` because a

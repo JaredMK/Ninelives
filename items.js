@@ -106,8 +106,21 @@ const NINELIVES_ITEMS = {
     slots: 6,
     typeCap: 3,
     reroll: { baseCost: 3, step: 1 },
-    classWeights: { sticker: 40, pillar: 20, base: 15, card: 10, pack: 10, samepower: 5 },
+    classWeights: { sticker: 40, pillar: 20, base: 15, card: 10, pack: 10, samepower: 5, service: 12 },
     tierWeights: { common: 100, uncommon: 50, rare: 20 },
+    // ONE-SHOT SERVICES (v7.22): rolled shelf slots like any item class —
+    // buy one and its deck-picker flow runs immediately; the slot depletes.
+    // NOT items: no inventory, no Collection entry, nothing to equip (the
+    // Purge slot's kin). The class weight puts a service on the shelf about
+    // as often as a common sticker: sticker 40% × common share (100/170) ≈
+    // 24% per slot for the TIER; at 12 the pair shows ~11% per slot, ~6%
+    // each — tune here.
+    services: [
+      { id: "copier", label: "Copier", icon: "⧉", price: 5,
+        description: "Choose a card → a copy of it joins your deck" },
+      { id: "scrub", label: "Scrub", icon: "🧽", price: 3,
+        description: "Choose a card → remove all its stickers and curses" },
+    ],
     // MYSTERY SAME-POWER: the samepower class no longer rolls a concrete
     // Same-Power onto the shelf. It yields ONE unknown slot at this fixed
     // price; the actual Same-Power is rolled (seeded) at buy time and the
@@ -184,6 +197,7 @@ const NINELIVES_ITEMS = {
     { id: "flatBroke", term: "Flat broke", definition: "Your purse holds exactly 0 coins" },
     { id: "topCard",   term: "Top card",   definition: "While this card is the top card of its pile" },
     { id: "curse",     term: "Curse",      definition: "A sticker that hurts the card carrying it, rolled at random from the curse pool. A curse stays until it is cleansed or the card is purged" },
+    { id: "reveal",    term: "Reveal",     definition: "Show 3 cards from the draw pile face up, stickers included — one is genuinely the next card, the other two are random, and which is which stays hidden. The next draw anywhere spends it" },
   ],
   stickers: [
     /* ═══ THE KILL→CURSE MODEL (v7.07, replacing the v6.85 conditional bets) ══
@@ -201,12 +215,13 @@ const NINELIVES_ITEMS = {
        Rank/suit changers and every unflagged sticker never convert. Every
        flagged description is two rows: the effect, then "If this card kills
        its pile → this becomes a curse" (AGENTS.md house style).
-       Twenty stickers are RETIRED (`inactive: true`): they stay registered —
+       Nineteen stickers are RETIRED (`inactive: true`): they stay registered —
        old saves keep resolving and firing them — but leave EVERY acquisition
        pool (grantableBase filters them like cursed); the retired conditionals
-       (Heavy, Massive, the per-suit Guards) carry the flag too so old-save
-       carriers follow the model. v6.95: the Payout/Anchor cover punish is
-       gone — both are pure deal-end stickers. */
+       (Massive, the per-suit Guards) carry the flag too so old-save carriers
+       follow the model. v7.22 un-retired Heavy (now +2, ♦-only) and Scout
+       (the plain peek, Twin Spark's old job). v6.95: the Payout/Anchor cover
+       punish is gone — both are pure deal-end stickers. */
     { id: "rankUp",     label: "+1 Rank",     icon: "➕", kind: "rank",     rankDelta: 1,  tier: "common",   price: 1,
       description: "+1 rank (stops at Ace)"},
     { id: "rankDown",   label: "−1 Rank",     icon: "➖", kind: "rank",     rankDelta: -1, tier: "common",   price: 1,
@@ -262,8 +277,8 @@ const NINELIVES_ITEMS = {
     // Distribution) and the Anchors stay LIVE — they change board decisions.
     // value = pile size added to each matching pile on a hit (v6.85: a
     // LANDING effect now, latched via sizeBonus — no longer a passive weight).
-    { id: "heavy", inactive: true, label: "Heavy",       icon: "🧱", kind: "behavior", behavior: "heavy", value: 1, tier: "uncommon", price: 1, killCurse: true,
-      description: "If another pile shows this suit → +1 pile size to every pile whose top matches, including this one\n[[cursable]]" },
+    { id: "heavy", label: "Heavy",       icon: "🧱", kind: "behavior", behavior: "heavy", value: 2, tier: "uncommon", price: 1, killCurse: true,
+      description: "[[match|Suit match]] → +2 pile size to every matching pile, this one included\n[[cursable]]", suits: ["♦"] },
      { id: "massive", inactive: true, unlock: { type: "behavior", stat: "stickersApplied", count: 10 }, label: "Massive",       icon: "🧱", kind: "behavior", behavior: "heavy", value: 2, tier: "uncommon", price: 2, killCurse: true,
       description: "If another pile shows this suit → +2 pile size to every pile whose top matches, including this one\n[[cursable]]", suits: ["♦"] },
     { id: "collector", inactive: true, unlock: { type: "behavior", stat: "stickersApplied", count: 90 }, label: "Collector",   icon: "🧲", kind: "behavior", behavior: "collector", value: 1, tier: "uncommon", price: 1,
@@ -271,8 +286,8 @@ const NINELIVES_ITEMS = {
     // step = coins the payout grows per correct placement (pays 0 on the first).
     { id: "compound", inactive: true, unlock: { type: "milestone", stat: "bestCampaignScore", count: 120 }, label: "Compound",    icon: "📈", kind: "behavior", behavior: "compound", step: 1, tier: "rare", price: 6,
       description: "+X coins. X starts at 0, grows by 1 each correct placement, resets to 0 on a wrong guess", suits: ["♥"] },
-    { id: "revealNext", inactive: true, unlock: { type: "behavior", stat: "zenEasyWon", count: 2 }, label: "Scout",       icon: "👁️", kind: "behavior", behavior: "revealNext", tier: "rare", price: 10,
-      description: "Peek at the next deck card", suits: ["♠"]  },
+    { id: "revealNext", unlock: { type: "behavior", stat: "zenEasyWon", count: 2 }, label: "Scout",       icon: "👁️", kind: "behavior", behavior: "revealNext", tier: "rare", price: 10,
+      description: "[[peek|Peek]] the next card", suits: ["♠"]  },
     { id: "wildSuit", inactive: true,   label: "Wild Suit",   icon: "♠♥♦♣", kind: "behavior", behavior: "wildSuit", tier: "common", price: 1,
       description: "Counts as every suit" },
     { id: "shuffle", inactive: true, label: "Shuffle",     icon: "🔀", kind: "behavior", behavior: "shuffle", tier: "uncommon", price: 1,
@@ -286,7 +301,15 @@ const NINELIVES_ITEMS = {
     { id: "quickBury", label: "Quick Bury",  icon: "⚡", kind: "behavior", behavior: "quickBury", tier: "uncommon", price: 3, killCurse: true,
       description: "[[bury|Bury]] 1 under this pile\n[[cursable]]" },
     { id: "twinSpark", unlock: { type: "behavior", stat: "zenGamesPlayed", count: 4 }, label: "Twin Spark",  icon: "✨", kind: "behavior", behavior: "twinSpark", tier: "uncommon", price: 3, killCurse: true,
-      description: "Each time this card lands → [[peek|peek]] the next card\n[[cursable]]" },
+      description: "[[peek|Peek]] the next X cards — X = piles with a [[match|rank match]]\n[[cursable]]" },
+    // WARD (v7.22): the card's OTHER stickers are curse-proof — a kill
+    // converts only the Ward itself.
+    { id: "stickerWard", label: "Ward", icon: "⚕️", kind: "behavior", behavior: "stickerWard", tier: "uncommon", price: 3, killCurse: true,
+      description: "Other stickers on this card cannot become [[curse|curses]]\n[[cursable]]" },
+    // REVEALER (v7.22): the reveal-3 on every landing (see the `reveal`
+    // keyword).
+    { id: "revealer", label: "Revealer", icon: "🎴", kind: "behavior", behavior: "revealer", tier: "uncommon", price: 4, killCurse: true,
+      description: "When this card lands → [[reveal|Reveal]] 3 cards from the deck\n[[cursable]]" },
     // THE NETWORK PAIR (v7.19): the multi-pile twins of Quick Bury / Bonus
     // Coin — they hit EVERY pile whose top matches the carrier's suit.
     // Deliberately NOT killCurse (the supplied texts carry no cursable row).
@@ -323,7 +346,7 @@ const NINELIVES_ITEMS = {
     // stable keys): a DROPPER (v7.07) — the shuffle of every pile topped by
     // the carrier's suit is OFFERED on every landing.
     { id: "diamondSnob", unlock: { type: "behavior", stat: "removalsUsed", count: 18 }, label: "Ripple", icon: "🌊", kind: "behavior", behavior: "diamondSnob", tier: "uncommon", price: 3, killCurse: true,
-      description: "Optionally shuffle every pile topped by this suit\n[[cursable]]" },
+      description: "Optionally shuffle every pile with a [[match|suit match]]\n[[cursable]]" },
     // digCount = deck cards buried under the pile per Club Snob.
     { id: "clubSnob", inactive: true, unlock: { type: "behavior", stat: "pilesLost", count: 40 }, label: "Club Snob",   icon: "🍀", kind: "behavior", behavior: "clubSnob", digCount: 1, tier: "uncommon", price: 10,
       description: "When a ♣ lands on this card, or this card lands on a ♣ → bury 1 deck card under the pile", suits: ["♣"] },
@@ -612,6 +635,16 @@ const NINELIVES_ITEMS = {
     { id: "diamondDistribution", iconSuit: "♦", unlock: { type: "behavior", stat: "removalsUsed", count: 10 }, label: "Diamond Distribution", icon: "⚖️",
       kind: "guess", effect: "diamondDistribution", tier: "uncommon", price: 6,
       description: "When a ♦ lands in this column → make this column's piles equal size" },
+    // DIAMOND WEIGHT (v7.22): the landed ♦ counts double toward pile size
+    // (one latched sizeBonus on top of the card itself).
+    { id: "diamondDoubleSize", iconSuit: "♦", label: "Diamond Weight", icon: "🏋️",
+      kind: "guess", effect: "diamondDoubleSize", tier: "uncommon", price: 5,
+      description: "When a ♦ lands in this column → it counts as 2 toward pile size" },
+    // DIAMOND REVEAL (v7.22): the Revealer sticker's reveal-3, column-scoped
+    // (see the `reveal` keyword).
+    { id: "diamondReveal", iconSuit: "♦", label: "Diamond Reveal", icon: "🔍",
+      kind: "guess", effect: "diamondReveal", tier: "uncommon", price: 6,
+      description: "When a ♦ lands in this column → [[reveal|Reveal]] 3 cards" },
 
     /* ====================== ARCHETYPE BATCH v6.76 =======================
        Engine-implemented since v6.76. GATING (v6.80, user-approved): the
@@ -740,7 +773,7 @@ const NINELIVES_ITEMS = {
     // TUNE: price 7 proposed (R4).
     { id: "sameTolRoyal", unlock: { type: "behavior", stat: "samesCalled", count: 40 }, label: "Royal Pair", icon: "🤴",
       kind: "guess", effect: "sameTolerance", family: "sameTolerance", tol: "royalPair", tier: "uncommon", price: 6,
-      description: "A royal landing on a royal survives a Same call in this column" },
+      description: "A royal landing on a royal is [[safe]] on a Same call in this column" },
     // TUNE: price 7 proposed (R4).
     { id: "sameTolSum10", inactive: true, label: "Perfect Ten", icon: "🔟",
       kind: "guess", effect: "sameTolerance", family: "sameTolerance", tol: "sum10", tier: "uncommon", price: 7,
@@ -782,17 +815,17 @@ const NINELIVES_ITEMS = {
       description: "The suit your [[fullDeck|full deck]] holds the fewest of → [[bury|buries]] 1 under the pile it lands on in this column (ties → every tied suit)" },
 
     // ---- ECONOMY / STORE --------------------------------------------------
-    // FLAT PURGE (v6.87 rework): an ON-PURCHASE one-shot — the Purge
-    // ladder's CURRENT price halves (odd rounds up), never below `value`,
-    // and later steps climb from the cut price (the Old Joker's
-    // purgeDiscount mechanism, without his steeper-step clawback). The old
-    // always-costs-5 `purgeFlat` reader retired with the key. STOP-FLAGGED
-    // in the batch report: a one-shot on a permanent pillar slot.
+    // FLAT PURGE (v6.87 rework; repriced v7.22): an ON-PURCHASE one-shot —
+    // the Purge ladder's CURRENT price drops to `fraction` of itself,
+    // rounded up, NO floor (v7.22 dropped the value-floor: 5 → 3), and later
+    // steps climb from the cut price (the Old Joker's purgeDiscount
+    // mechanism, without his steeper-step clawback). STOP-FLAGGED in the
+    // batch report: a one-shot on a permanent pillar slot.
     // v7.08: payoutPurge = the deal-end coin leg's source — "price" pays the
     // store's CURRENT Purge price, "count" the Purges bought this climb.
     { id: "purgeFlatFive", label: "Flat Purge", icon: "✋",
-      kind: "meta", effect: "purgeHalve", value: 5, payoutPurge: "price", tier: "uncommon", price: 6,
-      description: "On purchase → halve the store's [[purge|Purge]] price (minimum 5)\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price" },
+      kind: "meta", effect: "purgeHalve", fraction: 0.5, payoutPurge: "price", tier: "uncommon", price: 6,
+      description: "On purchase → halve the store's [[purge|Purge]] price\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price" },
     // ON THE HOUSE: covers the FIRST restock per store visit AND the FIRST
     // reshuffle per deal, and pays `value` coins at each cleared deal's end
     // (v7.05 — the coin leg is new; a flat deal-end bonus, no condition).
@@ -967,7 +1000,7 @@ const NINELIVES_ITEMS = {
     // no match, no word. (v6.62: board-wide, was this-column-only.)
     { id: "sameTell", label: "Same Tell", icon: "🪞",
       kind: "active", effect: "sameTell", tier: "uncommon", price: 6,
-      description: "If the next card matches a top card's rank anywhere on the board → that card shows the = mark" },
+      description: "If the next card matches a top card's rank anywhere on the board → that pile shows a [[tell]]" },
     // LONE EYE: a plain peek at the next card. (v7.06 — the old
     // "only while no Same-Power is equipped" condition was removed.)
     { id: "lonePeek", unlock: { type: "behavior", stat: "samesCalled", count: 8 }, label: "Lone Eye", icon: "👁",
@@ -1230,13 +1263,14 @@ const NINELIVES_ITEMS = {
         // No Pillars, Bases, Same Shield or Same-Power apply; stickers fire
         // but never convert to curses.
         redOrBlack: 1,
-        // standoff (v7.19): `standoff.piles` piles, HIGHER/LOWER only (no
-        // Same), ALTERNATING turns with the Kowboy (his AI picks the best
-        // pile at `aiBestPile` odds and the correct-odds call at
-        // `aiCorrectCall` odds, rogue otherwise). Every pile death is
-        // attributed; the FIRST SIDE TO KILL `killLimit` PILES LOSES;
-        // attrition goes to the side with FEWER kills (ties to the player).
-        // The player's prize for winning: `prizePurges` free purges.
+        // standoff (v7.19; v7.22: SAME is a legal call now, banking no
+        // shield): `standoff.piles` piles, ALTERNATING turns with the
+        // Kowboy (his AI picks the best pile at `aiBestPile` odds and the
+        // correct-odds call at `aiCorrectCall` odds, rogue otherwise).
+        // Every pile death is attributed; the FIRST SIDE TO KILL
+        // `killLimit` PILES LOSES; attrition goes to the side with FEWER
+        // kills (ties to the player). The prize for winning: the kill
+        // MARGIN in free purges (Z = his kills − yours).
         standoff: 1,
         // callTheSuit (v7.19): Red or Black's exact shape on the SUIT axis —
         // `callTheSuit.piles` piles, every call naming the EXACT SUIT of the
@@ -1252,10 +1286,11 @@ const NINELIVES_ITEMS = {
     // THE KOWBOY's Red or Black (v7.18): the pile count of his game.
     redOrBlack: { piles: 3 },
     // THE STANDOFF (v7.19): his second game's shape — pile count, the kill
-    // count that LOSES the game for whichever side reaches it first, the
-    // winner's free purges, and his AI's two odds (best-pile pick /
-    // correct-odds call — 1 minus each is how often he goes rogue).
-    standoff: { piles: 9, killLimit: 5, prizePurges: 3, aiBestPile: 0.9, aiCorrectCall: 0.9 },
+    // count that LOSES the game for whichever side reaches it first, and
+    // his AI's two odds (best-pile pick / correct-odds call — 1 minus each
+    // is how often he goes rogue). v7.22: the flat prizePurges knob
+    // retired — the prize is the kill margin (Standoff.prizeMargin).
+    standoff: { piles: 9, killLimit: 5, aiBestPile: 0.9, aiCorrectCall: 0.9 },
     // CALL THE SUIT (v7.19): his third game's shape — pile count (one more
     // than Red or Black: an exact-suit call is ~half a colour call's
     // survival) and the payout multiplier on the LARGEST pile's card count.

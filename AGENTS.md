@@ -109,6 +109,7 @@ whenever the concept appears — never spell it out in prose again:
 | fullDeck | Full deck | every card you own: board, draw pile, and the cards this deal left out |
 | tell | Tell | the pile shows higher/lower/same for the next card; any draw spends it |
 | peek | Peek | the draw pile's next card turns face up until drawn |
+| reveal | Reveal | show 3 cards from the draw pile — one is genuinely next, two are random, which is which stays hidden |
 | bury | Bury | cards from the draw pile's bottom go face down under the pile |
 | purge | Purge | remove a card from the deck for the climb |
 | mostHeld | Most-held | the rank the full deck has most copies of (ties → lowest) |
@@ -649,7 +650,8 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   still acts as top-state immediately, the documented nuance. Durable
   campaign writes ride `.stickerConverted` →
   `convertStickerOnCard`. Heavy's old passive pile-size weight is RETIRED
-  (Shrink keeps its) — Heavy is a latched sizeBonus landing effect now.
+  (Shrink keeps its) — Heavy is a latched sizeBonus landing effect now
+  (v7.22: UN-RETIRED at +2, ♦-only — `suits: ["♦"]`).
   SAME-SAFE went LIVE in v6.86 on the RANK axis (`conditionalRankMatches`):
   the tie save is gated on another alive pile's top showing the carrier's
   rank; a carrier's missed bet converts at ANY of its landings (fatal
@@ -658,10 +660,12 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   conversions belong to the landing CARRIER. RECHARGE SHIELD and
   TAP POWER went LIVE in v6.90 on the same rank axis (fire on a match,
   convert per instance on a miss, exempt on the last pile; a fed Tap Power
-  with no equipped power is a quiet no-op and persists). TWIN SPARK was the
-  last holdout — it joined the same rank-axis template in v6.97 (peek on a
-  match, converts on a miss). The template now holds for EVERY conditional
-  sticker.
+  with no equipped power is a quiet no-op and persists). TWIN SPARK (the
+  v6.97 rank-axis holdout) was REWORKED in v7.22 off the template: it peeks
+  the next X cards, X = the other alive piles showing the carrier's rank
+  (`run.peekNextCount` — the peek is a COUNT now; `revealNextActive` is the
+  compat proxy), no twin = no fire, killCurse still applies. Scout
+  (`revealNext`) un-retired the same batch as the plain 1-card peek.
 - **Odds Assist (iOS, v6.78): ALL-BEST + legality.**
   `assistRecommendations()` returns EVERY (pile, call) pair tying the max
   survival probability — no tie-break ladder — and respects guess()'s
@@ -733,8 +737,10 @@ carrier's Snowball X and the pile-top's Compound bank BEFORE the branches.
    sticker tributes → sticker actions → Trapdoor (FIRST landing per deal
    only, `run.trapdoorFired`) → `.resolved` → Revive offer → the SAME block
    LAST: bank the Same Shield charge, then `fireSamePower`.
-3. **WRONG + Guard** (the conditional suit save): the carrier returns to
-   the deck — it NEVER lands and nothing on it fires.
+3. **WRONG + Guard** (the conditional suit save): the carrier is SAFE and
+   LANDS (v7.22 — it becomes the new top and its beneficial landing
+   stickers fire, like any saved landing; pre-v7.22 it returned to the
+   deck). Curses and Trapdoor stay correct-only here too.
 4. **WRONG + Second Wind** (roll hit): parked for consent or applied — the
    pile's top STAYS, the buried cards + the killer shuffle back; the killer
    never lands.

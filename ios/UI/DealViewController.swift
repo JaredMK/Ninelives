@@ -644,10 +644,11 @@ public final class DealViewController: UIViewController {
             return
         }
         scene.setSelected(move.pile)
-        scene.floatCue(MysteryCast.kowboyCallBark(higher: move.call == .higher),
-                       at: move.pile, color: CRT.gold)
+        // v7.22: the bark is bigger/bolder (the scene's kowboyBark) and the
+        // beat holds longer before resolving — his call was too easy to miss.
+        scene.kowboyBark(MysteryCast.kowboyCallBark(move.call), at: move.pile)
         Sound.shared.encounter()
-        kowboyTimer = Timer.scheduledTimer(withTimeInterval: 0.75, repeats: false) { [weak self] t in
+        kowboyTimer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: false) { [weak self] t in
             t.invalidate()
             guard let self, let c = self.controller else { return }
             self.scene.setSelected(nil)

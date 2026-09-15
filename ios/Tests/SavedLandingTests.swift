@@ -196,11 +196,14 @@ final class SavedLandingTests: XCTestCase {
 
     // MARK: - Non-landing saves: the card never lands, so NOTHING fires
 
-    func testGuardSaveFiresNoLandingStickers() {
+    /// v7.22: GUARD LANDS the card now — a safe landing leaves it on the pile
+    /// as the new top (the pre-v7.22 bounce back to the deck read as a bug).
+    /// Landing means the beneficial landing stickers fire, as on any saved
+    /// landing; curses/Trapdoor stay correct-only.
+    func testGuardSaveLandsTheCard() {
         // Drawn 2♥ carries the Guard; pile 2's ♥ top feeds its condition →
-        // the guard absorbs the wrong guess and the card RETURNS TO THE DECK
-        // without landing — so the OTHER conditionals it carries neither
-        // fire nor convert (no landing, no bet resolved).
+        // the wrong guess is safe, the card LANDS (new top), and its
+        // conditional landing stickers fire.
         let e = IV.engine(tops: [IV.spec(1, 9, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 6)],
                           deckOrder: [IV.spec(50, 2, "♥", ["suitImmunity", "gainCoin", "tell", "quickBury"]),
                                       IV.spec(51, 3)],
@@ -209,10 +212,10 @@ final class SavedLandingTests: XCTestCase {
         e.guess(0, .higher)
         XCTAssertTrue(e.board.isActive(0), "the guard saved the pile")
         XCTAssertTrue(e.sameCharge, "the charge was never spent — the guard went first")
-        XCTAssertEqual(e.board.top(0)?.id, 1, "the top never changed — no landing")
-        XCTAssertEqual(e.deck.remaining(), deckBefore, "the drawn card returned; no burial")
-        XCTAssertEqual(e.run.bonusCoins, 0, "Bonus Coin does not pay — the card never landed")
-        XCTAssertTrue(e.run.tellPiles.isEmpty, "Tell does not arm")
+        XCTAssertEqual(e.board.top(0)?.id, 50, "the safe card LANDS as the new top")
+        XCTAssertEqual(e.deck.remaining(), deckBefore - 2, "the draw stayed out + one buried by Quick Bury")
+        XCTAssertGreaterThan(e.run.bonusCoins, 0, "Bonus Coin pays — the card landed")
+        XCTAssertTrue(e.run.tellPiles.contains(0), "Tell arms on the landing")
     }
 
     func testSecondWindSaveFiresNoLandingStickers() {

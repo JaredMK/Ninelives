@@ -69,7 +69,7 @@ enum CardInfo {
             // v7.09: the Snowballs show their CURRENT next-landing value.
             let preview = CampaignState.stickerLandingPreview(def, snowball: c.snowball).map { "\n" + $0 } ?? ""
             return Row(name: def.label,
-                       color: def.cursed ? CRT.suitRed : CRT.gold,
+                       color: def.cursed ? CRT.suitRed : CRT.phosphor,
                        desc: def.descriptionMarkup + preview + provenance(rec))
         }
     }
@@ -94,7 +94,7 @@ enum CardInfo {
                 desc += "\n\(preview)"   // v7.09: both Snowballs, house-style
             }
             rows.append(Row(name: t.label + (n > 1 ? " ×\(n)" : ""),
-                            color: t.cursed ? CRT.suitRed : CRT.gold,
+                            color: t.cursed ? CRT.suitRed : CRT.phosphor,
                             desc: desc + provenance(onType: t.id, of: card.stickers)))
         }
         return rows

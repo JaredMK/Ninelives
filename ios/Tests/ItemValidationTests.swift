@@ -251,23 +251,24 @@ final class ItemValidationTests: IVCase {
         // ── v6.76 archetype batch (store-side / on-purchase items) ──────────
         case "purgeFlatFive":
             return {
-                // FLAT PURGE (v6.87 rework): ON PURCHASE the Purge ladder's
-                // CURRENT price halves (odd rounds up), never below `value`,
-                // exactly once — and the cut persists while the ladder keeps
-                // stepping from the cut price.
-                let floorVal = def.num("value", 5)
+                // FLAT PURGE (v6.87 rework; v7.22 repriced): ON PURCHASE the
+                // Purge ladder's CURRENT price drops to `fraction` of itself,
+                // rounded up, NO floor — exactly once — and the cut persists
+                // while the ladder keeps stepping from the cut price.
+                let fraction = def.num("fraction", 0.5)
                 let c = self.campaign(); _ = c.addCoins(1000)
-                while c.removalPrice() < floorVal * 2 + 2 {
+                XCTAssertEqual(fraction, 0.5, "\(def.id): the data knob is the halving")
+                while c.removalPrice() < 12 {
                     XCTAssertTrue(c.buyRemoval(c.getRunDeck()[0].id), "setup: climb the ladder")
                 }
                 let before = c.removalPrice()
-                let expected = max(floorVal, Double((Int(before) + 1) / 2))
+                let expected = (before * fraction).rounded(.up)
                 _ = c.openStore()
                 c.storeOffer = StoreOffer(slots: [StoreSlot(kind: "pillar", id: def.id)],
                                           rerollCost: 0)
                 XCTAssertTrue(c.buyMixedSlot(0).ok, "\(def.id): the buy completes")
                 XCTAssertEqual(c.removalPrice(), expected,
-                               "\(def.id): the CURRENT price halved on purchase (min \(jsNum(floorVal)))")
+                               "\(def.id): the CURRENT price dropped to \(jsNum(fraction))× on purchase")
                 // One-time: the cut survives save/restore but never re-fires.
                 let c2 = CampaignState(store: MemoryStore())
                 XCTAssertTrue(c2.restore(c.serialize()))
@@ -276,15 +277,15 @@ final class ItemValidationTests: IVCase {
                 XCTAssertTrue(c2.buyRemoval(c2.getRunDeck()[0].id))
                 XCTAssertGreaterThan(c2.removalPrice(), priceBefore,
                                      "\(def.id): the ladder steps ON from the cut — no ongoing flat")
-                // The floor: a cheap ladder never halves below `value`.
+                // v7.22: NO floor — a ladder-base price (5) halves to 3.
                 let cheap = self.campaign(); _ = cheap.addCoins(1000)
-                XCTAssertLessThanOrEqual(cheap.removalPrice(), floorVal * 2)
+                XCTAssertEqual(cheap.removalPrice(), 5, "setup: the ladder base")
                 _ = cheap.openStore()
                 cheap.storeOffer = StoreOffer(slots: [StoreSlot(kind: "pillar", id: def.id)],
                                               rerollCost: 0)
                 XCTAssertTrue(cheap.buyMixedSlot(0).ok)
-                XCTAssertGreaterThanOrEqual(cheap.removalPrice(), floorVal,
-                                            "\(def.id): never below the \(jsNum(floorVal)) floor")
+                XCTAssertEqual(cheap.removalPrice(), 3,
+                               "\(def.id): no floor anymore — 5 halves to 3 (rounded up)")
             }
         case "firstFree":
             return {

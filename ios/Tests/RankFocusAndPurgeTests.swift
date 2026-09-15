@@ -46,14 +46,15 @@ final class RankFocusAndPurgeTests: XCTestCase {
                        "an oversized cut floors at the Coupon min")
     }
 
-    func testFlatPurgeFloorMatchesTheLadderBase() {
-        // The data knob the on-purchase halve floors at (the campaign check in
-        // ItemValidationTests exercises the full buy path against it live).
-        let base = Int(ladderBase)
-        XCTAssertEqual(data.pillarTypes.get("purgeFlatFive")?.num("value", 0), ladderBase,
-                       "Flat Purge's halve floor IS the ladder base")
-        XCTAssertTrue(data.pillarTypes.get("purgeFlatFive")?.description.contains("minimum \(base)") == true,
-                      "…and its help text says so")
+    func testFlatPurgeHalvesWithNoFloor() {
+        // v7.22: the halve's data knob is `fraction` (0.5), the value-floor is
+        // gone, and the text never mentions a floor or the rounding. (The
+        // campaign check in ItemValidationTests exercises the buy path live.)
+        let def = data.pillarTypes.get("purgeFlatFive")
+        XCTAssertEqual(def?.num("fraction", 0), 0.5, "Flat Purge halves via the fraction knob")
+        XCTAssertNil(def?.raw["value"], "the old value-floor is gone")
+        XCTAssertFalse(def?.description.contains("minimum") ?? true,
+                       "…and its help text drops the floor")
     }
 
     func testBulkRateSlowsTheLadderByItsValue() {

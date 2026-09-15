@@ -6,12 +6,14 @@ import Foundation
 /// same "not a real deal" contract with the flow.
 ///
 /// THE GAME: `piles` piles dealt from the player's CURRENT deck (every owned
-/// card, no subset). HIGHER/LOWER calls only — Same is refused outright and
-/// no Same Shield exists here (a tie kills). Turns ALTERNATE: the player
-/// calls a pile, then the Kowboy calls one (`GameEngine.standoffKowboyChoice`
-/// picks his move: the best-survival pile at `aiBestPile` odds, the
-/// correct-odds call at `aiCorrectCall` odds — rogue otherwise). Every pile
-/// death is attributed to whichever side made the killing call
+/// card, no subset). HIGHER/LOWER calls — v7.22: SAME is legal too (a
+/// correct tie simply lands; the duel still has no Same Shield to bank and
+/// no power to fire, so a tie only survives when actually called). Turns
+/// ALTERNATE: the player calls a pile, then the Kowboy calls one
+/// (`GameEngine.standoffKowboyChoice` picks his move: the best-survival pile
+/// at `aiBestPile` odds, the correct-odds call at `aiCorrectCall` odds —
+/// rogue otherwise, over all three calls). Every pile death is attributed
+/// to whichever side made the killing call
 /// (`RunState.standoffPlayerKills` / `standoffKowboyKills`).
 ///
 /// THE END: the FIRST SIDE TO KILL `killLimit` PILES LOSES, the moment the
@@ -21,10 +23,11 @@ import Foundation
 /// seam — a completion, never a climb death — and `run.result` carries
 /// "win"/"loss" from the PLAYER's side for the flow's result card.
 ///
-/// THE PRIZE: a player win pays `prizePurges` free purges, resolved by the
-/// flow through the existing purge picker. No coins, no stats, no score, and
-/// no durable deck write — the flow skips them all for a standoff plan,
-/// exactly as it does for Red or Black.
+/// THE PRIZE: a player win pays the MARGIN in free purges (v7.22: Z = his
+/// kills − yours, `prizeMargin`), resolved by the flow through the existing
+/// purge picker. No coins, no stats, no score, and no durable deck write —
+/// the flow skips them all for a standoff plan, exactly as it does for Red
+/// or Black.
 public enum Standoff {
 
     /// WHOSE call killed a pile (the kill-attribution axis).
@@ -42,9 +45,12 @@ public enum Standoff {
         max(1, data.items.mystery.standoff.killLimit)
     }
 
-    /// The winner's free purges (items.js `mystery.standoff.prizePurges`).
-    public static func prizePurges(_ data: GameData = .shared) -> Int {
-        max(1, data.items.mystery.standoff.prizePurges)
+    /// THE PRIZE (v7.22 — the margin rule): a player win pays Z = his kills −
+    /// your kills free purges (up to the kill limit), resolved by the flow
+    /// through the existing purge picker. In GameCore so the flow and the
+    /// tests read the same number.
+    public static func prizeMargin(kowboyKills x: Int, playerKills y: Int) -> Int {
+        max(0, x - y)
     }
 
     /// His AI: the odds he picks a BEST-survival pile…

@@ -221,11 +221,11 @@ There are exactly **three characters** a ? node can become. **The character roll
 
 ### 2 · The Standoff [weight 1] — v7.19
 - **Line:** “Well HOWDY, partner! Ever have a good old-fashioned STANDOFF? You call a pile, then I call one — turn and turn about, nice and neighborly. First one to shoot five piles full of holes LOSES. Saddle up?”
-- **Terms:** “N piles dealt from your deck. Higher or lower calls only — no Same. You take a turn, he takes a turn. First side to kill L piles loses; run out of piles or cards first and the lighter trigger-finger wins. Beat him and he'll purge P cards of your choosing.” (knobs: `mystery.standoff` = piles 9 · killLimit 5 · prizePurges 3 · aiBestPile 0.9 · aiCorrectCall 0.9)
+- **Terms (v7.22):** “Take turns calling N piles. First to kill L piles loses.” — Same is a legal call now (a correct tie just lands; no shield banks). (knobs: `mystery.standoff` = piles 9 · killLimit 5 · aiBestPile 0.9 · aiCorrectCall 0.9)
 - **The game:** ordinary deal rules otherwise — a wrong call kills the pile, a tie kills (no Same, no Same Shield; sideways swipes arm nothing). **Alternating turns**: after your call resolves, a beat passes, his pile highlights, his bark floats over it (“HIGHER!” / “LOWER!”), and his call resolves. His AI (seeded off the deal's action stream): best-survival pile at `aiBestPile` odds, correct-odds call at `aiCorrectCall` odds — a missed roll goes rogue (suboptimal pile and/or wrong-odds call).
 - **Kill attribution:** every death is credited to the side whose call killed it — a “YOU KILLED IT” / “KOWBOY KILLED IT” float, a feed line, a lasting “YOURS” / “KOWBOY'S” tag on the dead pile, and the reward band's live scoreboard: `KILLS — YOU n · KOWBOY m · FIRST TO 5 LOSES` (the side one kill from losing reads red).
 - **The end:** the FIRST SIDE TO KILL `killLimit` PILES LOSES, immediately. If the piles or the deck run out first, the side with FEWER kills wins and a TIE GOES TO THE PLAYER. Either way it's a completion, never a climb death.
-- **The prize:** a player win pays `prizePurges` forced removal pickers (price 0, the Old Joker purge flow's exact shape); the result card shows the purged cards and his closing line. A loss pays nothing.
+- **The prize (v7.22 — the win sequence):** his YEE-HAW popup, then the tally (“He gunned down X piles to your Y. Pick Z cards to purge”, Z = X − Y — the kill margin; the flat prizePurges knob retired), then Z forced removal pickers (price 0, the Old Joker purge flow's exact shape), then a summary card titled “Standoff” with the purge symbol and the chosen cards. A loss pays nothing.
 - **No reshuffle** — a re-deal would restart the kill ledger at love-all for coins.
 
 ### 3 · Call the Suit [weight 1] — v7.19

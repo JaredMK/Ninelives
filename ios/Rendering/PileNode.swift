@@ -121,7 +121,7 @@ public enum StickerChipLayout {
                 : (n > 1 ? n : nil)
             if let shownCount {
                 let c = PixelTexture.label("×\(shownCount)", size: 14,
-                                           color: def.cursed ? CRT.suitRed : CRT.gold)
+                                           color: def.cursed ? CRT.suitRed : CRT.phosphor)
                 c.anchorPoint = CGPoint(x: 1, y: 1)
                 c.position = CGPoint(x: node.position.x + chip + 1,
                                      y: node.position.y - chip + 4)

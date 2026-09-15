@@ -1280,7 +1280,7 @@ public final class PhaseOverlayView: UIView {
             // a curse. Never oversized.
             let t = NSMutableAttributedString()
             t.append(CRTKit.attributed(def.label, size: CardInfo.nameSize,
-                                       color: def.cursed ? CRT.suitRed : CRT.gold,
+                                       color: def.cursed ? CRT.suitRed : CRT.phosphor,
                                        display: true))
             t.append(KeywordText.attributed("\n\(def.descriptionMarkup)", size: CardInfo.descSize,
                                             color: CRT.cardFace.withAlphaComponent(0.9)))

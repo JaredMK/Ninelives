@@ -111,7 +111,7 @@ extension ItemDef {
 
 /// One shelf slot in a store offer.
 public struct StoreSlot: Sendable, Equatable {
-    /// "sticker" | "pillar" | "base" | "pack" | "samepower" | "card" | "removal"
+    /// "sticker" | "pillar" | "base" | "pack" | "samepower" | "card" | "removal" | "service"
     public var kind: String
     public var id: String
     /// MYSTERY SAME-POWER (v6.51): a "samepower" slot with NO concrete id — the
@@ -232,6 +232,10 @@ public enum StoreRoll {
             cls("pack", CW["pack"] ?? 0, data.packTypes.grantableBase()),
             ("card", genCard != nil ? (CW["card"] ?? 0) : 0, []),
             cls("samepower", CW["samepower"] ?? 0, data.samePowerTypes.grantableBase()),
+            // ONE-SHOT SERVICES (v7.22): the pool lives in store.services (not
+            // an item registry), so — like "card" — the class carries no
+            // types and the pick loop rolls the concrete service itself.
+            ("service", data.items.store.services.isEmpty ? 0 : (CW["service"] ?? 0), []),
         ]
         let cwTotalRaw = classes.reduce(0) { $0 + $1.w }
         let cwTotal = cwTotalRaw == 0 ? 1 : cwTotalRaw
@@ -257,6 +261,18 @@ public enum StoreRoll {
                     if (perType["card"] ?? 0) >= cap { continue }   // cap check BEFORE minting
                     guard let card = genCard?(rng) else { continue }
                     pick = StoreSlot(kind: "card", id: "card", card: card)
+                } else if chosen.key == "service" {
+                    // ONE-SHOT SERVICES (v7.22): one uniform draw over
+                    // store.services (no rarity tiers — like the mystery
+                    // Same-Power's buy-time pool). The shared no-repeat rule
+                    // caps each service at ONE per shelf; the type key counts
+                    // services under their own cap line.
+                    let pool = data.items.store.services
+                    guard !pool.isEmpty else { continue }
+                    let def = pool[rng.index(pool.count)]
+                    if seenIds.contains("service.\(def.id)") { continue }
+                    if (perType["service"] ?? 0) >= cap { continue }
+                    pick = StoreSlot(kind: "service", id: def.id)
                 } else if chosen.key == "samepower" {
                     // MYSTERY SAME-POWER (v6.51): the class yields ONE unknown
                     // slot — the concrete Same-Power is rolled (seeded) at BUY

@@ -13,6 +13,8 @@ public enum EventFeed {
     /// the most player-meaningful key wins — an entry never yields two lines.
     /// v7.09: a suit SET as one number for the recT stream (values are
     /// Doubles) — bit i = DeckManager.suits[i] is in the set.
+    /// v7.22: `detail` names the INVOLVED CARD ("7♥") on the card-centric
+    /// lines — "7♥ purged by Long Odds", never a bare "Card purged".
     public static func suitMask(_ suits: String) -> Int {
         var mask = 0
         for (i, s) in DeckManager.suits.enumerated() where suits.contains(s.symbol) { mask |= 1 << i }
@@ -23,10 +25,12 @@ public enum EventFeed {
     }
 
     public static func message(klass: String, id: String, label: String,
-                               values: [String: Double]) -> String? {
+                               values: [String: Double], detail: String? = nil) -> String? {
         func n(_ key: String) -> Int { Int(values[key] ?? 0) }
         // Conversions outrank everything — the bet failed, the curse is news.
-        if values["converted"] != nil { return "\(label) became a curse" }
+        if values["converted"] != nil {
+            return detail != nil ? "\(label) on \(detail!) became a curse" : "\(label) became a curse"
+        }
         // v7.19: a first-landing-only effect reporting it already spent its
         // one fire this deal (Trapdoor).
         if values["skipped"] != nil { return "\(label) already triggered this deal" }
@@ -47,7 +51,9 @@ public enum EventFeed {
         }
         if values["warded"] != nil { return "Conversion blocked by \(label)" }
         if let c = values["cleansed"] ?? values["peeled"], c > 0 {
-            return "Curse\(c > 1 ? "s" : "") removed by \(label)"
+            return detail != nil
+                ? "Curse\(c > 1 ? "s" : "") removed from \(detail!) by \(label)"
+                : "Curse\(c > 1 ? "s" : "") removed by \(label)"
         }
         // The Same-charge family names its charge, not a generic fire.
         if id == "rechargeSameShield" || id == "rechargeSame" {
@@ -61,8 +67,13 @@ public enum EventFeed {
         if values["coinsLost"] != nil { return "−\(n("coinsLost"))◉ from \(label)" }
         if values["peeks"] != nil { return "Peek from \(label)" }
         if values["tells"] != nil || values["hints"] != nil { return "Tell from \(label)" }
-        if let a = values["applied"], a > 0 { return "Sticker added by \(label)" }
-        if values["purged"] != nil { return "Card purged by \(label)" }
+        if values["revealed"] != nil { return "Reveal from \(label)" }
+        if let a = values["applied"], a > 0 {
+            return detail != nil ? "\(label) stuck to \(detail!)" : "Sticker added by \(label)"
+        }
+        if values["purged"] != nil {
+            return detail != nil ? "\(detail!) purged by \(label)" : "Card purged by \(label)"
+        }
         if values["kills"] != nil || values["killed"] != nil || values["destroyed"] != nil {
             return "Pile destroyed by \(label)"
         }
@@ -71,7 +82,9 @@ public enum EventFeed {
         if let m = values["moved"], m > 0 { return "Cards moved by \(label)" }
         if let s = values["size"], s > 0 { return "+\(n("size")) pile size from \(label)" }
         if values["cards"] != nil { return "Cards returned by \(label)" }
-        if values["copies"] != nil { return "Card copied by \(label)" }
+        if values["copies"] != nil {
+            return detail != nil ? "\(label) copied \(detail!)" : "Card copied by \(label)"
+        }
         if values["charge"] != nil { return "Same Shield charged by \(label)" }
         // A bare {fires:1} with none of the above is bookkeeping — but a
         // named fire is still worth one quiet line.
@@ -99,10 +112,10 @@ public final class EventFeedLog {
 
     /// Map + record one recT entry. No-op while disabled.
     public func post(klass: String, id: String, label: String,
-                     values: [String: Double]) {
+                     values: [String: Double], detail: String? = nil) {
         guard enabled,
               let line = EventFeed.message(klass: klass, id: id, label: label,
-                                           values: values) else { return }
+                                           values: values, detail: detail) else { return }
         lock.lock()
         lines.append(line)
         if lines.count > cap { lines.removeFirst(lines.count - cap) }

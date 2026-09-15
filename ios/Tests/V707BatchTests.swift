@@ -31,9 +31,12 @@ final class V707BatchTests: XCTestCase {
             "tieSafe", "suitImmunity", "baseScout", "pillarScout", "gainCoin", "donate",
             "quickBury", "diamondSnob", "tell", "twinSpark", "rechargeSameShield",
             "activateSamePower", "snowball", "snowballCoins",
+            // v7.22: the Ward (converts itself, shields the rest) and the
+            // Revealer join; Heavy is ACTIVE again (+2, ♦-only).
+            "stickerWard", "revealer", "heavy",
             // retired, flagged so old-save carriers follow the model:
-            "heavy", "massive", "heartGuard", "diamondGuard", "clubGuard",
-        ], "the flag set is exactly the spec's 12 + the two Snowballs + the retired conditionals")
+            "massive", "heartGuard", "diamondGuard", "clubGuard",
+        ], "the flag set is exactly the spec's set + the two Snowballs + the v7.22 additions + the retired conditionals")
         for id in flagged {
             let e = killEngine([id], samePower: "linkCoins")
             e.guess(0, .higher)
@@ -228,7 +231,8 @@ final class V707BatchTests: XCTestCase {
             XCTAssertTrue(symbols.contains(s), "\(def.id): iconSuit '\(s)' is not a suit symbol")
         }
         // 17 in v7.07; 16 since v7.09 (Dense Bury fires on any suit now, so
-        // its ♣ badge is gone).
-        XCTAssertEqual(badged, 16, "the badge sweep: 17 in v7.07, minus Dense Bury (v7.09)")
+        // its ♣ badge is gone); 18 in v7.22 (Diamond Weight / Diamond Reveal
+        // wear the ♦ badge).
+        XCTAssertEqual(badged, 18, "the badge sweep: 17 in v7.07, −1 Dense Bury (v7.09), +2 diamonds (v7.22)")
     }
 }

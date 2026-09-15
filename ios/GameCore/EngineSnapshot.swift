@@ -105,6 +105,11 @@ extension GameEngine {
                 .object(["k": .string($0.label), "v": .number($0.amount)])
             }),
             "revealNextActive": .bool(r.revealNextActive),
+            // v7.22: the peek is a COUNT now (Twin Spark's X-peek); the bool
+            // key stays for old blobs. REVEAL: the Revealer/Diamond Reveal
+            // three (card ids, display order).
+            "peekNextCount": .number(Double(r.peekNextCount)),
+            "revealCards": .array(r.revealCards.map { .number(Double($0)) }),
             "trapdoorFired": .array(r.trapdoorFired.sorted().map { .number(Double($0)) }),
             "tellPiles": .array(r.tellPiles.sorted().map { .number(Double($0)) }),
             "whisperPiles": .array(r.whisperPiles.sorted().map { .number(Double($0)) }),
@@ -286,6 +291,9 @@ extension GameEngine {
             }
         }
         r.revealNextActive = rd["revealNextActive"]?.asBool ?? false
+        // v7.22: the count wins when present (the bool only ever meant 1).
+        r.peekNextCount = Int(rd["peekNextCount"]?.asNumber ?? (r.revealNextActive ? 1 : 0))
+        r.revealCards = ints(rd["revealCards"]) ?? []
         // v7.19: absent in pre-fix blobs — those Trapdoors re-arm ONCE (the
         // old behavior), never an unbounded loop afterwards.
         r.trapdoorFired = Set(ints(rd["trapdoorFired"]) ?? [])

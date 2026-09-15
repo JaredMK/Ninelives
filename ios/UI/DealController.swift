@@ -293,11 +293,12 @@ public final class DealController {
                                  shopRolls: campaign.shopRolls,
                                  noStickers: campaign.rules().noStickers))
         engine.on { [weak self] in self?.handle($0) }
-        engine.telemetry = { [weak self] klass, id, label, values in
+        engine.telemetry = { [weak self] klass, id, label, values, detail in
             TelemetryCore.shared.recordItemFire(klass: klass, id: id, label: label, values: values)
             // EVENT FEED (v7.01, debug-toggleable): the same recT entry, one
-            // more sink; the async flush coalesces a landing's burst.
-            EventFeedLog.shared.post(klass: klass, id: id, label: label, values: values)
+            // more sink; the async flush coalesces a landing's burst. v7.22:
+            // `detail` names the involved card on the card-centric lines.
+            EventFeedLog.shared.post(klass: klass, id: id, label: label, values: values, detail: detail)
             self?.scheduleFeedFlush()
         }
         engine.purseCoinsProvider = { [campaign] in campaign.getCoins() }
@@ -371,11 +372,12 @@ public final class DealController {
         // TELEMETRY (v6.92): the engine's one instrumentation stream (recT)
         // feeds the remote sink through its long-dormant hook — item_fired,
         // base_fired and conditional_outcome all derive from this line.
-        engine.telemetry = { [weak self] klass, id, label, values in
+        engine.telemetry = { [weak self] klass, id, label, values, detail in
             TelemetryCore.shared.recordItemFire(klass: klass, id: id, label: label, values: values)
             // EVENT FEED (v7.01, debug-toggleable): the same recT entry, one
-            // more sink; the async flush coalesces a landing's burst.
-            EventFeedLog.shared.post(klass: klass, id: id, label: label, values: values)
+            // more sink; the async flush coalesces a landing's burst. v7.22:
+            // `detail` names the involved card on the card-centric lines.
+            EventFeedLog.shared.post(klass: klass, id: id, label: label, values: values, detail: detail)
             self?.scheduleFeedFlush()
         }
         // PAUPER family (v6.76): the engine reads the LIVE campaign purse through
@@ -443,7 +445,7 @@ public final class DealController {
         scene.slotsVisible = !(isZen || p.redOrBlack || p.standoff || p.callTheSuit)
         scene.isZen = isZen
         scene.colorCall = p.redOrBlack   // v7.18: the RED / BLACK rail
-        scene.sameHidden = p.standoff    // v7.19: no Same in the duel
+        scene.sameHidden = false         // v7.22: Same is a legal call in the duel too
         scene.suitCall = p.callTheSuit   // v7.19: the four-suit rail
         // Every boot deals out (first deal AND reshuffle re-deals route
         // here): hold the assist glow until the cascade lands.
@@ -559,12 +561,15 @@ public final class DealController {
             Haptics2.medium()   // web: MEDIUM on every save
             animQueue.add(priority: 0) { [weak self] done in
                 guard let self else { done(); return }
+                // v7.22: a Guard save LANDS the card (it stays as the new
+                // pile top) — the fly-to-deck leg belonged to the old
+                // return-to-deck Guard.
                 self.scene.flyDraw(face: CardArt.Face(drawn), to: index) {
                     Sound.shared.place()
                     self.scene.pileLandPop(index)
                     Sound.shared.saveGuard()
                     self.scene.savedIndicator(at: index, label: "Guard")
-                    self.scene.flyToDeck(face: CardArt.Face(drawn), from: index, delay: 0.12) { done() }
+                    done()
                 }
             }
 
@@ -839,12 +844,26 @@ public final class DealController {
         case .finalCutPurged(let col, let cardId):
             // FINAL CUT (v6.88): the killer leaves the campaign deck for
             // good — the durable write happens HERE (the engine reports).
+            // v7.22: the cut plays SLOW and named — first WHO killed the
+            // pile (the cue), then a pictured notice that it's purged.
+            let spec = isCampaign ? campaign.findById(cardId) : nil
             if isCampaign { _ = campaign.removeDeckCard(cardId) }
             Sound.shared.removeCard()
             if let p = firstPile(inColumn: col) {
                 animQueue.add(priority: 1) { [weak self] done in
-                    self?.scene.floatCue("PURGED", at: p, color: CRT.suitRed)
-                    done()
+                    guard let self else { done(); return }
+                    self.scene.floatCue("FINAL CUT", at: p, color: CRT.suitRed)
+                    self.scene.run(.sequence([
+                        .wait(forDuration: 0.9),
+                        .run { [weak self] in
+                            guard let self else { return }
+                            let body = spec.map { "\(CardInfo.title(for: $0)) killed the column's last pile — purged from the deck" }
+                                ?? "The killing card is purged from the deck"
+                            self.scene.showNotice(DealNotice(title: "FINAL CUT", lines: [body], card: spec))
+                        },
+                        .wait(forDuration: 1.3),
+                        .run { done() },
+                    ]))
                 }
             }
 
@@ -2634,8 +2653,10 @@ public final class DealController {
                             rankTotals: dealRankTotals,
                             showJoker: !isZen)   // Zen never holds a ★
         // v6.94: the engine's peek read carries the REAL card — the peek chip
-        // shows its stickers/curses, not just the face.
-        scene.syncDeckPeek(engine.revealedNextCard())
+        // shows its stickers/curses, not just the face. v7.22: the REVEAL-3
+        // (Revealer / Diamond Reveal) outranks the plain/X peek strip.
+        let reveal = engine.revealedDeckCards()
+        scene.syncDeckPeek(!reveal.isEmpty ? reveal : engine.peekedCards())
         // Zen hides #dealStatus — no reward line at all.
         if isRedOrBlack {
             // RED OR BLACK (v7.18): the one number the game pays — the largest

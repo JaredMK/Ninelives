@@ -13,7 +13,8 @@ final class V716KeywordTests: XCTestCase {
     func testVocabularyLoadsFromItemsAndInstalls() {
         let ids = data.items.keywords.map(\.id)
         XCTAssertEqual(ids, ["match", "cursable", "fullDeck", "tell", "peek", "bury", "purge", "mostHeld",
-                             "emptyRank", "safe", "dealEnd", "broke", "flatBroke", "topCard", "curse"])
+                             "emptyRank", "safe", "dealEnd", "broke", "flatBroke", "topCard", "curse",
+                             "reveal"])   // v7.22: Reveal joins (Revealer / Diamond Reveal)
         XCTAssertEqual(Keywords.vocabulary.map(\.id), ids, "installed at decode")
         for k in data.items.keywords {
             XCTAssertFalse(k.term.isEmpty, k.id); XCTAssertFalse(k.definition.isEmpty, k.id)
@@ -75,7 +76,7 @@ final class V716KeywordTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(uses("safe"), 7)
         XCTAssertGreaterThanOrEqual(uses("purge"), 6)
         XCTAssertGreaterThanOrEqual(uses("curse"), 20)   // the 15 curses + the curse-handling items
-        XCTAssertEqual(uses("cursable"), 14, "every active kill→curse sticker")
+        XCTAssertEqual(uses("cursable"), 17, "every active kill→curse sticker (v7.22: + Ward, Revealer, the un-retired Heavy)")
         // …and no active description spells a keyworded concept out in prose.
         for def in active {
             let prose = Keywords.parse(def.descriptionMarkup)

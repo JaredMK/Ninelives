@@ -144,7 +144,7 @@ final class V709BatchTests: XCTestCase {
         let e = GameEngine(deckSpecs: [spec(1, 9, "♠"), spec(2, 6, "♠"), spec(3, 7, "♥"),
                                        spec(50, 2, "♣"), spec(51, 9, "♦"), spec(52, 9, "♦")],
                            pileCount: 3, runConfig: RunConfig(cols: [1, 1, 1]))
-        e.telemetry = { _, id, label, values in captured.append((id, label, values)) }
+        e.telemetry = { _, id, label, values, _ in captured.append((id, label, values)) }
         e.start(seedOverride: 7)
         e.startRun(pillars: ["suitShield", nil, nil], bases: [nil, nil, nil], samePower: nil)
         guard let scarce = captured.first(where: { $0.id == "suitShield" }) else { return XCTFail("no Scarce Suit recT") }
@@ -160,7 +160,7 @@ final class V709BatchTests: XCTestCase {
         let r = GameEngine(deckSpecs: [spec(1, 9, "♠"), spec(2, 9, "♥"), spec(3, 7, "♦"),
                                        spec(50, 9, "♣"), spec(51, 2, "♦")],
                            pileCount: 3, runConfig: RunConfig(cols: [1, 1, 1]))
-        r.telemetry = { _, id, label, values in caught.append((id, label, values)) }
+        r.telemetry = { _, id, label, values, _ in caught.append((id, label, values)) }
         r.start(seedOverride: 7)
         r.startRun(pillars: ["rankShield", nil, nil], bases: [nil, nil, nil], samePower: nil)
         XCTAssertNil(caught.first { $0.id == "rankShield" }, "no deal-start recT any more")
