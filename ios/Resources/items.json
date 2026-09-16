@@ -2880,6 +2880,15 @@
       1
     ]
   ],
+  "decks": {
+    "blubbery": {
+      "suitCountWeights": {
+        "2": 1,
+        "3": 1,
+        "4": 1
+      }
+    }
+  },
   "mystery": {
     "characterWeights": {
       "oldJoker": 40,

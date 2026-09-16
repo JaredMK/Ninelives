@@ -441,6 +441,46 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
 - Deal-seed identity includes `reshuffleIndex`, persisted in the save blob;
   resume replays the persisted deal seed.
 
+### Blubbery — the suit-dealing deck (v7.26)
+
+- **The sixth deck** (`blubbery`, the blue whale): `meta.json` rules are
+  Pinky's verbatim plus `suitSubsetDeals: true` and `difficultyAs: "pink"`
+  (difficulty.js's per-deck tables — the fixed post-boss Joker corridors,
+  startJokers — read as Pinky's, so a Blubbery map IS Pinky's map for the
+  seed; set in `ios/Tools/export-data.mjs`'s `nativeDeckRules` —
+  index.html is frozen and knows nothing of it). Roster/unlock chain: `GameFlowController.decks` +
+  `GameMeta.deckOrder`; PLACEHOLDER gate = behind Rocko until the placement
+  is decided. Art: `DeckCharacter.drawBlubberyFine` (the fine 32-grid path
+  with Slyrex/Rocko; no baked sheet), body dither suitBlue⊕feltMid, card
+  back / pack dither suitBlue⊕cardFace, its own idle swell, breach win,
+  sink loss and heave emote in DeckPanel. Straight tier = the gold
+  captain's cap; Jokers tier bare (the convention).
+- **Suit-subset deals**: every regular DEAL node rolls its suits at map
+  generation — `RunMap.rollDealSuits` (2/3/4 by `items.js
+  decks.blubbery.suitCountWeights`, a third each by default, never 1) as
+  the LAST step of `tryBuildStage`, gated on `GenOptions.suitSubsetDeals`
+  so other decks' maps stay bit-identical; stored on `MapNode.dealSuits`
+  (regenerated on restore like the rest of the map, via `runGenOpts`).
+  Bosses (and ambushes) play the full deck. `CampaignState.dealSuitsInPlay`
+  is THE read both the map badge/label and `DealPlanner.plan` make — the
+  node's suits, widened only at the sparse edge (fewer than
+  `suitDealMinCards` = 2 in-play cards → the excluded suit the deck holds
+  the most of joins) — so the map can never promise suits the deal doesn't
+  play. The deal = every card of those suits + every Joker
+  (`cardsInPlay`), `DealPlan.inPlaySuits` → `RunConfig.inPlaySuits`.
+- **Census**: the player KNOWS the excluded suits sit out, so
+  `sittingOutRankCounts`/`SuitCounts` skip them (`censusInPlay`) — the
+  histogram and the Odds Assist read the draw pile alone; the grey totals
+  still show the full deck, so an excluded suit reads as already played.
+  Every FULL-deck read (Majority Rule, the Commons, Scarce Suit, Solo
+  Shield, missing ranks) is untouched — it goes through `fullDeckCards()`.
+- **Piles**: `RunMap.solveSuitSubsetPiles(assumedCards:targetD:phaseIndex:)`
+  — assumed = the node's expected deck ((targetD + 1) × node.piles) × 25%
+  per suit in play, NEVER the actual in-play count (deliberate: a suit
+  kept thin is a genuinely easier deal); the pile count whose danger lands
+  inside the stage band nearest the node's target (nearest the band if
+  none fits). The only floor: a deal never seats more piles than cards − 1.
+
 ### Map generation & mystery nodes
 
 - `RunMap.makeRunStepper` builds one stage per `step()`. Deck-select pregen

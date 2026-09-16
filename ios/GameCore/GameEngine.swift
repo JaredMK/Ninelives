@@ -451,11 +451,19 @@ public final class GameEngine {
     /// The run-deck cards NOT in this deal, by rank (★ = 0; Blanks skipped).
     /// Empty without a full-deck hook. Clamped at zero per rank — a durable
     /// write that trails the board by a tick can never go negative.
+    /// v7.26 BLUBBERY: a run-deck card of an EXCLUDED suit is known to sit
+    /// out (the map said so) — it is "already played" to the census, never
+    /// an unknown still to come. Every suit counts on other decks.
+    func censusInPlay(_ c: LiveCard) -> Bool {
+        guard let suits = runConfig.inPlaySuits else { return true }
+        return c.joker || suits.contains(c.suit)
+    }
+
     func sittingOutRankCounts() -> [Int: Int] {
         guard fullDeckProvider != nil else { return [:] }
         var out: [Int: Int] = [:]
-        for c in fullDeckCards() where !c.blank { out[c.joker ? 0 : c.value, default: 0] += 1 }
-        for c in deck.peekAll() + board.piles.flatMap(\.cards) where !c.blank {
+        for c in fullDeckCards() where !c.blank && censusInPlay(c) { out[c.joker ? 0 : c.value, default: 0] += 1 }
+        for c in deck.peekAll() + board.piles.flatMap(\.cards) where !c.blank && censusInPlay(c) {
             out[c.joker ? 0 : c.value, default: 0] -= 1
         }
         return out.filter { $0.value > 0 }
@@ -464,8 +472,8 @@ public final class GameEngine {
     func sittingOutSuitCounts() -> [String: Int] {
         guard fullDeckProvider != nil else { return [:] }
         var out: [String: Int] = [:]
-        for c in fullDeckCards() where !c.joker && !c.blank { out[c.suit, default: 0] += 1 }
-        for c in deck.peekAll() + board.piles.flatMap(\.cards) where !c.joker && !c.blank {
+        for c in fullDeckCards() where !c.joker && !c.blank && censusInPlay(c) { out[c.suit, default: 0] += 1 }
+        for c in deck.peekAll() + board.piles.flatMap(\.cards) where !c.joker && !c.blank && censusInPlay(c) {
             out[c.suit, default: 0] -= 1
         }
         return out.filter { $0.value > 0 }

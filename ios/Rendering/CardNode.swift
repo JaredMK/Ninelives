@@ -230,6 +230,7 @@ public enum CardArt {
         case "garden": return (CRT.gold, CRT.feltDeep)       // "brass"
         case "rocko":  return (CRT.ink, CRT.cardFace)        // piebald check
         case "slyrex": return (CRT.phosphor, CRT.feltDeep)   // dino hide
+        case "blubbery": return (CRT.suitBlue, CRT.cardFace) // v7.26: sea-blue check
         default:       return (CRT.feltMid, CRT.ink)
         }
     }

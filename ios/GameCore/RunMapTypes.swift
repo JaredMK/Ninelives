@@ -95,6 +95,10 @@ public final class MapNode {
     public var add: Int?
     public var suit: String?
     public var mixed: Bool?
+    /// v7.26 BLUBBERY: the SUITS this deal plays (2–4 of the four, canonical
+    /// order), rolled at generation so the map can show them before you
+    /// route there. nil on every other deck and on bosses (the full deck).
+    public var dealSuits: [String]?
     /// Authored maps may pin an exact card ("K♦").
     public var forceCard: String?
     /// A fixed post-boss corridor node the campaign locks a Joker onto.

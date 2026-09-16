@@ -20,7 +20,7 @@ public enum LeaderboardID {
     /// boards; pinky's live board is untouched).
     public static let deckTokens = ["pink": "pinky", "mamma": "mamma",
                                     "slyrex": "slyrex", "garden": "garden",
-                                    "rocko": "rocko"]
+                                    "rocko": "rocko", "blubbery": "blubbery"]   // v7.26
     public static let tierTokens = ["regular": "jokers", "legendary": "straight"]
 
     /// "sss.<deck>.<tier>", e.g. "sss.pinky.straight". ONE board per

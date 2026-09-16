@@ -28,14 +28,25 @@ public struct DeckRules: Sendable, Equatable {
     /// the standard one-of-each-rank start. Cards beyond a rank's four suits
     /// are minted as duplicates.
     public let startRanks: [Int: Int]
+    /// v7.26 BLUBBERY: every regular deal plays a rolled SUBSET OF SUITS (all
+    /// the cards of 2/3/4 suits, rolled at map generation and shown on the
+    /// map) instead of Pinky's random subset of cards; bosses play the full
+    /// deck. Everything else is Pinky's.
+    public let suitSubsetDeals: Bool
+    /// v7.26: read difficulty.js's PER-DECK tables (fixedJokers, startJokers)
+    /// as this other deck — Blubbery reads Pinky's, so its climb (the fixed
+    /// post-boss Joker corridors included) is Pinky's. nil = its own id.
+    public let difficultyAs: String?
 
     public init(altSuits: Bool, priceMult: Double, startStickers: Bool, noStickers: Bool,
                 preEquip: Bool, stickerEverything: Bool = false, noPillarsBases: Bool = false,
-                startRanks: [Int: Int] = [:]) {
+                startRanks: [Int: Int] = [:], suitSubsetDeals: Bool = false, difficultyAs: String? = nil) {
         self.altSuits = altSuits; self.priceMult = priceMult
         self.startStickers = startStickers; self.noStickers = noStickers
         self.preEquip = preEquip; self.stickerEverything = stickerEverything
         self.noPillarsBases = noPillarsBases; self.startRanks = startRanks
+        self.suitSubsetDeals = suitSubsetDeals
+        self.difficultyAs = difficultyAs
     }
 }
 
@@ -48,7 +59,9 @@ public struct GameMeta: Sendable {
     public func rules(_ id: String) -> DeckRules { deckRules[id] ?? deckRules["pink"]! }
     /// Deck ids in their canonical unlock-chain order (v6.67: Slyrex joins
     /// after Mamma; Mr. Smith is Mr. Garden now, Lammy is Rocko, Rocko last).
-    public static let deckOrder = ["pink", "mamma", "slyrex", "garden", "rocko"]
+    /// v7.26: Blubbery joins at the END (the placeholder slot — see
+    /// GameFlowController.decks for the unlock chain).
+    public static let deckOrder = ["pink", "mamma", "slyrex", "garden", "rocko", "blubbery"]
 }
 
 /// The loaded + validated data layer: the three data files plus the registries
@@ -118,7 +131,9 @@ public final class GameData: @unchecked Sendable {
                 preEquip: o["preEquip"]?.asBool ?? false,
                 stickerEverything: o["stickerEverything"]?.asBool ?? false,
                 noPillarsBases: o["noPillarsBases"]?.asBool ?? false,
-                startRanks: startRanks)
+                startRanks: startRanks,
+                suitSubsetDeals: o["suitSubsetDeals"]?.asBool ?? false,
+                difficultyAs: o["difficultyAs"]?.asString)
         }
         guard rules["pink"] != nil else {
             throw DataValidationError(file: "meta.json", problems: ["[meta.json] deckRules.pink: missing (the baseline deck)"])

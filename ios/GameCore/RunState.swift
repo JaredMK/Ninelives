@@ -302,12 +302,18 @@ public struct RunConfig {
     /// climb death); no kill→curse conversion; no Odds Assist.
     public var blackjack = false
     public var insideOutside = false
+    /// v7.26 BLUBBERY: the suits this deal plays. The player KNOWS the
+    /// excluded suits sit out, so the player-visible census (the histogram
+    /// and the Odds Assist) counts them as already played — never folded in
+    /// as unknowns the way Pinky's secret card subset is. nil = every suit.
+    public var inPlaySuits: [String]?
     public init(cols: [Int]? = nil, sameCharge: Bool = false, samePower: String? = nil,
                 samePowerVariant: String? = nil, pillarRankVariants: [String: Int] = [:],
                 shopRolls: [String: ShopRoll] = [:],
                 noStickers: Bool = false, isAmbush: Bool = false, isBoss: Bool = false,
                 redOrBlack: Bool = false, standoff: Bool = false, callTheSuit: Bool = false,
-                blackjack: Bool = false, insideOutside: Bool = false) {
+                blackjack: Bool = false, insideOutside: Bool = false, inPlaySuits: [String]? = nil) {
+        self.inPlaySuits = inPlaySuits
         self.cols = cols; self.sameCharge = sameCharge
         self.samePower = samePower; self.samePowerVariant = samePowerVariant
         self.pillarRankVariants = pillarRankVariants

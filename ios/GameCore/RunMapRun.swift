@@ -10,9 +10,12 @@ extension RunMap {
             mergeForcedPackChains(ph, genV: opts.genVersion)   // authored maps collapse the same way
             _ = validateStage(ph, entryDeck: entryDeck ?? config.startDeckSize,
                               opts: ValidateOptions(phaseIndex: phaseIndex))
+            rollStageSuits(ph, seed: seed, phaseIndex: phaseIndex, opts: opts)   // v7.26
             return ph
         }
-        return generateStage(phaseIndex: phaseIndex, seed: seed, entryDeck: entryDeck, opts: opts)
+        guard let ph = generateStage(phaseIndex: phaseIndex, seed: seed, entryDeck: entryDeck, opts: opts) else { return nil }
+        rollStageSuits(ph, seed: seed, phaseIndex: phaseIndex, opts: opts)   // v7.26: its own stream
+        return ph
     }
 
     /// STAGE-CHUNKED RUN GENERATION: `step()` builds the next stage (returns

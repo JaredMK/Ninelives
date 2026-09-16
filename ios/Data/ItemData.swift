@@ -132,6 +132,24 @@ public struct OldJokerConfig: Sendable {
     }
 }
 
+/// v7.26: per-deck knobs that live in items.js (`decks.<id>`) — the one
+/// hand-editable data file. The deck RULES (start deck, stickers, pre-equip,
+/// the suit-subset flag itself) stay in meta.json.
+public struct DecksConfig: Sendable {
+    public let raw: [String: JSONValue]
+    public init(raw: [String: JSONValue]) { self.raw = raw }
+    /// BLUBBERY's suit-count roll: how many suits a regular deal plays
+    /// (2 / 3 / 4) by relative weight. Missing → an even third each. A
+    /// 1-suit deal is never rolled (keys outside 2…4 are ignored).
+    public func suitCountWeights(_ deckId: String) -> [Int: Double] {
+        var out: [Int: Double] = [:]
+        if let w = raw[deckId]?.asObject?["suitCountWeights"]?.asObject {
+            for (k, v) in w { if let n = Int(k), (2...4).contains(n), let d = v.asNumber, d > 0 { out[n] = d } }
+        }
+        return out.isEmpty ? [2: 1, 3: 1, 4: 1] : out
+    }
+}
+
 public struct MysteryConfig: Sendable {
     public let weights: [String: Double]
     /// WHO takes a ? node — the character rolls FIRST (oldJoker / queen /
@@ -224,6 +242,8 @@ public struct ItemData: Sendable {
     public let mystery: MysteryConfig
     public let oldJoker: OldJokerConfig
     public let economy: EconomyConfig
+    /// v7.26: per-deck knobs (items.js `decks.<id>`).
+    public let decks: DecksConfig
     /// The hard ceiling on stickers per card (items.js `maxStickersPerCard`).
     /// Every grant path checks it; the pickers grey out a full card.
     public let maxStickersPerCard: Int
@@ -670,10 +690,25 @@ public struct ItemData: Sendable {
         }
 
         if !problems.isEmpty { throw DataValidationError(file: "items.js", problems: problems) }
+        // ── decks (v7.26) ────────────────────────────────────────────────────
+        let decks = DecksConfig(raw: root["decks"]?.asObject ?? [:])
+        for (id, cfg) in decks.raw {
+            if let w = cfg.asObject?["suitCountWeights"]?.asObject {
+                for (k, v) in w {
+                    guard let n = Int(k), (2...4).contains(n) else {
+                        problems.append("decks.\(id).suitCountWeights: key \(k) must be 2, 3 or 4 (a 1-suit deal is never dealt)"); continue
+                    }
+                    if !((v.asNumber ?? -1) >= 0) { problems.append("decks.\(id).suitCountWeights.\(n): must be a number ≥ 0") }
+                }
+                if decks.suitCountWeights(id).values.reduce(0, +) <= 0 {
+                    problems.append("decks.\(id).suitCountWeights: at least one positive weight")
+                }
+            }
+        }
         return ItemData(stickers: stickers, pillars: pillars, bases: bases,
                         samePowers: samePowers, packs: packs, store: store,
                         packStickerOdds: packStickerOdds, mystery: mystery,
-                        oldJoker: oldJoker, economy: economy,
+                        oldJoker: oldJoker, economy: economy, decks: decks,
                         maxStickersPerCard: Int(root["maxStickersPerCard"]?.asNumber ?? 4),
                         keywords: keywordDefs)
     }

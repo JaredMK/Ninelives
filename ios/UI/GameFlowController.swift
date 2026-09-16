@@ -43,6 +43,12 @@ public final class GameFlowController: UIViewController {
                  unlockNote: "Win a climb with Slyrex to unlock"),
         DeckInfo(id: "rocko", name: "Rocko", requires: "garden", sub: "Stickers don't stick",
                  unlockNote: "Win a climb with Mr. Garden to unlock"),
+        // v7.26 BLUBBERY — the blue whale: Pinky's rules, deals by SUIT (2–4
+        // suits a deal, shown on the map). PLACEHOLDER GATE: the end of the
+        // chain, behind Rocko, until the unlock placement is decided (the
+        // proposal is in the v7.26 report) — one line to move.
+        DeckInfo(id: "blubbery", name: "Blubbery", requires: "rocko", sub: "Deals by suit, two to four at a time",
+                 unlockNote: "Win a climb with Rocko to unlock"),
     ]
 
     // Deal-session state (persisted in the save blob).

@@ -46,6 +46,9 @@ public struct DealPlan {
     public var insideOutsideNodeId: Int?
     /// The mystery node his game came from (-1 for the debug jump).
     public var callTheSuitNodeId: Int?
+    /// v7.26 BLUBBERY: the suits this deal plays (nil = every suit / not a
+    /// suit-subset deal). The engine's census treats the rest as played.
+    public var inPlaySuits: [String]?
 }
 
 public enum DealPlanner {
@@ -237,7 +240,11 @@ public enum DealPlanner {
         let nodePiles = node?.piles ?? 9
         let fullDeck = campaign.getRunDeck()
         let ss = runMap.subset
-        let wantSubset = !isBoss && (ambush != nil || fullDeck.count > ss.threshold)
+        // v7.26 BLUBBERY: a regular deal on the suit-dealing deck plays the
+        // node's rolled suits (widened only at the sparse edge — the SAME
+        // read the map indicator makes). Never a boss, never an ambush.
+        let suitDeal: CampaignState.SuitDeal? = (!isBoss && ambush == nil) ? node.flatMap { campaign.suitSubsetDeal(for: $0) } : nil
+        let wantSubset = suitDeal != nil || (!isBoss && (ambush != nil || fullDeck.count > ss.threshold))
 
         // SEED1 — the deal's keyed substream: everything (subset rolls + the
         // engine seed) draws from this ONE stream.
@@ -266,6 +273,15 @@ public enum DealPlanner {
             piles = a.piles
             let n = min(fullDeck.count, a.cards + piles)
             deckForDeal = pickRandomSubset(fullDeck, n, dealRng)
+            resolved = true
+        }
+        if wantSubset, !resolved, let sd = suitDeal {
+            // SUIT SUBSET (v7.26): every card of the suits in play (Jokers
+            // always in), no rng — the deal's shuffle is the engine seed's.
+            // The pile count is GameCore's (CampaignState.suitSubsetDeal):
+            // solved off the ASSUMED deck, never the actual in-play count.
+            deckForDeal = sd.cards
+            piles = sd.piles
             resolved = true
         }
         if wantSubset, !resolved {
@@ -307,7 +323,8 @@ public enum DealPlanner {
                         subsetIds: wantSubset ? deckForDeal.map(\.id) : nil,
                         fullDeckCount: fullDeck.count,
                         reshuffleIndex: reshuffleIndex,
-                        redealCost: redealCost)
+                        redealCost: redealCost,
+                        inPlaySuits: suitDeal?.suits)
     }
 
     /// A Zen deal's plan: a fresh suit-limited deck, config piles, no items.

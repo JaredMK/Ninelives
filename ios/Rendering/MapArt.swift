@@ -164,6 +164,7 @@ public enum MapArt {
         case "garden": return (CRT.gold, CRT.feltDeep)
         case "rocko":  return (CRT.ink, CRT.cardFace)
         case "slyrex": return (CRT.phosphor, CRT.feltDeep)
+        case "blubbery": return (CRT.suitBlue, CRT.cardFace)   // v7.26: sea-blue check
         default:       return (CRT.suitRed, CRT.cardFace)
         }
     }
@@ -254,6 +255,35 @@ public enum MapArt {
                 var mx = ((w - suitsW) / 2).rounded()
                 for img in marks {
                     img.draw(at: CGPoint(x: mx, y: 26))
+                    mx += img.size.width + markGap
+                }
+                UIGraphicsPopContext()
+            }
+        }
+    }
+
+    /// v7.26 BLUBBERY: the suits a deal plays — one gold row of ink suit
+    /// marks under the reward chip (the loot badge's bottom band, on its own).
+    public static func suitBadge(suits: [String]) -> UIImage {
+        baked("suits-\(suits.joined())") {
+            let marks = suits.compactMap { PixelGlyph.suitImage($0, size: 12, color: CRT.ink) }
+            let markGap: CGFloat = 3
+            let suitsW: CGFloat = marks.isEmpty ? 0
+                : marks.map(\.size.width).reduce(0, +) + CGFloat(marks.count - 1) * markGap
+            let w = min(lootBadgeMaxWidth - 2, max(24, ceil(suitsW) + 10))
+            let h: CGFloat = 18
+            return PixelTexture.image(size: CGSize(width: w + 2, height: h + 2)) { cg in
+                cg.setFillColor(CRT.shadow.cgColor)
+                cg.fill(CGRect(x: 2, y: 2, width: w, height: h))
+                cg.setFillColor(CRT.gold.cgColor)
+                cg.fill(CGRect(x: 0, y: 0, width: w, height: h))
+                cg.setFillColor(CRT.ink.cgColor)
+                for r in [CGRect(x: 0, y: 0, width: w, height: 2), CGRect(x: 0, y: h - 2, width: w, height: 2),
+                          CGRect(x: 0, y: 0, width: 2, height: h), CGRect(x: w - 2, y: 0, width: 2, height: h)] { cg.fill(r) }
+                UIGraphicsPushContext(cg)
+                var mx = ((w - suitsW) / 2).rounded()
+                for img in marks {
+                    img.draw(at: CGPoint(x: mx, y: 3))
                     mx += img.size.width + markGap
                 }
                 UIGraphicsPopContext()

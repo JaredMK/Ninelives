@@ -360,9 +360,9 @@ extension CampaignState {
         // v7.10: the RUN's captured pack config, not the live pref — restore
         // must rebuild the identical map whatever the toggle says now.
         applyPackConfig(small: smallPacksRun)
-        runMap = map.generateRun(seed: runSeed, entryDecks: stageEntryDecks,
-                                 opts: RunMap.GenOptions(genVersion: savedGenVersion,
-                                                         postBossJokerStages: fixedJokerStages() ?? []))
+        // (v7.26: the SAME options a fresh climb generates with — the suit
+        // rolls for a Blubbery climb included — via runGenOpts.)
+        runMap = map.generateRun(seed: runSeed, entryDecks: stageEntryDecks, opts: runGenOpts())
         let pos = s["nodePos"]
         nodePos = (pos == nil || pos!.isNull) ? nil : pos!.asNumber.map(Int.init)
         lockAllPickupCards()

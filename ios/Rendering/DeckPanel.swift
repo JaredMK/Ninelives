@@ -755,6 +755,15 @@ public final class DeckCharNode: SKNode {
             let twitch = SKAction.sequence([.rotate(toAngle: 0.05, duration: 0.06),
                                             .rotate(toAngle: 0, duration: 0.10)])
             cycle = .sequence([breathe, breathe, twitch])
+        case "blubbery":
+            // BLUBBERY (v7.26): the ocean swell — a long, slow rise and fall
+            // with the faintest roll, like something enormous at rest on the
+            // water. Nets to zero, never hurried.
+            cycle = .sequence([
+                .group([.moveBy(x: 0, y: 2, duration: 2.2), .rotate(toAngle: 0.015, duration: 2.2)]),
+                .group([.moveBy(x: 0, y: -2, duration: 2.6), .rotate(toAngle: -0.015, duration: 2.6)]),
+                .rotate(toAngle: 0, duration: 0.8),
+            ])
         default:
             // PINKY: a light, perky bob — quick up, quick down, brief rest.
             cycle = .sequence([
@@ -794,6 +803,7 @@ public final class DeckCharNode: SKNode {
         case "garden": (dy, tilt, outDur, backDur) = up ? (2, 0.00, 0.12, 0.16) : (-2, -0.03, 0.18, 0.22)
         case "slyrex": (dy, tilt, outDur, backDur) = up ? (5, 0.08, 0.08, 0.12) : (-4, -0.06, 0.08, 0.16)
         case "rocko":  (dy, tilt, outDur, backDur) = up ? (3, 0.05, 0.16, 0.22) : (-4, -0.07, 0.22, 0.28)
+        case "blubbery": (dy, tilt, outDur, backDur) = up ? (4, 0.03, 0.22, 0.30) : (-5, -0.04, 0.30, 0.40)   // v7.26: a slow heave
         default:       (dy, tilt, outDur, backDur) = up ? (5, 0.06, 0.08, 0.12) : (-3, -0.05, 0.10, 0.14)
         }
         sprite.run(.sequence([
@@ -849,6 +859,17 @@ public final class DeckCharNode: SKNode {
                 .group([.moveBy(x: -3, y: -5, duration: 0.10), .rotate(toAngle: 0, duration: 0.10)]),
                 .wait(forDuration: 0.10),
             ])
+        case "blubbery":
+            // BLUBBERY BREACHES (v7.26) — a slow heave up and over with a
+            // roll, a splash-down squash, then the long settle on the swell.
+            return .sequence([
+                .group([.moveBy(x: 0, y: 9, duration: 0.34), .rotate(toAngle: 0.14, duration: 0.34)]),
+                .group([.moveBy(x: 0, y: -9, duration: 0.22), .rotate(toAngle: -0.06, duration: 0.22)]),
+                .group([.scaleY(to: 0.90, duration: 0.08), .scaleX(to: 1.06, duration: 0.08)]),
+                .group([.scaleY(to: 1.0, duration: 0.16), .scaleX(to: 1.0, duration: 0.16),
+                        .rotate(toAngle: 0, duration: 0.16)]),
+                .wait(forDuration: 0.40),
+            ])
         default:
             return .sequence([
                 .group([.moveBy(x: 0, y: 5, duration: 0.12), .rotate(toAngle: 0.08, duration: 0.12)]),
@@ -896,6 +917,14 @@ public final class DeckCharNode: SKNode {
                 .group([.moveBy(x: 0, y: -2, duration: 0.35), .scaleY(to: 0.95, duration: 0.35)]),
                 .group([.moveBy(x: 0, y: 2, duration: 0.45), .scaleY(to: 1.0, duration: 0.45)]),
             ])
+        case "blubbery":
+            // BLUBBERY SINKS (v7.26) — a long slow sink with a list to one
+            // side, then a weary surface.
+            return .sequence([
+                .group([.moveBy(x: 0, y: -6, duration: 0.9), .rotate(toAngle: -0.08, duration: 0.9)]),
+                .wait(forDuration: 0.3),
+                .group([.moveBy(x: 0, y: 6, duration: 1.0), .rotate(toAngle: 0, duration: 1.0)]),
+            ])
         default:
             return .sequence([
                 .moveBy(x: 0, y: -3, duration: 0.4),
@@ -941,6 +970,7 @@ public enum DeckCharacter {
         case "garden": return (CRT.feltMid, CRT.cardFace)   // steel
         case "rocko":  return (CRT.cardFace, CRT.ink)       // salt-and-pepper coat
         case "slyrex": return (CRT.phosphor, CRT.feltMid)   // teal-green hide
+        case "blubbery": return (CRT.suitBlue, CRT.feltMid) // v7.26: deep-water blue
         default:       return (CRT.suitRed, CRT.cardFace)
         }
     }
@@ -987,7 +1017,7 @@ public enum DeckCharacter {
         }
         // The pixel-grid master, 1px per grid cell — 32 for the fine decks,
         // 16 for the classic fallback.
-        let fine = deckId == "slyrex" || deckId == "rocko"
+        let fine = deckId == "slyrex" || deckId == "rocko" || deckId == "blubbery"
         let g = fine ? 32 : 16
         let master = PixelTexture.image(size: CGSize(width: g, height: g)) { cg in
             func px(_ x: Int, _ y: Int, _ color: UIColor) {
@@ -997,6 +1027,7 @@ public enum DeckCharacter {
             switch deckId {
             case "slyrex": drawSlyrexFine(px, mood: mood, gaze: gaze, tier: tier)
             case "rocko":  drawRockoFine(px, mood: mood, gaze: gaze, tier: tier)
+            case "blubbery": drawBlubberyFine(px, mood: mood, gaze: gaze, tier: tier)   // v7.26
             default:       drawClassic(px, deckId: deckId, mood: mood, gaze: gaze, tier: tier)
             }
         }
@@ -1488,6 +1519,127 @@ public enum DeckCharacter {
         if mood == .win || mood == .celebrate {
             px(27, 4, CRT.phosphor); px(26, 5, CRT.phosphor)
             px(4, 8, CRT.phosphor); px(5, 9, CRT.phosphor)
+        }
+    }
+
+    /// BLUBBERY (v7.26) at the fine grain: a blue whale ON a deck of cards,
+    /// built on the same measured box as Slyrex and Rocko (2px outline,
+    /// solid lid band, 2px seam, 1px checker hide). What rides on the box:
+    /// the TAIL FLUKES standing on the lid (two lobes meeting at a stalk;
+    /// they droop when he's sad), a cream BELLY with ventral pleats across
+    /// the lower box, small wide-set whale eyes (4-wide whites, 2×2 ink
+    /// pupils with a shine), the long flat mouth, and on good news a spout
+    /// off the blowhole at the lid's right corner. Straight tier: a gold
+    /// captain's cap seated on the lid between the flukes.
+    private static func drawBlubberyFine(_ px: (Int, Int, UIColor) -> Void,
+                                         mood: Mood, gaze: (dx: Int, dy: Int), tier: String) {
+        let (a, b) = body("blubbery")
+        let blue = CRT.suitBlue
+        fineBox(px, a: a, b: b, lid: blue)
+        // THE FLUKES — the whale's tail standing on the box top. Two lobes
+        // (ink-edged, blue-filled) on rows 1…3 joined by the stalk on row 3.
+        // Sad: the lobes slump a row lower and spread.
+        let sad = mood == .sad
+        let lobeY = sad ? 3 : 2
+        for x0 in [sad ? 8 : 9, sad ? 18 : 17] {
+            px(x0 - 1, lobeY, CRT.ink)
+            for x in x0...(x0 + 3) { px(x, lobeY, blue) }
+            px(x0 + 4, lobeY, CRT.ink)
+            px(x0, lobeY - 1, CRT.ink); px(x0 + 1, lobeY - 1, CRT.ink)   // the lobe's cap
+            px(x0 + 2, lobeY - 1, blue); px(x0 + 3, lobeY - 1, CRT.ink)
+        }
+        if !sad {
+            // The stalk on row 3, joining the lobes to the lid.
+            px(11, 3, CRT.ink)
+            for x in 12...19 { px(x, 3, blue) }
+            px(20, 3, CRT.ink)
+        }
+        // THE BELLY — cream ventral pleats across the lower box (rows
+        // 21…25), the solid ground the mouth draws on, grooved every third
+        // column.
+        for y in 21...25 {
+            for x in 9...22 { px(x, y, CRT.cardFace) }
+        }
+        for x in [11, 14, 17, 20] { for y in 22...25 { px(x, y, CRT.feltMid) } }
+        for x in 9...22 { px(x, 21, CRT.ink) }   // the belly's top edge
+        // EYES — small and wide-set: 4-wide cream whites on rows 13…15 with
+        // a 2×2 ink pupil carrying a 1px shine, gaze-shifted.
+        let ex = max(-1, min(1, gaze.dx))
+        func white(_ e: Int, top: Int, bottom: Int) {
+            for y in top...bottom {
+                let round = (y == top || y == bottom)
+                for x in (e + (round ? 1 : 0))...(e + (round ? 2 : 3)) { px(x, y, CRT.cardFace) }
+            }
+        }
+        func pupil(_ x0: Int, _ y0: Int) {
+            px(x0, y0, CRT.ink); px(x0 + 1, y0, CRT.ink)
+            px(x0, y0 + 1, CRT.ink); px(x0 + 1, y0 + 1, CRT.ink)
+            px(x0, y0, CRT.cardFace)   // the shine
+        }
+        switch mood {
+        case .blink:
+            for e in [9, 19] { for x in e...(e + 3) { px(x, 14, CRT.ink) } }
+        case .happy, .win, .celebrate:
+            // Good news: the eyes squeeze into happy arches over a cream pillow.
+            for e in [9, 19] {
+                white(e, top: 13, bottom: 15)
+                px(e, 14, CRT.ink); px(e + 1, 13, CRT.ink); px(e + 2, 13, CRT.ink); px(e + 3, 14, CRT.ink)
+            }
+        case .glad:
+            for e in [9, 19] {
+                white(e, top: 13, bottom: 15)
+                for x in (e + 1)...(e + 2) { px(x, 14, CRT.ink) }
+            }
+        case .sad:
+            // Pupils sunk to the bottom of the whites, one tear off the right eye.
+            for e in [9, 19] { white(e, top: 12, bottom: 15) }
+            pupil(10 + ex, 14); pupil(20 + ex, 14)
+            px(22, 16, CRT.phosphor); px(22, 17, CRT.phosphor)
+        default:
+            let py = gaze.dy < 0 ? 14 : (gaze.dy > 0 ? 12 : 13)
+            for e in [9, 19] { white(e, top: 12, bottom: 15) }
+            pupil(10 + ex, py); pupil(20 + ex, py)
+        }
+        // THE MOUTH — the whale's long flat line along the belly's top
+        // edge, curving with the mood; the grin opens onto cream baleen.
+        switch mood {
+        case .happy, .win, .celebrate:
+            px(10, 19, CRT.ink); px(21, 19, CRT.ink)
+            for x in 11...20 { px(x, 20, CRT.ink) }
+            for x in 11...20 { px(x, 21, (x % 2 == 0) ? CRT.cardFace : CRT.ink) }   // baleen
+            for x in 12...19 { px(x, 22, CRT.ink) }
+        case .glad:
+            px(10, 19, CRT.ink); px(21, 19, CRT.ink)
+            for x in 11...20 { px(x, 20, CRT.ink) }
+        case .sad:
+            for x in 11...20 { px(x, 19, CRT.ink) }
+            px(10, 20, CRT.ink); px(21, 20, CRT.ink)
+        default:
+            for x in 10...21 { px(x, 20, CRT.ink) }
+        }
+        // THE SPOUT — good news blows a spray off the blowhole at the lid's
+        // right corner: cream drops arcing up and out, a phosphor tip.
+        if mood == .happy || mood == .win || mood == .celebrate {
+            px(24, 3, CRT.cardFace); px(25, 2, CRT.cardFace); px(24, 1, CRT.cardFace)
+            px(26, 1, CRT.cardFace); px(27, 0, CRT.phosphor); px(23, 0, CRT.cardFace)
+        }
+        // TIER ACCESSORIES (regular = nothing, the convention).
+        if tier == "master" {
+            // A life ring worn as a belt: cream and suit-red quarters.
+            for x in 8...23 { px(x, 23, (x / 4) % 2 == 0 ? CRT.cardFace : CRT.suitRed) }
+            for x in 8...23 { px(x, 24, (x / 4) % 2 == 0 ? CRT.cardFace : CRT.suitRed) }
+        } else if tier == "legendary" {
+            // The gold CAPTAIN'S CAP seated on the lid between the flukes: a
+            // crown across the lid band, an ink anchor badge, a gold visor
+            // over the seam.
+            for y in 6...7 { for x in 10...21 { px(x, y, CRT.gold) } }
+            px(15, 6, CRT.ink); px(16, 6, CRT.ink); px(15, 7, CRT.ink); px(16, 7, CRT.ink)
+            for x in 8...23 { px(x, 8, CRT.gold) }
+            for x in 9...22 { px(x, 9, CRT.gold) }
+        }
+        if mood == .win || mood == .celebrate {
+            px(4, 6, CRT.phosphor); px(5, 7, CRT.phosphor)
+            px(27, 24, CRT.phosphor); px(26, 25, CRT.phosphor)
         }
     }
 }

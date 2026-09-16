@@ -391,7 +391,10 @@ public final class DealController {
                         // Escape Hatch gates on this…
                         isAmbush: p.isAmbush,
                         // …and Last Resort seals itself on this.
-                        isBoss: p.isBoss)
+                        isBoss: p.isBoss,
+                        // v7.26 BLUBBERY: the census counts the excluded
+                        // suits as played.
+                        inPlaySuits: p.inPlaySuits)
         engine = GameEngine(
             deckSpecs: p.deckForDeal,
             pileCount: layout.piles,
@@ -526,7 +529,8 @@ public final class DealController {
             startCascade()
         } else {
             interactionLocked = true   // held across the reveal AND the cascade
-            scene.playDealReveal(inPlay: p.deckForDeal.count, total: p.fullDeckCount) { [weak self] in
+            scene.playDealReveal(inPlay: p.deckForDeal.count, total: p.fullDeckCount,
+                                 suits: p.inPlaySuits) { [weak self] in
                 self?.startCascade()
             }
         }

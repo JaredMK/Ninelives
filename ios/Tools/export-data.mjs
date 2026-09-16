@@ -85,7 +85,11 @@ const NATIVE_ONLY_UNLOCK_STATS = ["ambushesWon", "earlyLosses"];
    - rocko (was lammy): unchanged rules (noStickers + preEquip), and preEquip
      now also grants a random Same-Power (CampaignState reads the same flag).
    - slyrex (new): as Pinky, with a fixed-rank start: six 2s, six Aces, one 8
-     (startRanks, rank value → count; A = 14). */
+     (startRanks, rank value → count; A = 14).
+   - blubbery (v7.26, new): IDENTICAL to Pinky — start deck, map, stages,
+     everything — except deal composition: suitSubsetDeals rolls each
+     regular deal's SUITS (2/3/4 of them, items.js decks.blubbery) instead
+     of Pinky's random card subset. */
 function nativeDeckRules(lifted) {
   const out = {
     pink: lifted.pink,
@@ -94,6 +98,10 @@ function nativeDeckRules(lifted) {
     garden: { ...lifted.smith, priceMult: 1, startStickers: false,
               stickerEverything: true, noPillarsBases: true },
     rocko: lifted.lammy,
+    // difficultyAs: difficulty.js's per-deck tables (fixedJokers, startJokers)
+    // read as PINKY — the fixed post-boss Joker corridors included, so a
+    // Blubbery map is Pinky's map for the seed.
+    blubbery: { ...lifted.pink, suitSubsetDeals: true, difficultyAs: "pink" },
   };
   return out;
 }

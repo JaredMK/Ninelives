@@ -212,16 +212,86 @@ public final class CampaignState {
     /// JOKER3 — the fixed-Joker scheme. It REPLACES the tier's random Joker
     /// rules for the deck/tier pairs difficulty.js lists.
     public func fixedJokerStages() -> [Int]? {
-        data.difficulty.fixedJokerStages(deckId: deckId, tierId: difficultyTier)
+        data.difficulty.fixedJokerStages(deckId: difficultyDeckId(deckId), tierId: difficultyTier)
     }
+    /// v7.26: the deck id difficulty.js's per-deck tables are read under
+    /// (`DeckRules.difficultyAs` — Blubbery reads as Pinky).
+    func difficultyDeckId(_ id: String) -> String { data.meta.rules(id).difficultyAs ?? id }
     public var fixedJokerScheme: Bool { fixedJokerStages() != nil }
     func runGenOpts() -> RunMap.GenOptions {
-        RunMap.GenOptions(genVersion: savedGenVersion, postBossJokerStages: fixedJokerStages() ?? [])
+        RunMap.GenOptions(genVersion: savedGenVersion, postBossJokerStages: fixedJokerStages() ?? [],
+                          suitSubsetDeals: rules().suitSubsetDeals,
+                          suitCountWeights: data.items.decks.suitCountWeights(deckId))
+    }
+
+    // MARK: - BLUBBERY's suit-subset deals (v7.26)
+
+    /// The fewest cards a suit-subset deal may hold (one pile + one draw).
+    /// Below it the rolled suits WIDEN (see `dealSuitsInPlay`).
+    public static let suitDealMinCards = 2
+
+    /// The suits THIS deal plays, as both the map indicator and the deal
+    /// plan read them — nil unless the deck deals by suit and the node is a
+    /// regular deal (bosses play the full deck). The node's rolled suits,
+    /// WIDENED only at the sparse edge: when the deck holds fewer than
+    /// `suitDealMinCards` cards of them (Jokers always count as in play),
+    /// the excluded suit the deck holds the most of joins, until the deal
+    /// can seat a pile and a draw. Both readers call this, so the map can
+    /// never promise suits the deal doesn't play.
+    public func dealSuitsInPlay(_ node: MapNode) -> [String]? {
+        guard rules().suitSubsetDeals, node.type == "deal", let rolled = node.dealSuits else { return nil }
+        let order = DeckManager.suits.map(\.symbol)
+        var suits = order.filter { rolled.contains($0) }
+        let deck = getRunDeck()
+        var counts: [String: Int] = [:]
+        for c in deck where !c.joker && !c.blank { counts[c.suit, default: 0] += 1 }
+        func inPlay() -> Int { deck.filter { $0.joker || suits.contains($0.suit) }.count }
+        while inPlay() < Self.suitDealMinCards, suits.count < order.count {
+            let rest = order.filter { !suits.contains($0) }
+            guard let add = rest.max(by: { (counts[$0] ?? 0) < (counts[$1] ?? 0) }) else { break }
+            suits = order.filter { suits.contains($0) || $0 == add }
+        }
+        return suits
+    }
+
+    /// The cards of the run deck a suit-subset deal plays: every card of the
+    /// suits in play plus every Joker (a Joker belongs to no suit and is
+    /// never left out).
+    public func cardsInPlay(suits: [String]) -> [CardSpec] {
+        getRunDeck().filter { $0.joker || suits.contains($0.suit) }
+    }
+
+    /// One suit-subset deal, assembled: the suits (the map's read), the
+    /// cards, and the pile count. The pile count solves off the ASSUMED deck
+    /// — the node's expected deck (recovered from its generation-time danger
+    /// and pile count) × 25% per suit in play — NEVER the actual in-play
+    /// count: a suit the player kept thin plays a genuinely easier deal, and
+    /// the game does not rebalance that away. The only floor is the sparse
+    /// edge: a deal can't seat more piles than cards − 1.
+    public struct SuitDeal: Equatable {
+        public let suits: [String]
+        public let cards: [CardSpec]
+        /// The piles the deal seats: `solvedPiles`, floored at the sparse edge.
+        public let piles: Int
+        /// The pile count the ASSUMED deck solved to (never the actual count).
+        public let solvedPiles: Int
+        public let assumedCards: Double
+    }
+    public func suitSubsetDeal(for node: MapNode) -> SuitDeal? {
+        guard let suits = dealSuitsInPlay(node) else { return nil }
+        let cards = cardsInPlay(suits: suits)
+        let targetD = node.targetD ?? 0
+        let expectedDeck = (targetD + 1) * Double(node.piles ?? map.config.minPiles)
+        let assumed = expectedDeck * 0.25 * Double(suits.count)
+        let solved = map.solveSuitSubsetPiles(assumedCards: assumed, targetD: targetD, phaseIndex: node.phase ?? 0,
+                                              band: map.dealBand(for: node))
+        let piles = cards.count - 1 < solved ? max(1, cards.count - 1) : solved
+        return SuitDeal(suits: suits, cards: cards, piles: piles, solvedPiles: solved, assumedCards: assumed)
     }
     /// The deck size a fresh run ENTERS with: the 13 start cards plus any
     /// starting Jokers.
     public func runStartSize(_ d: String, _ t: String) -> Int {
-        map.config.startDeckSize + data.difficulty.startJokers(deckId: d, tierId: t)
+        map.config.startDeckSize + data.difficulty.startJokers(deckId: difficultyDeckId(d), tierId: t)
     }
 
     var phaseSuits: [String] { map.config.phaseSuits }
@@ -1142,7 +1212,7 @@ public final class CampaignState {
         }
         // STARTING JOKERS: minted + owned BEFORE the map generates, so the run's
         // entry deck size counts them.
-        let startJokers = data.difficulty.startJokers(deckId: deckId, tierId: difficultyTier)
+        let startJokers = data.difficulty.startJokers(deckId: difficultyDeckId(deckId), tierId: difficultyTier)
         for _ in 0..<startJokers { ownedIds.append(mintJokerId()) }
         // MR. GARDEN (v6.67): the ENTIRE draft pool wears a random sticker
         // from the start — so every store shelf, pack and map node shows the

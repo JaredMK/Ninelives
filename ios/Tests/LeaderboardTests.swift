@@ -37,8 +37,11 @@ final class LeaderboardTests: XCTestCase {
         // in ASC, so the fresh tokens orphan nothing), all distinct, none
         // carrying the retired .campaign/.endless mode segment.
         let all = LeaderboardID.allIdentifiers
-        XCTAssertEqual(all.count, 10)
-        XCTAssertEqual(Set(all).count, 10)
+        // One board per deck × tier — six decks since v7.26 (Blubbery).
+        let expected = GameMeta.deckOrder.count * LeaderboardID.tierTokens.count
+        XCTAssertEqual(expected, 12)
+        XCTAssertEqual(all.count, expected)
+        XCTAssertEqual(Set(all).count, expected)
         for id in all {
             XCTAssertTrue(id.hasPrefix("sss."), id)
             XCTAssertEqual(id.split(separator: ".").count, 3, "\(id): one board per deck+tier")

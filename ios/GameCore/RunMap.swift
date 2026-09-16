@@ -194,9 +194,53 @@ public final class RunMap {
         /// Stage indices whose boss is followed by ONE forced corridor +1 CARD
         /// node (the campaign locks a Joker onto it).
         public var postBossJokerStages: [Int] = []
-        public init(genVersion: Int = 1, postBossJokerStages: [Int] = []) {
+        /// v7.26 BLUBBERY: every regular DEAL node rolls the suits it plays
+        /// (2/3/4 by `suitCountWeights`, never 1) as the LAST step of the
+        /// stage build — gated, so every other deck's map stays bit-identical.
+        public var suitSubsetDeals = false
+        public var suitCountWeights: [Int: Double] = [2: 1, 3: 1, 4: 1]
+        public init(genVersion: Int = 1, postBossJokerStages: [Int] = [],
+                    suitSubsetDeals: Bool = false, suitCountWeights: [Int: Double] = [2: 1, 3: 1, 4: 1]) {
             self.genVersion = genVersion; self.postBossJokerStages = postBossJokerStages
+            self.suitSubsetDeals = suitSubsetDeals; self.suitCountWeights = suitCountWeights
         }
+    }
+
+    /// v7.26 BLUBBERY: one deal's suit roll — HOW MANY suits by the weights
+    /// (2, 3 or 4; a 1-suit deal is never rolled, an all-zero table reads as
+    /// four), then WHICH by drawing from the four without replacement.
+    /// Canonical suit order on the way out. Deterministic per rng.
+    public static func rollDealSuits(_ rng: RNG, weights: [Int: Double]) -> [String] {
+        let entries = [2, 3, 4].compactMap { k -> (Int, Double)? in
+            let w = weights[k] ?? 0
+            return w > 0 ? (k, w) : nil
+        }
+        let k = entries.isEmpty ? 4 : weightedPick(rng, entries)
+        let order = DeckManager.suits.map(\.symbol)
+        var pool = order
+        var picked: [String] = []
+        for _ in 0..<min(k, pool.count) { picked.append(pool.remove(at: rng.index(pool.count))) }
+        return order.filter { picked.contains($0) }
+    }
+
+    /// v7.26 BLUBBERY: the pile count for a SUIT-SUBSET deal. `assumedCards`
+    /// is the node's EXPECTED deck × 25% per suit in play — never the actual
+    /// in-play count (deliberate: a suit kept thin pays off as an easier
+    /// deal). Solve for the pile count whose danger (cards − piles) / piles
+    /// lands INSIDE the stage band nearest the node's own target; if no count
+    /// in [minPiles, maxPiles] fits, the one nearest the band.
+    public func solveSuitSubsetPiles(assumedCards: Double, targetD: Double, phaseIndex: Int,
+                                     band bandOverride: [Double]? = nil) -> Int {
+        let band = bandOverride ?? bandsFor(phaseIndex).stage
+        let lo = config.minPiles, hi = max(config.minPiles, config.maxPiles)
+        var best = lo, bestScore = Double.infinity
+        for p in lo...hi {
+            let d = (assumedCards - Double(p)) / Double(p)
+            let inside = d >= band[0] - 1e-9 && d <= band[1] + 1e-9
+            let score = inside ? abs(d - targetD) : 1000 + min(abs(d - band[0]), abs(d - band[1]))
+            if score < bestScore { bestScore = score; best = p }
+        }
+        return best
     }
 
     /// Draw structure → roll node types (weighted) with vetoes → place stores to
@@ -733,6 +777,30 @@ public final class RunMap {
             }
         }
         return ph
+    }
+
+    /// v7.26 BLUBBERY's suit rolls: AFTER the stage is built (every type
+    /// decision made — a node that became a store/kowboy/pack never rolls),
+    /// only DEAL nodes (bosses play the full deck), on a stream of ITS OWN
+    /// (the stage seed under a salt) — never the structure rng, so a Blubbery
+    /// map is Pinky's map for the same seed, suits added. Gated on the deck.
+    func rollStageSuits(_ ph: PhaseMap, seed: UInt32, phaseIndex: Int, opts: GenOptions) {
+        guard opts.suitSubsetDeals else { return }
+        let rng = RNG(seed: (seed &+ 0x5355_4954) &+ UInt32(phaseIndex) &* 0x9E37_79B9)
+        for n in ph.nodes.sorted(by: { $0.id < $1.id }) where n.type == "deal" {
+            n.dealSuits = RunMap.rollDealSuits(rng, weights: opts.suitCountWeights)
+        }
+    }
+
+    /// v7.26: the band a deal node was generated against — the opening row's
+    /// own (wider, gentler) first-deal band on stage 0, the stage band
+    /// everywhere else. The suit-subset pile solve reads the same band.
+    public func dealBand(for node: MapNode) -> [Double] {
+        let phase = node.phase ?? 0
+        if phase == 0, (node.localRow ?? node.row) == 0, node.type == "deal" {
+            return difficulty.firstDealBandV5[1] > 0 ? difficulty.firstDealBandV5 : difficulty.firstDealBand
+        }
+        return bandsFor(phase).stage
     }
 
     /// Boss pile assignment from CURRENT deck extremes: the SINGLE boss's band

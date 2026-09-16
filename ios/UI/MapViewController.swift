@@ -560,12 +560,21 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         let stage = (n.phase ?? 0) + 1
         let rating = big ? 3 : runMap.difficultyScore(targetD: n.targetD ?? 0, phaseIndex: n.phase, isBoss: false)
         let chip = MapArt.rewardChip(Int(economy.dealFlat(stage: stage, rating: rating, isBoss: big)))
-        let w = max(cluster.size.width, chip.size.width)
-        let h = cluster.size.height + chip.size.height - 6
+        // v7.26 BLUBBERY: the suits the deal plays, under the reward chip —
+        // the SAME read the deal plan makes (dealSuitsInPlay), so the badge
+        // can never promise suits the deal doesn't play.
+        let suits = big ? nil : campaign.dealSuitsInPlay(n)
+        let badge = suits.map { MapArt.suitBadge(suits: $0) }
+        let w = max(cluster.size.width, max(chip.size.width, badge?.size.width ?? 0))
+        let h = cluster.size.height + chip.size.height - 6 + (badge.map { $0.size.height - 2 } ?? 0)
         let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
         return UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: fmt).image { _ in
             cluster.draw(at: CGPoint(x: (w - cluster.size.width) / 2, y: 0))
             chip.draw(at: CGPoint(x: (w - chip.size.width) / 2, y: cluster.size.height - 6))
+            if let badge {
+                badge.draw(at: CGPoint(x: (w - badge.size.width) / 2,
+                                       y: cluster.size.height - 6 + chip.size.height - 2))
+            }
         }
     }
 
@@ -889,6 +898,10 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         case "deal":
             let rating = runMap.difficultyScore(targetD: n.targetD ?? 0, phaseIndex: n.phase, isBoss: false)
             let reward = Int(economy.dealFlat(stage: (n.phase ?? 0) + 1, rating: rating, isBoss: false))
+            // v7.26 BLUBBERY: name the suits in play.
+            if let suits = campaign.dealSuitsInPlay(n) {
+                return "Deal · \(suits.joined()) in play · reward \(reward) coins"
+            }
             return "Deal · reward \(reward) coins"
         case "store": return "Shop"
         case "home": return "Home · mama ♥ is waiting"

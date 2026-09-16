@@ -2357,7 +2357,8 @@ public final class DealScene: SKScene {
     /// reveal has cleared, and the caller deals into the empty board. Because
     /// it gates every deal it is kept SHORT (~0.9s); reduced motion holds a
     /// static frame instead of fanning.
-    public func playDealReveal(inPlay: Int, total: Int, onDone: (() -> Void)? = nil) {
+    public func playDealReveal(inPlay: Int, total: Int, suits: [String]? = nil,
+                               onDone: (() -> Void)? = nil) {
         guard total > 0, inPlay >= 0 else { onDone?(); return }
         // Empty the board NOW. The caller has already painted the piles, so
         // without this the reveal floated over a fully dealt board, the cards
@@ -2406,7 +2407,14 @@ public final class DealScene: SKScene {
         label.position = CGPoint(x: 0, y: -74)
         label.zPosition = 1
         holder.addChild(label)
-        if !whole {
+        if let suits, !suits.isEmpty {
+            // v7.26 BLUBBERY: the suits in play are KNOWN — say them.
+            let sub = PixelTexture.label("Suits in play: \(suits.joined(separator: " ")) · the rest sit this one out",
+                                         size: 14, color: CRT.muted)
+            sub.position = CGPoint(x: 0, y: -94)
+            sub.zPosition = 1
+            holder.addChild(sub)
+        } else if !whole {
             let sub = PixelTexture.label("A random hand from your deck. The rest sit this one out",
                                          size: 14, color: CRT.muted)
             sub.position = CGPoint(x: 0, y: -94)

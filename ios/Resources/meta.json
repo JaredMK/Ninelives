@@ -75,6 +75,15 @@
       "startStickers": false,
       "noStickers": true,
       "preEquip": true
+    },
+    "blubbery": {
+      "altSuits": true,
+      "priceMult": 1,
+      "startStickers": false,
+      "noStickers": false,
+      "preEquip": false,
+      "suitSubsetDeals": true,
+      "difficultyAs": "pink"
     }
   }
 }

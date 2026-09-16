@@ -1232,6 +1232,24 @@ const NINELIVES_ITEMS = {
   packStickerOdds: [[0.01, 3], [0.05, 2], [0.25, 1]],
 
   /* --------------------------------------------------------------------
+     DECK KNOBS (v7.26) — per-deck tunables that live HERE (the one
+     hand-editable data file); the deck RULES themselves (start deck,
+     stickers, pre-equip…) stay in meta.json via export-data.mjs.
+     blubbery.suitCountWeights: BLUBBERY deals by SUIT — every regular
+                        deal rolls how many of the four suits it plays
+                        (2 / 3 / 4, relative weights; a 1-suit deal is
+                        never rolled) at map generation, so the map shows
+                        the suits before you route there. Bosses always
+                        play the full deck. The pile count derives from
+                        the ASSUMED deck (25% per suit in play), never the
+                        actual in-play count — a thin suit stays an easier
+                        deal on purpose.
+  -------------------------------------------------------------------- */
+  decks: {
+    blubbery: { suitCountWeights: { 2: 1, 3: 1, 4: 1 } },
+  },
+
+  /* --------------------------------------------------------------------
      MYSTERY ("?") NODE EVENTS — arriving at a hidden map node rolls ONE of
      these outcomes (seeded by run seed + node id, so the same node always
      resolves the same way) and applies it on top of the underlying node.
