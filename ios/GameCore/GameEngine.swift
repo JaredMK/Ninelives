@@ -36,7 +36,14 @@ public final class GameEngine {
     /// Debug logbook: WHAT TRIGGERED the item fire in flight (e.g.
     /// "5♥ on 7♠ · pile 3 · higher"). Set at every action's entry, cleared at
     /// its exit, cited by every ⚡ fire line `recT` writes (v6.55).
-    var fireContext: String?
+    var fireContext: String? {
+        didSet { if fireContext == nil { fireCard = nil } }
+    }
+    /// v7.29 THE ACTOR: the CARD whose landing (or accepted offer) triggered
+    /// the item fires in flight — every event-feed line and every ⚡ logbook
+    /// line leads with it ("7♠ → buried 2 (Quick Bury)"). Nil at deal start
+    /// and for a fire with no card behind it. Cleared with fireContext.
+    var fireCard: String?
 
     var listeners: [(EngineEvent) -> Void] = []
     /// Fail-silent telemetry hook (playtest balancing only — never affects play).
@@ -44,6 +51,13 @@ public final class GameEngine {
     /// `detail` carries the INVOLVED CARD's name ("7♥") for the event feed —
     /// display-only, never a telemetry value.
     public var telemetry: ((_ klass: String, _ id: String, _ label: String, _ impacts: [String: Double], _ detail: String?) -> Void)?
+    /// v7.29 THE EVENT-FEED SINK: the same recT entry plus the ACTOR — the
+    /// card whose landing triggered it (nil at deal start / an offer with no
+    /// card). Kept apart from `telemetry` so the feed can carry ONE line for
+    /// an event telemetry still counts item by item (a kill's several
+    /// conversions: "9♦ → Tell, Quick Bury became curses").
+    public var feed: ((_ klass: String, _ id: String, _ label: String, _ values: [String: Double],
+                       _ detail: String?, _ actor: String?) -> Void)?
 
     let economy: Economy
 
@@ -65,8 +79,9 @@ public final class GameEngine {
     func emit(_ e: EngineEvent) { for fn in listeners { fn(e) } }
 
     func recT(_ klass: String, _ id: String, _ label: String, _ impacts: [String: Double],
-              detail: String? = nil) {
+              detail: String? = nil, feedLine: Bool = true) {
         telemetry?(klass, id, label, impacts, detail)
+        if feedLine { feed?(klass, id, label, impacts, detail, fireCard) }
         logFire(klass, label, impacts)
     }
 
@@ -128,7 +143,12 @@ public final class GameEngine {
             default:          parts.append("\(k) \(Int(v))")
             }
         }
-        let line = "⚡ \(label) [\(klass)] — " + (parts.isEmpty ? "fired (no effect)" : parts.joined(separator: ", "))
+        let action = parts.isEmpty ? "fired (no effect)" : parts.joined(separator: ", ")
+        // v7.29: the CARD leads, then the action, then the item — "⚡ 7♠ →
+        // buried 2 (Quick Bury [sticker])". With no card in flight (deal
+        // start, an offer with no card) the item leads as before.
+        let line = (fireCard.map { "⚡ \($0) → \(action) (\(label) [\(klass)])" }
+                    ?? "⚡ \(label) [\(klass)] — \(action)")
             + (fireContext.map { " ↩ \($0)" } ?? "")
         if currentEntry != nil { logLine(line) } else { logAction(line) }
     }
@@ -670,51 +690,12 @@ public final class GameEngine {
         }
         // (v7.15: the Rank Shield deal-start pick is gone — Solo Shield reads
         // the full deck live at each landing, in landingSave.)
-        // THE COMMONS PAIR (v7.23 — becomeCommonRank / becomeCommonSuit):
-        // carriers re-read the FULL deck at every deal start and take its
-        // most-held rank / most common suit FOR THE DEAL — a deal-local
-        // override (LiveCard fields are per-deal; the card's own rank/suit
-        // changers still wrote the card, and next deal this re-reads).
-        // Ties: the Chorus rules — lowest rank, canonical-first suit. A
-        // rankless carrier (★/∅) stays itself. A bare engine reads the
-        // deal's own cards (the provider fallback).
-        {
-            let rc = fullDeckRankCounts(), sc = fullDeckSuitCounts()
-            let topRankCount = rc.values.max() ?? 0
-            // Ties: the Chorus rules — LOWEST rank, canonical-first suit.
-            let commonRank = topRankCount > 0
-                ? rc.filter { $0.value == topRankCount }.map(\.key).min()
-                : nil
-            let suitOrder = DeckManager.suits.map(\.symbol)
-            let topSuit = sc.values.max() ?? 0
-            let commonSuit = topSuit > 0 ? suitOrder.first { (sc[$0] ?? 0) == topSuit } : nil
-            if commonRank != nil || commonSuit != nil {
-                let cards = deck.peekAll() + board.piles.flatMap(\.cards)
-                for card in cards {
-                    for st in card.stickers {
-                        guard let t = stickerTypes.get(st.type) else { continue }
-                        // v7.25: the fire NAMES what it set — the feed line reads
-                        // "Common Touch fired. Rank is 9" / "Common Thread fired.
-                        // Suit is ♦" (EventFeed's commons rule) — and the card's
-                        // live face (label / suit / colour) IS what the board
-                        // draws, so it renders as the new rank or suit.
-                        if t.behavior == "becomeCommonRank", let commonRank, !card.joker, !card.blank {
-                            card.value = commonRank
-                            card.label = DeckManager.ranks.first { $0.value == commonRank }?.label ?? card.label
-                            logAction("\(t.label) fired. Rank is \(card.label)", [cardName(card)])
-                            recT("sticker", t.id, t.label, ["fires": 1, "commonRank": Double(commonRank)],
-                                 detail: card.label)
-                        }
-                        if t.behavior == "becomeCommonSuit", let commonSuit, !card.joker, !card.blank {
-                            card.suit = commonSuit
-                            card.red = commonSuit == "♥" || commonSuit == "♦"
-                            logAction("\(t.label) fired. Suit is \(commonSuit)", [cardName(card)])
-                            recT("sticker", t.id, t.label, ["fires": 1, "commonSuit": 1], detail: commonSuit)
-                        }
-                    }
-                }
-            }
-        }()
+        // THE COMMONS PAIR (becomeCommonRank / becomeCommonSuit) no longer
+        // fires here (v7.29): the carrier's rank/suit is written on the
+        // CAMPAIGN card the moment the deck changes — CampaignState's
+        // deck-change hook (refreshCommonsCarriers) — and DeckManager.toCard
+        // simply deals the card as it is. A bare engine plays the specs it
+        // was given.
         // CRAZY EIGHTS (v6.76): if 8s are the full deck's most common rank
         // (ties → lowest rank), each pile in the pillar's column STARTS at
         // pile SIZE 8 — latched as a per-pile size bonus at Start Run (the
@@ -805,6 +786,7 @@ public final class GameEngine {
         let pillar = pillarForPile(index)
         // Debug logbook: the trigger every item fire this guess cites (v6.55).
         fireContext = "\(cardName(drawn)) on \(cardName(current)) · pile \(index + 1) · \(g.rawValue)"
+        fireCard = cardName(drawn)
 
         // Strict comparisons: an equal rank only wins on a "same" guess.
         let isTie = drawn.value == current.value
@@ -1403,6 +1385,7 @@ public final class GameEngine {
         guard let run, !run.pendingActions.isEmpty else { return }
         let a = run.pendingActions.removeFirst()
         fireContext = "\(a.kind) offer · pile \(a.index + 1) · \(accept ? "accepted" : "declined")"
+        fireCard = board.top(a.index).map { cardName($0) }
         logBegin((a.kind == "shuffle" ? "Shuffle" : a.kind == "pillarShuffle" ? "Shuffler" : a.kind == "suitRipple" ? "Ripple" : a.kind == "pauperPurge" ? "Pauper's Diamond" : "Donate") + (accept ? " — accepted" : " — declined"))
         if accept {
             if a.kind == "pillarShuffle" {
@@ -1496,6 +1479,7 @@ public final class GameEngine {
         guard let run, !run.pendingTributes.isEmpty else { return }
         let offer = run.pendingTributes.removeFirst()
         fireContext = "\(offer.label) bury offer · pile \(offer.index + 1) · \(accept ? "accepted" : "declined")"
+        fireCard = board.top(offer.index).map { cardName($0) }
         logBegin((offer.label.isEmpty ? "Bury" : offer.label) + (accept ? " — accepted" : " — declined"))
         if accept {
             let buried = buryTribute(offer.index, offer.count, offer.label)
@@ -1588,7 +1572,10 @@ public final class GameEngine {
     /// `peekNextCount` real next draws. Read-only, never changes draw order.
     public func peekedCards() -> [LiveCard] {
         guard let run, let deck else { return [] }
-        if run.peekNextCount > 0 { return deck.peek(run.peekNextCount) }
+        // v7.29: ONE card at a time — the armed peeks spend one per draw
+        // (`guess` decrements), so X peeks show the next card X draws running,
+        // never several cards at once.
+        if run.peekNextCount > 0 { return deck.peek(1) }
         if run.kamikazeRevealLeft > 0 { return deck.peek(1) }
         return []
     }

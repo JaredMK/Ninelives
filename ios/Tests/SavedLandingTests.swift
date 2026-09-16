@@ -56,7 +56,7 @@ final class SavedLandingTests: XCTestCase {
                             deckFiller: 12)   // per = remaining ÷ `per` — needs a real deck
         e.guess(0, .higher)
         XCTAssertGreaterThan(e.run.bonusCoins, 0, "Deep Pockets pays on the saved landing")
-        XCTAssertTrue(logLines(e).contains { $0.contains("⚡ Deep Pockets [sticker]") })
+        XCTAssertTrue(logLines(e).contains { $0.contains("⚡") && $0.contains("Deep Pockets [sticker]") })
     }
 
     func testQuickBuryCarrierFiresOnASameChargeSave() {

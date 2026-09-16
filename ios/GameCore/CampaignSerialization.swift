@@ -154,7 +154,21 @@ extension CampaignState {
             guard let op = m["op"]?.asString else { return nil }
             return CardModification(op: op, from: m["from"] ?? .null, to: m["to"] ?? .null)
         }
+        c.stickers = trimToStickerCap(c.stickers, cardId: c.id)
         return c
+    }
+
+    /// v7.29 THE CAP MIGRATION: a card saved wearing more stickers than
+    /// `maxStickersPerCard` (four, under the old cap) keeps the first `cap`
+    /// and drops the rest — the array is in application order, so the tail
+    /// is the most recently added. Shared by the campaign save and the
+    /// mid-deal engine snapshot.
+    static func trimToStickerCap(_ stickers: [StickerRecord], cardId: Int, data: GameData = .shared) -> [StickerRecord] {
+        let cap = data.items.maxStickersPerCard
+        guard stickers.count > cap else { return stickers }
+        let dropped = stickers[cap...].map(\.type)
+        DebugEventLog.shared.add("save migration: card \(cardId) wore \(stickers.count) stickers — dropped \(dropped.joined(separator: ", ")) (the newest) for the cap of \(cap)")
+        return Array(stickers.prefix(cap))
     }
 
     static func encodeOffer(_ o: StoreOffer) -> JSONValue {

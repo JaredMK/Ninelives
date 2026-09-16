@@ -55,7 +55,7 @@ final class ItemFireLogTests: XCTestCase {
         let paid = Int(Double(e.deck.remaining()) / per)   // one instance
         let lines = logLines(e)
         XCTAssertTrue(lines.contains {
-            $0.contains("⚡ Deep Pockets [sticker]") && $0.contains("+\(paid) coins")
+            $0.contains("⚡") && $0.contains("Deep Pockets [sticker]") && $0.contains("+\(paid) coins")
                 && $0.contains("↩") && $0.contains("pile 1") && $0.contains("higher")
         }, "the fire line must name the item, its effect and the trigger — got:\n\(lines.joined(separator: "\n"))")
     }
@@ -67,7 +67,7 @@ final class ItemFireLogTests: XCTestCase {
         let e = engine(bases: [shuffle.id, nil, nil])
         XCTAssertNotNil(e.baseActivate(col: 0))
         XCTAssertTrue(logLines(e).contains {
-            $0.contains("⚡ \(shuffle.label) [base]") && $0.contains("↩ \(shuffle.label) activated · column 1")
+            $0.contains("⚡") && $0.contains("\(shuffle.label) [base]") && $0.contains("↩ \(shuffle.label) activated · column 1")
         }, "the base fire must log with its activation context")
     }
 
@@ -80,7 +80,7 @@ final class ItemFireLogTests: XCTestCase {
         e.debug.setNextCard(7)
         e.guess(0, .same)   // a correct Same fires the equipped power
         XCTAssertTrue(logLines(e).contains {
-            $0.contains("⚡ \(power.label) [samePower]") && $0.contains("shuffled")
+            $0.contains("⚡") && $0.contains("\(power.label) [samePower]") && $0.contains("shuffled")
         }, "the same-power fire must log — got:\n\(logLines(e).joined(separator: "\n"))")
     }
 
@@ -90,7 +90,7 @@ final class ItemFireLogTests: XCTestCase {
         e.sameCharge = true
         landCarrier(e, sticker: "drainShield")
         XCTAssertFalse(e.sameCharge, "Shield Drain empties the banked charge")
-        XCTAssertTrue(logLines(e).contains { $0.contains("⚡ Shield Drain [sticker]") },
+        XCTAssertTrue(logLines(e).contains { $0.contains("⚡") && $0.contains("Shield Drain [sticker]") },
                       "the curse fire must log — got:\n\(logLines(e).joined(separator: "\n"))")
     }
 
@@ -101,7 +101,7 @@ final class ItemFireLogTests: XCTestCase {
         let e = engine()
         landCarrier(e, sticker: "deepPockets")
         DebugEventLog.shared.drainEngine(e.run)
-        XCTAssertTrue(DebugEventLog.shared.lines.contains { $0.contains("⚡ Deep Pockets [sticker]") },
+        XCTAssertTrue(DebugEventLog.shared.lines.contains { $0.contains("⚡") && $0.contains("Deep Pockets [sticker]") },
                       "the drained event log must carry the fire line")
     }
 

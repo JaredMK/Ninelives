@@ -72,39 +72,9 @@ final class V723BatchTests: XCTestCase {
 
     // MARK: - 7/8. The Commons pair
 
-    /// The deal-start commons override mutates the deal's LiveCards — so the
-    /// harness's forced-layout rebuild (post-startRun copies) can't see it:
-    /// build the engine directly and find the carrier wherever the deal put it.
-    private func commonsEngine(_ specs: [CardSpec]) -> GameEngine {
-        let e = GameEngine(deckSpecs: specs, pileCount: 3, runConfig: RunConfig(cols: [1, 1, 1]))
-        e.start(seedOverride: 7)
-        e.startRun(pillars: [nil, nil, nil], bases: [nil, nil, nil], samePower: .some(nil))
-        return e
-    }
-    private func cardAnywhere(_ e: GameEngine, _ id: Int) -> LiveCard? {
-        e.deck.peekAll().first { $0.id == id } ?? e.board.piles.flatMap(\.cards).first { $0.id == id }
-    }
-
-    func testCommonsPairReEvaluatesEachDeal() {
-        // 9s are most-held, ♠ the most common suit: the carriers take both at
-        // deal start (the override is deal-local, re-read per deal).
-        let specs = [IV.spec(1, 9), IV.spec(2, 9), IV.spec(3, 5),
-                     IV.spec(50, 2, "♥", ["becomeCommonRank"]),
-                     IV.spec(51, 3, "♦", ["becomeCommonSuit"]),
-                     IV.spec(52, 9), IV.spec(53, 9), IV.spec(54, 9)]
-        let e = commonsEngine(specs)
-        XCTAssertEqual(cardAnywhere(e, 50)?.value, 9,
-                       "deal start: the card became the most-held rank")
-        XCTAssertEqual(cardAnywhere(e, 51)?.suit, "♠",
-                       "…and the suit carrier took the most common suit")
-        // And a FRESH deal over a different composition re-reads: no 9s, a 5
-        // majority → the next deal's carrier takes 5.
-        let specs2 = [IV.spec(1, 5), IV.spec(2, 5), IV.spec(3, 5),
-                      IV.spec(50, 2, "♥", ["becomeCommonRank"]), IV.spec(52, 7), IV.spec(53, 8)]
-        let e2 = commonsEngine(specs2)
-        XCTAssertEqual(cardAnywhere(e2, 50)?.value, 5,
-                       "a new deal re-reads the full deck from scratch")
-    }
+    // v7.29: the pair no longer fires at deal start — a carrier re-reads the
+    // deck the moment the deck CHANGES (CampaignState's deck-change hook).
+    // The campaign-level coverage lives in V729BatchTests.
 
     // MARK: - 10-14. The five bases
 

@@ -43,8 +43,8 @@ final class V716KeywordTests: XCTestCase {
 
     func testItemDefCarriesPlainAndMarkup() {
         let t = data.stickerTypes.get("tieSafe")!
-        XCTAssertEqual(t.descriptionMarkup, "[[match|Rank match]] → [[safe]]\n[[cursable]]")
-        XCTAssertEqual(t.description, "Rank match → Safe\nCursable")
+        XCTAssertEqual(t.descriptionMarkup, "[[match|Rank match]] → [[safe]]. [[cursable]]")
+        XCTAssertEqual(t.description, "Rank match → Safe. Cursable")
         for def in everyItem {
             XCTAssertFalse(def.description.contains("[["), "\(def.id): the plain description never leaks markup")
             for id in Keywords.ids(in: def.descriptionMarkup) {
@@ -57,9 +57,9 @@ final class V716KeywordTests: XCTestCase {
         let flagged = data.stickerTypes.all().filter { $0.raw["killCurse"]?.asBool == true }
         XCTAssertGreaterThanOrEqual(flagged.count, 14)
         for def in flagged {
-            let rows = def.descriptionMarkup.components(separatedBy: "\n")
-            XCTAssertEqual(rows.count, 2, "\(def.id): exactly two rows")
-            XCTAssertEqual(rows.last, "[[cursable]]", "\(def.id): the second row is the bare keyword")
+            // v7.29: ONE row — Cursable rides the effect sentence after a period.
+            XCTAssertFalse(def.descriptionMarkup.contains("\n"), "\(def.id): one row, no Cursable line of its own")
+            XCTAssertTrue(def.descriptionMarkup.hasSuffix(". [[cursable]]"), "\(def.id): \(def.descriptionMarkup)")
             XCTAssertFalse(def.description.contains("becomes a curse"), "\(def.id): the old prose is gone")
         }
         XCTAssertFalse(everyItem.contains { $0.descriptionMarkup.contains("kills its pile → this becomes a curse") })

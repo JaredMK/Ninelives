@@ -143,7 +143,24 @@ public final class DealController {
         if case .zen(let p, _) = mode { plan = p }
         scene.controller = self
         scene.reduceMotion = reduceMotion
+        // v7.29 THE DECK-CHANGE HOOK: any campaign deck write while a deal is
+        // live (a Commons carrier re-reading its rank/suit, an inventory
+        // sticker, a purge from the tray…) re-syncs the board's faces and the
+        // histogram. Coalesced onto the next main-queue turn: the write may
+        // land mid-engine-action (an event handler's durable write), and the
+        // refresh must read the engine only once it is at rest.
+        campaign.onDeckChanged = { [weak self] in
+            guard let self, !self.deckRefreshPending else { return }
+            self.deckRefreshPending = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.deckRefreshPending = false
+                guard let e = self.engine, e.board != nil, !self.isOver else { return }
+                self.noteDeckCompositionChanged()
+            }
+        }
     }
+    private var deckRefreshPending = false
 
     private var isZen: Bool { if case .zen = mode { return true }; return false }
     private var isCampaign: Bool { if case .campaign = mode { return true }; return false }
@@ -237,9 +254,20 @@ public final class DealController {
         let specs = Dictionary(uniqueKeysWithValues: campaign.getRunDeck().map { ($0.id, $0) })
         let liveCards = engine.deck.peekAll() + engine.board.piles.flatMap(\.cards)
         for card in liveCards {
-            guard let spec = specs[card.id], !card.joker, spec.suit != card.suit else { continue }
-            card.suit = spec.suit
-            card.red = DeckManager.suits.first { $0.symbol == spec.suit }?.red ?? card.red
+            guard let spec = specs[card.id], !card.joker else { continue }
+            if spec.suit != card.suit {
+                card.suit = spec.suit
+                card.red = DeckManager.suits.first { $0.symbol == spec.suit }?.red ?? card.red
+            }
+            // v7.29 COMMON TOUCH: a rank carrier's campaign rank moved under
+            // the deal (the deck changed) — the live face follows. Only the
+            // carriers: any other card's live value may hold a deal-local
+            // projection (an in-deal rank sticker) the campaign never sees.
+            if spec.currentRank != card.value, !card.blank,
+               card.stickers.contains(where: { GameData.shared.stickerTypes.get($0.type)?.behavior == "becomeCommonRank" }) {
+                card.value = spec.currentRank
+                card.label = DeckManager.ranks.first { $0.value == spec.currentRank }?.label ?? card.label
+            }
         }
         // The band's GHOST totals: the whole run deck on a subset deal, the
         // deal's own cards otherwise. v7.14: the COUNTS themselves — the
@@ -312,10 +340,12 @@ public final class DealController {
         engine.on { [weak self] in self?.handle($0) }
         engine.telemetry = { [weak self] klass, id, label, values, detail in
             TelemetryCore.shared.recordItemFire(klass: klass, id: id, label: label, values: values)
-            // EVENT FEED (v7.01, debug-toggleable): the same recT entry, one
-            // more sink; the async flush coalesces a landing's burst. v7.22:
-            // `detail` names the involved card on the card-centric lines.
-            EventFeedLog.shared.post(klass: klass, id: id, label: label, values: values, detail: detail)
+        }
+        // EVENT FEED (v7.01, debug-toggleable): the recT entry's own sink; the
+        // async flush coalesces a landing's burst. v7.29: `actor` is the card
+        // whose landing triggered it — every line leads with it.
+        engine.feed = { [weak self] klass, id, label, values, detail, actor in
+            EventFeedLog.shared.post(klass: klass, id: id, label: label, values: values, detail: detail, actor: actor)
             self?.scheduleFeedFlush()
         }
         engine.purseCoinsProvider = { [campaign] in campaign.getCoins() }
@@ -405,10 +435,12 @@ public final class DealController {
         // base_fired and conditional_outcome all derive from this line.
         engine.telemetry = { [weak self] klass, id, label, values, detail in
             TelemetryCore.shared.recordItemFire(klass: klass, id: id, label: label, values: values)
-            // EVENT FEED (v7.01, debug-toggleable): the same recT entry, one
-            // more sink; the async flush coalesces a landing's burst. v7.22:
-            // `detail` names the involved card on the card-centric lines.
-            EventFeedLog.shared.post(klass: klass, id: id, label: label, values: values, detail: detail)
+        }
+        // EVENT FEED (v7.01, debug-toggleable): the recT entry's own sink; the
+        // async flush coalesces a landing's burst. v7.29: `actor` is the card
+        // whose landing triggered it — every line leads with it.
+        engine.feed = { [weak self] klass, id, label, values, detail, actor in
+            EventFeedLog.shared.post(klass: klass, id: id, label: label, values: values, detail: detail, actor: actor)
             self?.scheduleFeedFlush()
         }
         // PAUPER family (v6.76): the engine reads the LIVE campaign purse through

@@ -343,35 +343,37 @@ final class V725BatchTests: XCTestCase {
             XCTAssertTrue(Keywords.ids(in: def.descriptionMarkup).contains("cursable"))
         }
         XCTAssertEqual(Keywords.plain(data.stickerTypes.get("becomeCommonSuit")!.descriptionMarkup),
-                       "This card becomes your most common suit. Updates each deal.\nCursable")
-        // ♦ is the most common suit, 9 the most-held rank.
-        let specs = [IV.spec(1, 9, "♦"), IV.spec(2, 9, "♦"), IV.spec(3, 5, "♦"), IV.spec(4, 4, "♦"),
-                     IV.spec(50, 2, "♠", ["becomeCommonRank"]),
-                     IV.spec(51, 3, "♣", ["becomeCommonSuit"]),
-                     IV.spec(52, 9, "♠"), IV.spec(53, 9, "♣"), IV.spec(54, 8, "♥")]
-        let e = GameEngine(deckSpecs: specs, pileCount: 3, runConfig: RunConfig(cols: [1, 1, 1]))
-        e.start(seedOverride: 7)
-        e.startRun(pillars: [nil, nil, nil], bases: [nil, nil, nil], samePower: .some(nil))
-        func card(_ id: Int) -> LiveCard? {
-            e.deck.peekAll().first { $0.id == id } ?? e.board.piles.flatMap(\.cards).first { $0.id == id }
-        }
-        // The card RENDERS as the pick: label + value / suit + colour all move.
-        let rankCard = card(50)!
-        XCTAssertEqual(rankCard.value, 9)
-        XCTAssertEqual(rankCard.label, "9", "the live label is what the face draws")
-        let suitCard = card(51)!
-        XCTAssertEqual(suitCard.suit, "♦")
-        XCTAssertTrue(suitCard.red, "…and it reads as a red card")
-        // The logbook AND the on-board feed name the pick.
-        let titles = e.run.log.map(\.title)
-        XCTAssertTrue(titles.contains("Common Touch fired. Rank is 9"), "\(titles)")
-        XCTAssertTrue(titles.contains("Common Thread fired. Suit is ♦"), "\(titles)")
-        XCTAssertEqual(EventFeed.message(klass: "sticker", id: "becomeCommonRank", label: "Common Touch",
-                                         values: ["fires": 1, "commonRank": 9], detail: "9"),
-                       "Common Touch fired. Rank is 9")
-        XCTAssertEqual(EventFeed.message(klass: "sticker", id: "becomeCommonSuit", label: "Common Thread",
-                                         values: ["fires": 1, "commonSuit": 1], detail: "♦"),
-                       "Common Thread fired. Suit is ♦")
+                       "This card becomes your most common suit. Updates whenever your deck changes. Cursable")
+        // v7.29: the pick is written on the CAMPAIGN card the moment the deck
+        // changes, and the dealt card renders as it (DeckManager.toCard reads
+        // currentRank / suit). The start deck is a seeded subset of the 52,
+        // so the carriers and the target are chosen off the census.
+        let c = CampaignState(store: MemoryStore())
+        c.setDeck("pink"); c.setTier("regular"); c.setSeedOverride(7); c.reset()
+        let census = c.commonsCensus()
+        let deck = c.getRunDeck().filter { !$0.joker && !$0.blank }
+        let rankCarrier = deck.first { $0.currentRank != census.rank }!.id
+        let suitCarrier = deck.first { $0.suit != census.suit && $0.id != rankCarrier }!.id
+        DebugEventLog.shared.clear()
+        defer { DebugEventLog.shared.clear() }
+        XCTAssertTrue(c.applyStickerDirect(rankCarrier, "becomeCommonRank"))
+        XCTAssertTrue(c.applyStickerDirect(suitCarrier, "becomeCommonSuit"))
+        XCTAssertEqual(c.findById(rankCarrier)!.currentRank, census.rank, "the most-held rank, at once")
+        XCTAssertEqual(c.findById(suitCarrier)!.suit, census.suit, "the most common suit, at once")
+        // Six copies of one card (the Copier): its rank is now most-held.
+        let target = deck.first { $0.currentRank != c.commonsCensus().rank && $0.id != rankCarrier && $0.id != suitCarrier }!
+        for _ in 0..<6 { XCTAssertNotNil(c.copyDeckCard(target.id)) }
+        let rankCard = DeckManager.toCard(c.findById(rankCarrier)!, data: data)
+        XCTAssertEqual(rankCard.value, target.currentRank)
+        XCTAssertEqual(rankCard.label, DeckManager.ranks.first { $0.value == target.currentRank }!.label,
+                       "the live label is what the face draws")
+        let suitCard = DeckManager.toCard(c.findById(suitCarrier)!, data: data)
+        XCTAssertEqual(suitCard.suit, c.commonsCensus().suit)
+        XCTAssertEqual(suitCard.red, suitCard.suit == "♥" || suitCard.suit == "♦", "…and its colour follows")
+        // The debug logbook names the rewrite.
+        XCTAssertTrue(DebugEventLog.shared.lines.contains { $0.contains("Common Touch:") && $0.contains("(most-held)") },
+                      "\(DebugEventLog.shared.lines)")
+        XCTAssertTrue(DebugEventLog.shared.lines.contains { $0.contains("Common Thread:") && $0.contains("(most common)") })
     }
 
     func testCommonsConvertToACurseWhenTheirCarrierKillsThePile() {
@@ -392,7 +394,7 @@ final class V725BatchTests: XCTestCase {
 
     func testRevealKeywordAndRevealerCopy() {
         let def = data.stickerTypes.get("revealer")!
-        XCTAssertEqual(Keywords.plain(def.descriptionMarkup), "When this card lands → Reveal\nCursable")
+        XCTAssertEqual(Keywords.plain(def.descriptionMarkup), "When this card lands → Reveal. Cursable")
         XCTAssertEqual(def.raw["killCurse"]?.asBool, true)
         XCTAssertEqual(Keywords.entry("reveal")?.definition,
                        "Show 3 cards from the draw pile. One is the next card, the other two are random")

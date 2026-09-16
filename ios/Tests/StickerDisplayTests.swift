@@ -56,8 +56,9 @@ final class StickerDisplayTests: XCTestCase {
 
     // MARK: - Data ceiling
 
-    func testMaxStickersPerCardIsFour() {
-        XCTAssertEqual(data.items.maxStickersPerCard, 4,
+    func testMaxStickersPerCardIsThree() {
+        // v7.29: three (was four) — the display paths size their fans to it.
+        XCTAssertEqual(data.items.maxStickersPerCard, 3,
                        "items.js maxStickersPerCard — the display paths size their fans to it")
     }
 
@@ -264,7 +265,7 @@ final class StickerDisplayTests: XCTestCase {
     func testMaxStickersReasonFiresExactlyAtTheCap() {
         guard let plain = plainSticker else { return XCTFail("need an unrestricted sticker") }
         let cap = data.items.maxStickersPerCard
-        XCTAssertEqual(cap, 4)
+        XCTAssertEqual(cap, 3, "v7.29: three")
         // Fill the card with cap DISTINCT other stickers (duplicates are
         // banned, so the full-card case in the wild is always distinct types).
         let others = data.items.stickers.filter { $0.id != plain.id }.prefix(cap)
@@ -274,7 +275,7 @@ final class StickerDisplayTests: XCTestCase {
         XCTAssertNil(reason(card, plain), "one slot left — still eligible")
         card.stickers.append(StickerRecord(type: others.last!.id))
         XCTAssertEqual(reason(card, plain), .maxStickers(cap))
-        XCTAssertEqual(reason(card, plain)?.message, "Card has max (4) stickers")
+        XCTAssertEqual(reason(card, plain)?.message, "Card has max (\(cap)) stickers")
     }
 
     func testWrongSuitReasonFiresExactlyOffSuit() {

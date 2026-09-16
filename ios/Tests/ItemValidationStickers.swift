@@ -25,6 +25,16 @@ enum IVStickers {
     static func cardAnywhere(_ e: GameEngine, _ id: Int) -> LiveCard? {
         e.deck.peekAll().first { $0.id == id } ?? e.board.piles.flatMap(\.cards).first { $0.id == id }
     }
+    /// v7.29: the Commons pair rewrite their carrier on the CAMPAIGN card
+    /// when the deck changes (the deck-change hook), never at deal start —
+    /// so a deal's specs are what the campaign hands over. Run the specs
+    /// through a campaign so the hook has fired, then deal them.
+    static func commonsDealt(_ specs: [CardSpec]) -> [CardSpec] {
+        let c = CampaignState(store: MemoryStore())
+        c.baseDeck = specs
+        c.ownedIds = specs.map(\.id)
+        return c.ownedIds.compactMap { id in c.baseDeck.first { $0.id == id } }
+    }
 
     static func landingFamily(_ def: ItemDef, onTop: Bool = false,
                               topRank: Int = 5, drawnRank: Int = 9,
@@ -516,20 +526,21 @@ enum IVStickers {
                    killConverts(def)]
 
         case "becomeCommonRank":
-            // COMMON TOUCH (v7.23): at DEAL START the carrier takes the full
-            // deck's most-held rank — a deal-local override, re-read per deal.
+            // COMMON TOUCH (v7.23; v7.29: the deck-change hook) — the carrier
+            // IS the deck's most-held rank, rewritten on the campaign card the
+            // moment the deck changes; the deal receives it already rewritten.
             return [
-                IV.Scenario("trigger-dealStartTakesMostHeld", allowed: [.deck, .board],
-                    build: { dealStartEngine([IV.spec(1, 9), IV.spec(2, 9), IV.spec(3, 5),
-                                              IV.spec(50, 2, "♥", [def.id]), IV.spec(51, 9), IV.spec(52, 9)]) },
-                    fire: { _ in },   // the override already happened at startRun
+                IV.Scenario("trigger-dealtAsTheMostHeldRank", allowed: [.deck, .board],
+                    build: { dealStartEngine(commonsDealt([IV.spec(1, 9), IV.spec(2, 9), IV.spec(3, 5),
+                                              IV.spec(50, 2, "♥", [def.id]), IV.spec(51, 9), IV.spec(52, 9)])) },
+                    fire: { _ in },   // the rewrite already happened on the campaign card
                     expect: { e, _, c in
                         XCTAssertEqual(cardAnywhere(e, 50)?.value, 9,
-                                       "\(c): the carrier took the most-held rank at deal start")
+                                       "\(c): the carrier is dealt as the most-held rank")
                     }),
                 IV.Scenario("edge-tiesGoLowest", allowed: [.deck, .board],
-                    build: { dealStartEngine([IV.spec(1, 9), IV.spec(2, 7), IV.spec(3, 5),
-                                              IV.spec(50, 2, "♥", [def.id]), IV.spec(51, 9), IV.spec(52, 7)]) },
+                    build: { dealStartEngine(commonsDealt([IV.spec(1, 9), IV.spec(2, 7), IV.spec(3, 5),
+                                              IV.spec(50, 2, "♥", [def.id]), IV.spec(51, 9), IV.spec(52, 7)])) },
                     fire: { _ in },
                     expect: { e, _, c in
                         // 9s and 7s tie at 2 each → the lowest wins.
@@ -551,19 +562,19 @@ enum IVStickers {
             ]
 
         case "becomeCommonSuit":
-            // COMMON THREAD (v7.23): the suit twin — most common suit at deal start.
+            // COMMON THREAD (v7.23; v7.29: the deck-change hook) — the suit twin.
             return [
-                IV.Scenario("trigger-dealStartTakesMostCommonSuit", allowed: [.deck, .board],
-                    build: { dealStartEngine([IV.spec(1, 5, "♠"), IV.spec(2, 6, "♠"), IV.spec(3, 7, "♥"),
-                                              IV.spec(50, 2, "♥", [def.id]), IV.spec(51, 9, "♠"), IV.spec(52, 10, "♦")]) },
+                IV.Scenario("trigger-dealtAsTheMostCommonSuit", allowed: [.deck, .board],
+                    build: { dealStartEngine(commonsDealt([IV.spec(1, 5, "♠"), IV.spec(2, 6, "♠"), IV.spec(3, 7, "♥"),
+                                              IV.spec(50, 2, "♥", [def.id]), IV.spec(51, 9, "♠"), IV.spec(52, 10, "♦")])) },
                     fire: { _ in },
                     expect: { e, _, c in
                         XCTAssertEqual(cardAnywhere(e, 50)?.suit, "♠",
-                                       "\(c): the carrier took the most common suit at deal start")
+                                       "\(c): the carrier is dealt as the most common suit")
                     }),
                 IV.Scenario("edge-tiesGoCanonical", allowed: [.deck, .board],
-                    build: { dealStartEngine([IV.spec(1, 5, "♥"), IV.spec(2, 6, "♦"), IV.spec(3, 7, "♣"),
-                                              IV.spec(50, 2, "♠", [def.id]), IV.spec(51, 9, "♥"), IV.spec(52, 10, "♦")]) },
+                    build: { dealStartEngine(commonsDealt([IV.spec(1, 5, "♥"), IV.spec(2, 6, "♦"), IV.spec(3, 7, "♣"),
+                                              IV.spec(50, 2, "♠", [def.id]), IV.spec(51, 9, "♥"), IV.spec(52, 10, "♦")])) },
                     fire: { _ in },
                     expect: { e, _, c in
                         // ♥♦ tie at 2 each (♣ has 1, the carrier's ♠ 1) → the

@@ -37,7 +37,7 @@ final class V711BatchTests: XCTestCase {
         XCTAssertEqual(res.amount, 1)
         XCTAssertEqual(e.deck.remaining(), deckBefore - 1, "only the draw left the deck — the purge is on the board")
         XCTAssertEqual(EventFeed.message(klass: "samePower", id: "linkPurge", label: "Long Odds", values: ["purged": 1]),
-                       "Card purged by Long Odds")
+                       "card purged (Long Odds)")
     }
 
     func testEdgeATwoCardPileSurvivesAsTheLandedCardAlone() {

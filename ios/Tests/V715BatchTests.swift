@@ -148,7 +148,7 @@ final class V715BatchTests: XCTestCase {
         e.guess(0, .lower)        // 2♣ on 9♠: correct → the scarce ♣ buries 1
         XCTAssertEqual(e.board.piles[0].cards.count, 3)
         XCTAssertEqual(EventFeed.message(klass: "pillar", id: "suitShield", label: "Scarce Suit", values: ["buried": 1]),
-                       "Buried 1 by Scarce Suit")
+                       "buried 1 (Scarce Suit)")
         // No longer a shield: a wrong scarce-suit landing dies.
         let wrong = IV.engine(tops: [spec(1, 9, "♠"), spec(2, 6, "♠"), spec(3, 7, "♥")],
                               deckOrder: [spec(50, 2, "♣"), spec(51, 9, "♦"), spec(52, 9, "♦")],

@@ -100,6 +100,10 @@ public enum Layer {
     public static let web: CGFloat       = 10
     public static let board: CGFloat     = 20
     public static let card: CGFloat      = 30
+    /// v7.29: the Odds Assist glow — card + 7, ABOVE everything a pile draws
+    /// on its face (chips at card+1…+3, plaque +2, ring +4, tell +5, tag +6),
+    /// so no sticker can ever sit on top of it.
+    public static let assist: CGFloat    = 37
     public static let chrome: CGFloat    = 60
     public static let float: CGFloat     = 80    // +N cues, swipe label
     public static let overlay: CGFloat   = 100   // pile fan, help popup

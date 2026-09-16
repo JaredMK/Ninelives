@@ -201,6 +201,8 @@ extension GameEngine {
                                       convertedFrom: i < froms.count && !froms[i].isEmpty ? froms[i] : nil)
                     }
                 }
+                // v7.29: the cap migration applies mid-deal too (newest dropped).
+                spec.stickers = CampaignState.trimToStickerCap(spec.stickers, cardId: spec.id, data: data)
             }
             let live = DeckManager.toCard(spec, data: data)
             live.compoundHits = Int(d["ch"]?.asNumber ?? 0)

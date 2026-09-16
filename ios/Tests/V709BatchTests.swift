@@ -150,8 +150,8 @@ final class V709BatchTests: XCTestCase {
         guard let scarce = captured.first(where: { $0.id == "suitShield" }) else { return XCTFail("no Scarce Suit recT") }
         let line = EventFeed.message(klass: "pillar", id: scarce.id, label: scarce.label, values: scarce.values)
         XCTAssertNotNil(line)
-        XCTAssertTrue(line!.hasPrefix("Scarce Suit buries for "), "states the outcome — got \(line!)")
-        XCTAssertTrue(line!.hasSuffix(" this deal"))
+        XCTAssertTrue(line!.hasPrefix("buries for "), "states the outcome — got \(line!)")
+        XCTAssertTrue(line!.hasSuffix(" this deal (Scarce Suit)"), "v7.29: the item closes the line")
         XCTAssertFalse(line!.contains("fired"))
         for s in ["♥", "♣"] { XCTAssertTrue(line!.contains(s), "names \(s)") }
         // Solo Shield (v7.15): nothing to announce at Start Run — it reads
@@ -165,7 +165,7 @@ final class V709BatchTests: XCTestCase {
         r.startRun(pillars: ["rankShield", nil, nil], bases: [nil, nil, nil], samePower: nil)
         XCTAssertNil(caught.first { $0.id == "rankShield" }, "no deal-start recT any more")
         XCTAssertEqual(EventFeed.message(klass: "pillar", id: "rankShield", label: "Solo Shield", values: ["saves": 1]),
-                       "Pile saved by Solo Shield")
+                       "pile saved (Solo Shield)")
     }
 
     func testNoEngineRecTFallsThroughToTheBareFireLine() {

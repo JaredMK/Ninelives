@@ -58,10 +58,14 @@ public struct ItemDef: Equatable, Sendable {
     /// rank — never come PRE-ATTACHED on an acquired card (store card slot,
     /// bought card packs, sealed map packs): they exist only as standalone
     /// stickers the player places. Wild Suit stays grantable on cards — it
-    /// widens identity rather than rewriting it.
+    /// widens identity rather than rewriting it. v7.29: the Commons pair
+    /// joined — a carrier's rank / suit is now rewritten DURABLY the moment
+    /// it joins the deck, so a map card wearing one would never be the card
+    /// the map showed.
     public var mutatesCardIdentity: Bool {
         kind == "rank"
-            || ["changeSuitTo", "changeSuitRandom", "randomFixedValue"].contains(behavior ?? "")
+            || ["changeSuitTo", "changeSuitRandom", "randomFixedValue",
+                "becomeCommonRank", "becomeCommonSuit"].contains(behavior ?? "")
     }
     /// The shared curse roll's weight (cursed stickers only; > 0 required).
     public let curseWeight: Double

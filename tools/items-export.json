@@ -1,6 +1,6 @@
 {
- "version": "v7.27",
- "generatedAt": "2026-09-16 12:00",
+ "version": "v7.29",
+ "generatedAt": "2026-09-16 16:47",
  "rows": [
   {
    "cls": "Stickers",
@@ -251,7 +251,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Rank match → Safe\nCursable",
+   "description": "Rank match → Safe. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -274,7 +274,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Suit match → Safe\nCursable",
+   "description": "Suit match → Safe. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -320,7 +320,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "+1 coin\nCursable",
+   "description": "+1 coin. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -366,7 +366,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Suit match → +2 pile size to every matching pile, this one included\nCursable",
+   "description": "Suit match → +2 pile size to every matching pile, this one included. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -412,7 +412,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Make all pile sizes equal\nCursable",
+   "description": "Make all pile sizes equal. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -435,7 +435,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Bury 1 under this pile\nCursable",
+   "description": "Bury 1 under this pile. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -458,7 +458,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Peek the next X cards — X = piles with a rank match\nCursable",
+   "description": "Peek the next card, one draw at a time, X times — X = piles with a rank match. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -504,7 +504,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When this card lands → Reveal\nCursable",
+   "description": "When this card lands → Reveal. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -527,7 +527,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "This card becomes your most-held rank. Updates each deal.\nCursable",
+   "description": "This card becomes your most-held rank. Updates whenever your deck changes. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -550,7 +550,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "This card becomes your most common suit. Updates each deal.\nCursable",
+   "description": "This card becomes your most common suit. Updates whenever your deck changes. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -619,7 +619,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Bury X, X = times this card has landed correctly\nCursable",
+   "description": "Bury X, X = times this card has landed correctly. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -642,7 +642,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "+X coins, X = times this card has landed correctly\nCursable",
+   "description": "+X coins, X = times this card has landed correctly. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -665,7 +665,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If in column with no Pillar → Peek\nCursable",
+   "description": "If in column with no Pillar → Peek. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -688,7 +688,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If in column with no Base → Peek\nCursable",
+   "description": "If in column with no Base → Peek. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -711,7 +711,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Optionally shuffle every pile with a suit match\nCursable",
+   "description": "Optionally shuffle every pile with a suit match. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -734,7 +734,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "This card shows a Tell\nCursable",
+   "description": "This card shows a Tell. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -757,7 +757,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Charge Same Shield\nCursable",
+   "description": "Charge Same Shield. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -780,7 +780,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Fire Same-Power\nCursable",
+   "description": "Fire Same-Power. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -895,7 +895,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "At deal end → +2 coins per pile in this column with a ♥",
+   "description": "At deal end → +4 coins per pile in this column with a ♥",
    "flags": "",
    "flagNotes": ""
   },
@@ -3576,7 +3576,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Safe if this card lands on a ♥, or a ♥ lands on this card\nCursable",
+   "description": "Safe if this card lands on a ♥, or a ♥ lands on this card. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -3599,7 +3599,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Safe if this card lands on a ♦, or a ♦ lands on this card\nCursable",
+   "description": "Safe if this card lands on a ♦, or a ♦ lands on this card. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -3622,7 +3622,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Safe if this card lands on a ♣, or a ♣ lands on this card\nCursable",
+   "description": "Safe if this card lands on a ♣, or a ♣ lands on this card. Cursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -3668,7 +3668,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "If another pile shows this suit → +2 pile size to every pile whose top matches, including this one\nCursable",
+   "description": "If another pile shows this suit → +2 pile size to every pile whose top matches, including this one. Cursable",
    "flags": "",
    "flagNotes": ""
   },

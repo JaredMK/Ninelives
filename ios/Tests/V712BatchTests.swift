@@ -62,6 +62,6 @@ final class V712BatchTests: XCTestCase {
 
     func testLongOddsFeedLineStillReads() {
         XCTAssertEqual(EventFeed.message(klass: "samePower", id: "linkPurge", label: "Long Odds", values: ["purged": 1]),
-                       "Card purged by Long Odds")
+                       "card purged (Long Odds)")
     }
 }

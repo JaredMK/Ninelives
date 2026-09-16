@@ -33,7 +33,7 @@ public final class CampaignState {
     // MARK: Run structure
     public internal(set) var phaseIndex = 0
     /// Base-deck ids in the accumulated deck (the player's DRAFT).
-    public internal(set) var ownedIds: [Int] = []
+    public internal(set) var ownedIds: [Int] = [] { didSet { deckDidChange() } }
     public internal(set) var runMap: RunMapGraph?
     /// Current node id, or nil = at the run start (below ♦ row 0).
     public internal(set) var nodePos: Int?
@@ -59,7 +59,11 @@ public final class CampaignState {
     public internal(set) var packCards: [Int: [Int]] = [:]
 
     // MARK: Deck
-    public internal(set) var baseDeck: [CardSpec] = []
+    /// v7.29 THE DECK-CHANGE HOOK: every write to the deck — a card added,
+    /// removed or rewritten, on either array — lands in `deckDidChange`
+    /// (property observers fire on element writes and `inout` passes too),
+    /// which re-evaluates the Commons carriers and pings the live deal.
+    public internal(set) var baseDeck: [CardSpec] = [] { didSet { deckDidChange() } }
     public internal(set) var nextCardId = 52
 
     // MARK: Totals
@@ -448,6 +452,75 @@ public final class CampaignState {
 
     public func findById(_ id: Int) -> CardSpec? { baseDeck.first { $0.id == id } }
     private func index(of id: Int) -> Int? { baseDeck.firstIndex { $0.id == id } }
+
+    // MARK: - v7.29 The deck-change hook
+
+    /// The live deal's listener (DealController): the deck changed under it,
+    /// re-sync the board's faces and the histogram. Set by the UI, nil in
+    /// tests and between deals.
+    public var onDeckChanged: (() -> Void)?
+    private var deckChangeDepth = 0
+
+    /// Runs after EVERY deck write (the `didSet` on baseDeck / ownedIds):
+    /// purges, grants, packs, copies, swaps, Transmute-style rewrites, the
+    /// Copier, the Old Joker's rank/suit offers, sticker application,
+    /// restore — all of them write one of the two arrays, so none can miss
+    /// it. Re-entrant writes made by the refresh itself don't recurse.
+    func deckDidChange() {
+        guard deckChangeDepth == 0 else { return }
+        deckChangeDepth += 1
+        defer { deckChangeDepth -= 1 }
+        refreshCommonsCarriers()
+        onDeckChanged?()
+    }
+
+    /// The census the Commons pair reads: the OWNED deck's ranks and suits
+    /// (jokers and blanks carry neither). Ties: the Chorus rules — the
+    /// LOWEST rank, the canonical-first suit (♠♥♦♣).
+    public func commonsCensus() -> (rank: Int?, suit: String?) {
+        let own = Set(ownedIds)
+        var rc: [Int: Int] = [:], sc: [String: Int] = [:]
+        for c in baseDeck where own.contains(c.id) && !c.joker && !c.blank {
+            rc[c.currentRank, default: 0] += 1
+            sc[c.suit, default: 0] += 1
+        }
+        let topR = rc.values.max() ?? 0
+        let rank = topR > 0 ? rc.filter { $0.value == topR }.map(\.key).min() : nil
+        let topS = sc.values.max() ?? 0
+        let suit = topS > 0 ? DeckManager.suits.map(\.symbol).first { (sc[$0] ?? 0) == topS } : nil
+        return (rank, suit)
+    }
+
+    /// THE COMMONS PAIR (becomeCommonRank / becomeCommonSuit), v7.29: a
+    /// carrier IS the deck's most-held rank / most common suit, re-read the
+    /// moment the deck changes and written straight onto the campaign card
+    /// (currentRank / suit), so every surface — the board, the picker, the
+    /// histogram — reads the new face at once. Iterates to a fixed point:
+    /// the rewrite itself shifts the census.
+    func refreshCommonsCarriers() {
+        let own = Set(ownedIds)
+        for _ in 0..<4 {
+            let census = commonsCensus()
+            var changed = false
+            for i in baseDeck.indices where own.contains(baseDeck[i].id) && !baseDeck[i].joker && !baseDeck[i].blank {
+                let behaviors = baseDeck[i].stickers.compactMap { data.stickerTypes.get($0.type)?.behavior }
+                if behaviors.contains("becomeCommonRank"), let r = census.rank, baseDeck[i].currentRank != r {
+                    let was = baseDeck[i].currentRank
+                    baseDeck[i].currentRank = r
+                    changed = true
+                    DebugEventLog.shared.add("Common Touch: \(cardName(baseDeck[i])) was rank \(rankLabel(was)) — the deck changed, now \(rankLabel(r)) (most-held)")
+                }
+                if behaviors.contains("becomeCommonSuit"), let su = census.suit, baseDeck[i].suit != su {
+                    let was = baseDeck[i].suit
+                    baseDeck[i].suit = su
+                    changed = true
+                    DebugEventLog.shared.add("Common Thread: \(cardName(baseDeck[i])) was \(was) — the deck changed, now \(su) (most common)")
+                }
+            }
+            if !changed { break }
+        }
+    }
+    private func rankLabel(_ v: Int) -> String { DeckManager.ranks.first { $0.value == v }?.label ?? "\(v)" }
     func idsOfSuit(_ suit: String) -> [Int] { baseDeck.filter { $0.suit == suit }.map(\.id) }
 
     /// Clamped: endless phases read as ♠ for every suit-flavoured display.

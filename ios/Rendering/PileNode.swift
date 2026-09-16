@@ -384,7 +384,11 @@ public final class PileNode: SKNode {
             n.anchorPoint = CGPoint(x: 0.5, y: 0.5)
             n.position = position
             if vertical { n.zRotation = .pi / 2 }
-            n.zPosition = Layer.card + 2   // on the face, under chips/text
+            // v7.29: Layer.assist — in FRONT of every chip. The old card+2 sat
+            // between the badge row's chips (card+3, +2, +1: the row at +3 with
+            // children at −idx), so the first chip covered the glow and the
+            // rest sat under it.
+            n.zPosition = Layer.assist
             return n
         }
         // Card frame in pile space: top edge y = 0, bottom y = -height,

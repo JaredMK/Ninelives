@@ -128,9 +128,13 @@ final class V722BatchTests: XCTestCase {
                           deckOrder: [spec(50, 7, "♥", ["twinSpark"]), spec(51, 2), spec(52, 3), spec(53, 4)])
         e.guess(0, .lower)
         XCTAssertEqual(e.run.peekNextCount, 2, "X = the piles with a rank match")
-        XCTAssertEqual(e.peekedCards().map(\.id), [51, 52], "the next TWO cards show")
-        e.guess(0, .higher)   // spends one
+        XCTAssertEqual(e.peekedCards().map(\.id), [51], "v7.29: ONE card at a time — the next")
+        e.guess(0, .lower)    // 2 on 7: correct; spends one peek
         XCTAssertEqual(e.run.peekNextCount, 1, "each draw spends one peek")
+        XCTAssertEqual(e.peekedCards().map(\.id), [52], "…and the remaining peek shows the NEW next card")
+        e.guess(0, .higher)   // 3 on 2: correct; the last peek is spent
+        XCTAssertEqual(e.run.peekNextCount, 0)
+        XCTAssertEqual(e.peekedCards().map(\.id), [])
     }
 
     func testTwinSparkNoMatchNoPeek() {
@@ -154,17 +158,17 @@ final class V722BatchTests: XCTestCase {
     func testFeedNamesTheInvolvedCard() {
         XCTAssertEqual(EventFeed.message(klass: "samePower", id: "linkPurge", label: "Long Odds",
                                          values: ["purged": 1], detail: "7♥"),
-                       "7♥ purged by Long Odds")
+                       "7♥ → purged (Long Odds)")
         XCTAssertEqual(EventFeed.message(klass: "pillar", id: "flypaper", label: "Flypaper",
                                          values: ["applied": 1], detail: "K♠"),
-                       "Flypaper stuck to K♠")
+                       "sticker on K♠ (Flypaper)")
         XCTAssertEqual(EventFeed.message(klass: "sticker", id: "quickBury", label: "Quick Bury",
                                          values: ["converted": 1], detail: "9♦"),
-                       "Quick Bury on 9♦ became a curse")
-        // No detail → the old generic lines (back-compat for the pinned tests).
+                       "9♦ → Quick Bury became a curse")
+        // No detail, no actor → the generic line (v7.29 grammar: action, then item).
         XCTAssertEqual(EventFeed.message(klass: "samePower", id: "linkPurge", label: "Long Odds",
                                          values: ["purged": 1]),
-                       "Card purged by Long Odds")
+                       "card purged (Long Odds)")
     }
 
     // MARK: - 1/2. Copier + Scrub

@@ -1,5 +1,5 @@
 {
-  "maxStickersPerCard": 4,
+  "maxStickersPerCard": 3,
   "store": {
     "slots": 6,
     "typeCap": 3,
@@ -295,7 +295,7 @@
       "tier": "common",
       "price": 1,
       "killCurse": true,
-      "description": "[[match|Rank match]] → [[safe]]\n[[cursable]]"
+      "description": "[[match|Rank match]] → [[safe]]. [[cursable]]"
     },
     {
       "id": "suitImmunity",
@@ -311,7 +311,7 @@
       "tier": "rare",
       "price": 3,
       "killCurse": true,
-      "description": "[[match|Suit match]] → [[safe]]\n[[cursable]]"
+      "description": "[[match|Suit match]] → [[safe]]. [[cursable]]"
     },
     {
       "id": "heartGuard",
@@ -332,7 +332,7 @@
       ],
       "tier": "uncommon",
       "price": 5,
-      "description": "[[safe|Safe]] if this card lands on a ♥, or a ♥ lands on this card\n[[cursable]]"
+      "description": "[[safe|Safe]] if this card lands on a ♥, or a ♥ lands on this card. [[cursable]]"
     },
     {
       "id": "diamondGuard",
@@ -353,7 +353,7 @@
       ],
       "tier": "uncommon",
       "price": 5,
-      "description": "[[safe|Safe]] if this card lands on a ♦, or a ♦ lands on this card\n[[cursable]]"
+      "description": "[[safe|Safe]] if this card lands on a ♦, or a ♦ lands on this card. [[cursable]]"
     },
     {
       "id": "clubGuard",
@@ -374,7 +374,7 @@
       ],
       "tier": "uncommon",
       "price": 5,
-      "description": "[[safe|Safe]] if this card lands on a ♣, or a ♣ lands on this card\n[[cursable]]"
+      "description": "[[safe|Safe]] if this card lands on a ♣, or a ♣ lands on this card. [[cursable]]"
     },
     {
       "id": "extraCoin",
@@ -402,7 +402,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "+1 coin\n[[cursable]]"
+      "description": "+1 coin. [[cursable]]"
     },
     {
       "id": "anchor",
@@ -439,7 +439,7 @@
       "tier": "uncommon",
       "price": 1,
       "killCurse": true,
-      "description": "[[match|Suit match]] → +2 pile size to every matching pile, this one included\n[[cursable]]",
+      "description": "[[match|Suit match]] → +2 pile size to every matching pile, this one included. [[cursable]]",
       "suits": [
         "♦"
       ]
@@ -460,7 +460,7 @@
       "tier": "uncommon",
       "price": 2,
       "killCurse": true,
-      "description": "If another pile shows this suit → +2 pile size to every pile whose top matches, including this one\n[[cursable]]",
+      "description": "If another pile shows this suit → +2 pile size to every pile whose top matches, including this one. [[cursable]]",
       "suits": [
         "♦"
       ]
@@ -558,7 +558,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Make all pile sizes equal\n[[cursable]]"
+      "description": "Make all pile sizes equal. [[cursable]]"
     },
     {
       "id": "quickBury",
@@ -569,7 +569,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "[[bury|Bury]] 1 under this pile\n[[cursable]]"
+      "description": "[[bury|Bury]] 1 under this pile. [[cursable]]"
     },
     {
       "id": "twinSpark",
@@ -585,7 +585,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "[[peek|Peek]] the next X cards — X = piles with a [[match|rank match]]\n[[cursable]]"
+      "description": "[[peek|Peek]] the next card, one draw at a time, X times — X = piles with a [[match|rank match]]. [[cursable]]"
     },
     {
       "id": "stickerWard",
@@ -606,7 +606,7 @@
       "tier": "uncommon",
       "price": 4,
       "killCurse": true,
-      "description": "When this card lands → [[reveal|Reveal]]\n[[cursable]]"
+      "description": "When this card lands → [[reveal|Reveal]]. [[cursable]]"
     },
     {
       "id": "becomeCommonRank",
@@ -617,7 +617,7 @@
       "tier": "uncommon",
       "price": 4,
       "killCurse": true,
-      "description": "This card becomes your [[mostHeld|most-held]] rank. Updates each deal.\n[[cursable]]"
+      "description": "This card becomes your [[mostHeld|most-held]] rank. Updates whenever your deck changes. [[cursable]]"
     },
     {
       "id": "becomeCommonSuit",
@@ -628,7 +628,7 @@
       "tier": "uncommon",
       "price": 4,
       "killCurse": true,
-      "description": "This card becomes your most common suit. Updates each deal.\n[[cursable]]"
+      "description": "This card becomes your most common suit. Updates whenever your deck changes. [[cursable]]"
     },
     {
       "id": "networkBury",
@@ -685,7 +685,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "[[bury|Bury]] X, X = times this card has landed correctly\n[[cursable]]"
+      "description": "[[bury|Bury]] X, X = times this card has landed correctly. [[cursable]]"
     },
     {
       "id": "snowballCoins",
@@ -702,7 +702,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "+X coins, X = times this card has landed correctly\n[[cursable]]"
+      "description": "+X coins, X = times this card has landed correctly. [[cursable]]"
     },
     {
       "id": "deepPockets",
@@ -738,7 +738,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "If in column with no Pillar → [[peek]]\n[[cursable]]"
+      "description": "If in column with no Pillar → [[peek]]. [[cursable]]"
     },
     {
       "id": "baseScout",
@@ -754,7 +754,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "If in column with no Base → [[peek]]\n[[cursable]]"
+      "description": "If in column with no Base → [[peek]]. [[cursable]]"
     },
     {
       "id": "suitSnob",
@@ -809,7 +809,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Optionally shuffle every pile with a [[match|suit match]]\n[[cursable]]"
+      "description": "Optionally shuffle every pile with a [[match|suit match]]. [[cursable]]"
     },
     {
       "id": "clubSnob",
@@ -918,7 +918,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "This card shows a [[tell]]\n[[cursable]]"
+      "description": "This card shows a [[tell]]. [[cursable]]"
     },
     {
       "id": "rechargeSameShield",
@@ -934,7 +934,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Charge Same Shield\n[[cursable]]"
+      "description": "Charge Same Shield. [[cursable]]"
     },
     {
       "id": "activateSamePower",
@@ -950,7 +950,7 @@
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
-      "description": "Fire Same-Power\n[[cursable]]"
+      "description": "Fire Same-Power. [[cursable]]"
     },
     {
       "id": "leech",
@@ -1263,10 +1263,10 @@
       "icon": "💚",
       "kind": "scoring",
       "effect": "heartPiles",
-      "value": 2,
+      "value": 4,
       "tier": "uncommon",
       "price": 6,
-      "description": "[[dealEnd|At deal end]] → +2 coins per pile in this column with a ♥"
+      "description": "[[dealEnd|At deal end]] → +4 coins per pile in this column with a ♥"
     },
     {
       "id": "streakBank",

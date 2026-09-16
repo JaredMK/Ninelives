@@ -51,7 +51,7 @@ final class V719BatchTests: XCTestCase {
         XCTAssertEqual(drops, 2, "no second drop — the carrier already fired this deal")
         XCTAssertEqual(e.deck.remaining(), deckBefore - 1, "only the draw left the deck")
         XCTAssertEqual(e.board.piles[0].cards.map(\.id), [51, 50], "the landing itself is normal")
-        XCTAssertTrue(logLines(e).contains { $0.contains("⚡ Trapdoor [sticker] — skipped 1") },
+        XCTAssertTrue(logLines(e).contains { $0.contains("⚡") && $0.contains("skipped 1 (Trapdoor [sticker])") },
                       "the skip is recT'd (telemetry + logbook)")
 
         // And the other carrier's second landing is inert too. (Surgery stands
@@ -66,7 +66,7 @@ final class V719BatchTests: XCTestCase {
     func testTrapdoorSkippedFeedLine() {
         XCTAssertEqual(EventFeed.message(klass: "sticker", id: "trapdoor",
                                          label: "Trapdoor", values: ["skipped": 1]),
-                       "Trapdoor already triggered this deal")
+                       "already triggered this deal (Trapdoor)")
     }
 
     func testTrapdoorFiredSetRoundTripsTheMidDealSnapshot() {
@@ -173,7 +173,7 @@ final class V719BatchTests: XCTestCase {
                           deckOrder: [spec(50, 9, "♠", ["networkCoins"]), spec(51, 2)])
         e.guess(0, .higher)
         XCTAssertEqual(e.run.bonusCoins, 1, "+1 for the other ♠ top — its own pile never counts")
-        XCTAssertTrue(logLines(e).contains { $0.contains("⚡ Network Coins [sticker] — +1 coins") },
+        XCTAssertTrue(logLines(e).contains { $0.contains("⚡") && $0.contains("+1 coins (Network Coins [sticker])") },
                       "the pay is recT'd")
     }
 

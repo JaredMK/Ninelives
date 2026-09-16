@@ -158,8 +158,12 @@ extension GameEngine {
     /// ran, so it is NOT live on this landing — it first participates when
     /// the card lands again (the deferred-activation rule). The durable
     /// campaign write rides the `.stickerConverted` event.
-    func convertStickerToCurse(_ index: Int, _ card: LiveCard, _ type: ItemDef) {
-        guard let at = card.stickers.firstIndex(where: { $0.type == type.id }) else { return }
+    /// v7.29: returns whether the sticker actually converted (a Ward keeps
+    /// it); `feedLine: false` lets a kill batch its conversions into ONE
+    /// feed line while telemetry still counts each.
+    @discardableResult
+    func convertStickerToCurse(_ index: Int, _ card: LiveCard, _ type: ItemDef, feedLine: Bool = true) -> Bool {
+        guard let at = card.stickers.firstIndex(where: { $0.type == type.id }) else { return false }
         // CURSE WARD (v6.88): a warded column never converts — the sticker
         // stays put and simply didn't fire. resolvePillarDef keeps the
         // shared rules (Ditto mirrors the ward, a Jammer blocks it).
@@ -168,7 +172,7 @@ extension GameEngine {
             firePillar(wcol, "stickerCurseWard", ward.label, 0)
             recT("pillar", ward.id, ward.label, ["warded": 1])
             logLine("\(ward.label): \(type.label) kept its place on \(cardName(card)) — no curse")
-            return
+            return false
         }
         card.stickers.remove(at: at)
         if let curse = rollStickerPathCurse(for: card) {
@@ -180,7 +184,8 @@ extension GameEngine {
             logLine("\(type.label) fizzled on \(cardName(card)) — nothing could stick")
             emit(.stickerConverted(index: index, cardId: card.id, from: type.id, to: nil))
         }
-        recT("sticker", type.id, type.label, ["converted": 1], detail: cardName(card))
+        recT("sticker", type.id, type.label, ["converted": 1], detail: cardName(card), feedLine: feedLine)
+        return true
     }
 
     /// v7.07 THE KILL→CURSE RULE — the ONE conversion trigger. When the
@@ -208,7 +213,14 @@ extension GameEngine {
             victims = victims.filter { $0.behavior == "stickerWard" }
         }
         guard !victims.isEmpty else { return }
-        for t in victims { convertStickerToCurse(index, drawn, t) }
+        var converted: [String] = []
+        for t in victims where convertStickerToCurse(index, drawn, t, feedLine: false) { converted.append(t.label) }
+        // v7.29: ONE feed line for the whole kill — "9♦ → Tell, Quick Bury
+        // became curses" — telemetry above still counted each sticker.
+        if !converted.isEmpty {
+            feed?("sticker", "converted", converted.joined(separator: ", "),
+                  ["converted": Double(converted.count)], cardName(drawn), fireCard)
+        }
         // The projected Same-Safe flag re-derives (Peeler's idiom) so a
         // converted carrier stops saving ties the moment a revive surfaces it.
         drawn.tieSafe = drawn.stickers.contains { stickerTypes.get($0.type)?.behavior == "tieSafe" }
@@ -1117,6 +1129,7 @@ extension GameEngine {
         if let fresh = board.top(targetIndex), fresh.revealNext { run.revealNextActive = true }
         run.reviveUsed![col] = true
         fireContext = "Revive · pile \(targetIndex + 1)"
+        fireCard = board.top(targetIndex).map { cardName($0) }
         logAction("Revive: pile \(targetIndex + 1) brought back with a fresh card")
         emit(.revived(col: col, index: targetIndex))
         let rdef = resolvePillarDef(col)
