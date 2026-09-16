@@ -118,9 +118,23 @@ final class ItemValidationTests: IVCase {
                     guard let i = c.storeOffer?.freeSlot else { continue }
                     XCTAssertEqual(c.priceOfMixed(i), 0, "freebie: the gifted slot displays 0")
                     while c.getCoins() > 0 { _ = c.spendCoins(1) }
-                    let kind = c.storeOffer!.slots[i]!.kind
-                    let ok = kind == "sticker" ? c.buyOfferedSticker(i)
-                        : c.buyMixedSlot(i, mysteryRng: RNG(seed: seed &+ 5000)).ok
+                    let slot = c.storeOffer!.slots[i]!
+                    let kind = slot.kind
+                    let ok: Bool
+                    if kind == "sticker" {
+                        ok = c.buyOfferedSticker(i)
+                    } else if kind == "service" {
+                        // v7.22 services buy through the card picker: the
+                        // Copier needs a source and the card its copy replaces
+                        // (v7.25), the Scrub a card wearing something.
+                        let deck = c.getRunDeck().filter { !$0.joker && !$0.blank }
+                        if slot.id == "scrub", let bi = c.baseDeck.firstIndex(where: { $0.id == deck[0].id }) {
+                            c.baseDeck[bi].stickers.append(StickerRecord(type: "quickBury"))
+                        }
+                        ok = c.buyService(slot: i, cardId: deck[0].id, replacing: deck[1].id)
+                    } else {
+                        ok = c.buyMixedSlot(i, mysteryRng: RNG(seed: seed &+ 5000)).ok
+                    }
                     XCTAssertTrue(ok, "freebie: a 0-coin purse completes the free buy (\(kind))")
                     XCTAssertEqual(c.getCoins(), 0, "freebie: charged nothing")
                     return
