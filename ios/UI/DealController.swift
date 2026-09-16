@@ -351,7 +351,10 @@ public final class DealController {
             : p.callTheSuit
             ? CallTheSuit.runConfig(cols: layout.cols, noStickers: campaign.rules().noStickers)
             : RunConfig(cols: layout.cols,
-                        sameCharge: isZen ? false : campaign.getSameCharge(),
+                        // v7.23 SAME POWER MAGNET: every deal starts with the
+                        // Same Shield charged while the pillar is equipped.
+                        sameCharge: isZen ? false
+                            : (campaign.getSameCharge() || campaign.samePowerMagnetEquipped()),
                         samePower: samePower,
                         samePowerVariant: campaign.samePowerVariant(samePower),
                         pillarRankVariants: campaign.pillarRankVariants,
@@ -2002,6 +2005,32 @@ public final class DealController {
             onBaseNotice?(engine.baseUnavailableReason(col)
                             ?? "\(def.label) can't do anything right now.",
                           Keywords.plain(liveBaseDescription(def, col: col)))
+            return
+        }
+
+        // DUPLICATOR (v7.23): TWO picks, then one engine call — nothing parks
+        // and a cancel never spends the charge. Board-wide, per the text.
+        if def.effect == "topCardDuplicate" {
+            guard let handler = onBaseTarget else { return }
+            let all = (0..<engine.board.size).filter { engine.board.isActive($0) }
+            guard all.count >= 2 else {
+                onBaseNotice?("Duplicator needs two piles standing.", Keywords.plain(liveBaseDescription(def, col: col)))
+                return
+            }
+            promptActive = true
+            handler(all, "Duplicator: tap the top card to COPY.") { [weak self] source in
+                guard let self else { return }
+                guard let source else { self.promptActive = false; return }   // cancelled — nothing spent
+                handler(all.filter { $0 != source },
+                        "Duplicator: now tap the top card the copy REPLACES.") { [weak self] dest in
+                    guard let self else { return }
+                    self.promptActive = false
+                    if let dest {
+                        _ = self.engine.baseActivate(col: col, targetIndex: source, destIndex: dest)
+                    }
+                    self.refreshAll()
+                }
+            }
             return
         }
 

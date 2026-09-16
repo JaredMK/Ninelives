@@ -182,26 +182,105 @@ extension CampaignState {
                 detail: "Purge drops from \(from) to \(to). It climbs faster now.",
                 coins: -cost)
 
-        // ── 14. THE EIGHTS ───────────────────────────────────────────────────
-        // Every Ace and 2 in the deck becomes an 8. Both edges of the deck
-        // collapse into the middle — that IS the whole offer; he pays nothing
-        // for it, so taking it is a bet on a flatter deck being easier to read.
-        case .eights(let from, let to, _):
-            let ranks = Set(from)
-            var changed: [CardSpec] = []
-            for i in baseDeck.indices where ownedIds.contains(baseDeck[i].id) {
-                guard !baseDeck[i].joker, !baseDeck[i].blank,
-                      ranks.contains(baseDeck[i].currentRank), baseDeck[i].currentRank != to
-                else { continue }
-                baseDeck[i].currentRank = to
-                changed.append(baseDeck[i])
-            }
-            guard !changed.isEmpty else { return nil }
+        // ── 14. THE NEW SUIT (v7.23) ─────────────────────────────────────────
+        // Every owned card of the rolled rank becomes the rolled suit. He pays
+        // nothing — the recoloured deck IS the offer.
+        case .rankToSuit(let rank, let suit, _):
+            let ids = getRunDeck().filter {
+                !$0.joker && !$0.blank && $0.currentRank == rank && $0.suit != suit
+            }.map(\.id)
+            let n = transmuteRankToSuit(rank, suit: suit)
+            guard n > 0 else { return nil }
             var r = OldJoker.Result(
-                key: "eights", headline: "Eights",
-                detail: "\(changed.count) card\(changed.count == 1 ? "" : "s") flattened to \(to).",
+                key: "rankToSuit", headline: "New suits",
+                detail: "\(n) card\(n == 1 ? "" : "s") turned \(suit).",
                 good: true)
-            r.cards = changed   // the flattened cards, shown in the result container
+            r.cards = ids.compactMap { findById($0) }   // post-change snapshots
+            return r
+
+        // ── 15. THE NEW FACE (v7.23) ─────────────────────────────────────────
+        // Every owned card of rank A becomes rank B (A ≠ B, rolled at offer
+        // time). The "changeRank" modification history records each one.
+        case .rankToRank(let from, let to, _):
+            let ids = ownedCardsAtRank(from).map(\.id)
+            let n = transmuteRankToRank(from, to: to)
+            guard n > 0 else { return nil }
+            var r = OldJoker.Result(
+                key: "rankToRank", headline: "New faces",
+                detail: "\(n) card\(n == 1 ? "" : "s") turned to \(to).",
+                good: true)
+            r.cards = ids.compactMap { findById($0) }
+            return r
+
+        // ── 16. MEET IN THE MIDDLE (v7.23) ───────────────────────────────────
+        // Both rolled ranks collapse onto the middle one the offer already
+        // showed. The two legs run through the same rank-to-rank chokepoint.
+        case .meetMiddle(let low, let high, let middle, _):
+            let ids = getRunDeck().filter {
+                !$0.joker && !$0.blank && ($0.currentRank == low || $0.currentRank == high)
+            }.map(\.id)
+            let n = transmuteRankToRank(low, to: middle) + transmuteRankToRank(high, to: middle)
+            guard n > 0 else { return nil }
+            var r = OldJoker.Result(
+                key: "meetMiddle", headline: "The middle",
+                detail: "\(n) card\(n == 1 ? "" : "s") met at \(middle).",
+                good: true)
+            r.cards = ids.compactMap { findById($0) }
+            return r
+
+        // ── 17. THE BLESSING AND THE CURSE (v7.23) ───────────────────────────
+        // Rank A takes one random UNCOMMON sticker per card, rank B one random
+        // curse (path "blessing", severe band mirrored out) per card. Targets
+        // are fixed BEFORE anything lands, so a mutating blessing can't move a
+        // card into or out of the cursed rank mid-resolve. A card at the
+        // sticker cap — or eligible for nothing — is SKIPPED, never replaced;
+        // an already-cursed card can take another curse (they stack).
+        case .blessingCurse(let blessed, let cursed, _, _):
+            let blessIds = blessingTakers(atRank: blessed).map(\.id)
+            let curseIds = blessingCurseTakers(atRank: cursed).map(\.id)
+            let uncommons = blessingStickerPool()
+            let curseDefs = blessingCursePool()
+            var touched: [CardSpec] = []
+            var blessN = 0, curseN = 0
+            for id in blessIds {
+                guard let i = baseDeck.firstIndex(where: { $0.id == id }) else { continue }
+                let pool = uncommons.filter { CardRules.stickerEligible(baseDeck[i], $0.id, data: data) }
+                guard !pool.isEmpty else { continue }
+                let pick = pool[rng.index(pool.count)]
+                if applyStickerToCard(&baseDeck[i], pick.id, rng: rng) {
+                    blessN += 1
+                    touched.append(baseDeck[i])
+                    if !isExhibition() { stats.bump("stickersApplied") }
+                    DebugEventLog.shared.add("blessing: \(pick.id) landed on card #\(id)")
+                }
+            }
+            for id in curseIds {
+                guard let i = baseDeck.firstIndex(where: { $0.id == id }) else { continue }
+                let pool = curseDefs.filter { CardRules.stickerEligible(baseDeck[i], $0.id, data: data) }
+                let total = pool.reduce(0.0) { $0 + $1.curseWeight }
+                guard total > 0 else { continue }
+                // One weighted draw PER card (the purge idiom) — v7.15 made
+                // the weights flat, so this is uniform; only the eligibility
+                // filter shapes it.
+                var roll = rng.next() * total
+                var pick = pool[pool.count - 1]
+                for d in pool {
+                    roll -= d.curseWeight
+                    if roll < 0 { pick = d; break }
+                }
+                if applyStickerToCard(&baseDeck[i], pick.id, rng: rng) {
+                    curseN += 1
+                    touched.append(baseDeck[i])
+                    if !isExhibition() { stats.bump("stickersApplied") }
+                    DebugEventLog.shared.add("curse: \(pick.id) landed on card #\(id)")
+                }
+            }
+            guard blessN > 0 || curseN > 0 else { return nil }
+            var r = OldJoker.Result(
+                key: "blessingCurse", headline: "Blessed and cursed",
+                detail: "\(blessN) blessed, \(curseN) cursed.",
+                good: true)
+            r.cards = touched   // the marked cards, shown in the result container
             return r
 
         // ── 15. THIRSTY ──────────────────────────────────────────────────────

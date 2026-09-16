@@ -1450,13 +1450,15 @@ public final class CampaignState {
     }
 
     /// THE KOWBOY's map node (v7.21): WHICH of his games the node plays —
-    /// PURE, seeded by (runSeed, nodeId) on his own salt, weighted by
+    /// seeded by (runSeed, nodeId) on his own salt, weighted by
     /// `mystery.kowboy.games`. Same inputs → same game, always (arrival, a
-    /// re-tap, a restore all agree).
+    /// re-tap, a restore all agree). v7.23: BLACKJACK needs a stake — at a
+    /// 0 purse it leaves the pool and another game rolls instead (the Old
+    /// Joker's eligible-only idiom; the purse is part of the node's state).
     public func rollKowboyGame(_ nodeId: Int) -> String {
         let rng = RNG(seed: mysterySeed(seed: runSeed, nodeId: nodeId, salt: kowboyGameSalt))
         let w = data.items.mystery.kowboyGames
-        let keys = MysteryConfig.kowboyKeys
+        let keys = MysteryConfig.kowboyKeys.filter { $0 != "blackjack" || coins > 0 }
         let totalRaw = keys.reduce(0.0) { $0 + (w[$1] ?? 0) }
         let total = totalRaw == 0 ? 1 : totalRaw
         var r = rng.next() * total
@@ -1521,6 +1523,18 @@ public final class CampaignState {
         let from = baseDeck[i].suit
         baseDeck[i].suit = suit
         baseDeck[i].modifications.append(CardModification(op: "changeSuit", from: .string(from), to: .string(suit)))
+        return true
+    }
+    /// The rank equivalent of `setCardSuit` (v7.23) — the "changeRank"
+    /// modification history records each one, the way "changeSuit" does.
+    @discardableResult
+    public func setCardRank(_ id: Int, to rank: Int) -> Bool {
+        guard let i = index(of: id), !baseDeck[i].joker, !baseDeck[i].blank,
+              rank >= minRank, rank <= maxRank, baseDeck[i].currentRank != rank else { return false }
+        let from = baseDeck[i].currentRank
+        baseDeck[i].currentRank = rank
+        baseDeck[i].modifications.append(CardModification(op: "changeRank", from: .number(Double(from)),
+                                                          to: .number(Double(rank))))
         return true
     }
     /// Permanently remove a card from the accumulated deck — and from the
@@ -1593,6 +1607,18 @@ public final class CampaignState {
         return n
     }
 
+    /// RANK-TO-RANK (v7.23, the Old Joker's offers): every owned card of rank
+    /// `from` becomes rank `to` — the changeRank modification history records
+    /// each one. Same shape as `transmuteRankToSuit`; `from == to` is a no-op.
+    @discardableResult
+    public func transmuteRankToRank(_ from: Int, to: Int) -> Int {
+        guard from != to else { return 0 }
+        let ids = getRunDeck().filter { !$0.joker && !$0.blank && $0.currentRank == from }.map(\.id)
+        var n = 0
+        for id in ids where setCardRank(id, to: to) { n += 1 }
+        return n
+    }
+
     // MARK: - Coins + score
 
     public func getCoins() -> Int { coins }
@@ -1655,6 +1681,12 @@ public final class CampaignState {
 
     public func getSameCharge() -> Bool { sameCharge }
     public func setSameCharge(_ v: Bool) { sameCharge = v }
+
+    /// SAME POWER MAGNET (v7.23): the deal-start charged shield and the
+    /// always-on-shelf Mystery Same-Power both read this.
+    public func samePowerMagnetEquipped() -> Bool {
+        equippedPillarDefs().contains { $0.effect == "samePowerMagnet" }
+    }
 
     // MARK: - Inventories
 
@@ -1882,10 +1914,30 @@ public final class CampaignState {
             if coins < insCost { coins = insCost }
         case "marker":
             jokerDebt = 0                            // never offered while one is open
-        case "eights":
-            // Needs at least one Ace or 2 left to flatten.
-            if eightsAffectedCount() == 0 {
-                _ = debugAddCard(suit: allSuits[0], rank: maxRank)
+        case "rankToSuit":
+            // The roll folds when EVERY card of the rolled rank already wears
+            // the rolled suit — two differently-suited cards per rank cover
+            // every possible (rank, suit) roll.
+            for rank in minRank...maxRank {
+                var suits = Set(ownedCardsAtRank(rank).map(\.suit))
+                while suits.count < 2 {
+                    let suit = allSuits.first { !suits.contains($0) } ?? allSuits[0]
+                    guard debugAddCard(suit: suit, rank: rank) != nil else { break }
+                    suits.insert(suit)
+                }
+            }
+        case "rankToRank", "meetMiddle":
+            // A rolled rank you hold none of folds — hold every rank.
+            for rank in minRank...maxRank where ownedCardsAtRank(rank).isEmpty {
+                _ = debugAddCard(suit: allSuits[0], rank: rank)
+            }
+        case "blessingCurse":
+            // Both halves must land at DIFFERENT rolled ranks — a bare card
+            // can take either mark, so one fresh card per thin rank makes
+            // every (A, B) roll build.
+            for rank in minRank...maxRank
+            where blessingTakers(atRank: rank).isEmpty || blessingCurseTakers(atRank: rank).isEmpty {
+                _ = debugAddCard(suit: allSuits[0], rank: rank)
             }
         case "ride":
             // The map decides whether this can build at all; the fare at least
@@ -2251,7 +2303,22 @@ public final class CampaignState {
                 storeOffer!.freeSlot = candidates[r.index(candidates.count)]
             }
         }
+        applySamePowerMagnet()
         return storeOffer!
+    }
+
+    /// SAME POWER MAGNET (v7.23): while the pillar is equipped the Mystery
+    /// Same-Power slot is ALWAYS on the shelf — the last rolled non-removal
+    /// slot yields to it when the roll didn't produce one. Runs on openStore
+    /// and every reroll.
+    private func applySamePowerMagnet() {
+        guard equippedPillarDefs().contains(where: { $0.effect == "samePowerMagnet" }),
+              var offer = storeOffer,
+              !offer.slots.contains(where: { $0?.kind == "samepower" }),
+              let last = offer.slots.lastIndex(where: { $0 != nil && $0!.kind != "removal" })
+        else { return }
+        offer.slots[last] = StoreSlot(kind: "samepower", id: StoreSlot.mysteryId, mystery: true)
+        storeOffer = offer
     }
     /// Is this exact item already on the board / equipped? The shelf skips it —
     /// a duplicate you have nowhere to put is a dead slot.
@@ -2354,6 +2421,7 @@ public final class CampaignState {
                 .filter { $0.element != nil && $0.element!.kind != "removal" }.map(\.offset)
             if !candidates.isEmpty { offer.freeSlot = candidates[rng.index(candidates.count)] }
         }
+        storeOffer = offer
         // A FREE refresh (the Queen's Restock) stands in for the ladder's
         // first rung: the next one prices as if the free one had been bought.
         // (Not baseCost — the ladder index derives from the cost, and two
@@ -2362,6 +2430,7 @@ public final class CampaignState {
             ? data.items.store.reroll.baseCost + step
             : offer.rerollCost + step
         storeOffer = offer
+        applySamePowerMagnet()   // v7.23: the Mystery Same-Power slot, rerolls too
         // ITEM OFFERED (v7.00): the restocked shelf counts as offered too —
         // openStore alone under-counted every rerolled slot (priced off the
         // just-assigned offer, so twists apply exactly as the shelf shows).

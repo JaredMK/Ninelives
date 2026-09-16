@@ -310,6 +310,15 @@ const NINELIVES_ITEMS = {
     // keyword).
     { id: "revealer", label: "Revealer", icon: "🎴", kind: "behavior", behavior: "revealer", tier: "uncommon", price: 4, killCurse: true,
       description: "When this card lands → [[reveal|Reveal]] 3 cards from the deck\n[[cursable]]" },
+    // THE COMMONS PAIR (v7.23): re-evaluated at each deal's start from the
+    // FULL deck — a DEAL-LOCAL override that rides over the card's own
+    // rank/suit for the deal (permanent changers still write the card; this
+    // re-reads the deck next deal). Not killCurse (no kill clause in the
+    // supplied text).
+    { id: "becomeCommonRank", label: "Common Touch", icon: "📊", kind: "behavior", behavior: "becomeCommonRank", tier: "uncommon", price: 4,
+      description: "At deal start → this card becomes your [[mostHeld|most-held]] rank" },
+    { id: "becomeCommonSuit", label: "Common Thread", icon: "🧵", kind: "behavior", behavior: "becomeCommonSuit", tier: "uncommon", price: 4,
+      description: "At deal start → this card becomes your most common suit" },
     // THE NETWORK PAIR (v7.19): the multi-pile twins of Quick Bury / Bonus
     // Coin — they hit EVERY pile whose top matches the carrier's suit.
     // Deliberately NOT killCurse (the supplied texts carry no cursable row).
@@ -431,7 +440,7 @@ const NINELIVES_ITEMS = {
     { id: "malfunction", label: "Malfunction", icon: "💥", kind: "behavior", behavior: "malfunction", chance: 0.1, tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
       description: "[[curse|Cursed]]. 10% chance to kill the pile even on a correct guess" },
     // ---- severe: item destruction. NEVER from Purge or Duplicate -----------
-    { id: "saboteur",   label: "Saboteur",    icon: "🧨", kind: "behavior", behavior: "saboteur", chance: 0.1, tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["purge", "duplicate", "sticker"],
+    { id: "saboteur",   label: "Saboteur",    icon: "🧨", kind: "behavior", behavior: "saboteur", chance: 0.1, tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["purge", "duplicate", "sticker", "blessing"],
       description: "[[curse|Cursed]]. 10% chance to destroy the column's Base or Pillar" },
   ],
 
@@ -645,6 +654,12 @@ const NINELIVES_ITEMS = {
     { id: "diamondReveal", iconSuit: "♦", label: "Diamond Reveal", icon: "🔍",
       kind: "guess", effect: "diamondReveal", tier: "uncommon", price: 6,
       description: "When a ♦ lands in this column → [[reveal|Reveal]] 3 cards" },
+    // SAME POWER MAGNET (v7.23): two meta legs — the Mystery Same-Power slot
+    // is ALWAYS on the shelf, and every deal starts with the Same Shield
+    // charged. RARE (two strong legs) at the flat pillar price of 6.
+    { id: "samePowerMagnet", label: "Same-Power Magnet", icon: "🧲",
+      kind: "meta", effect: "samePowerMagnet", tier: "rare", price: 6,
+      description: "A Same-Power is always offered in the store\nStart each deal with the Same Shield charged" },
 
     /* ====================== ARCHETYPE BATCH v6.76 =======================
        Engine-implemented since v6.76. GATING (v6.80, user-approved): the
@@ -937,6 +952,29 @@ const NINELIVES_ITEMS = {
     { id: "revive", label: "Phoenix", icon: "🔥",
       kind: "active", effect: "reviveBase", tier: "uncommon", price: 6,
       description: "Revive a random dead pile in this column — buried cards return to the deck" },
+    // MASS REVIVE (v7.23): one roll at `value`% + `perDiamond`% per ♦-topped
+    // alive pile on the BOARD — revives every dead pile. RARE (board-wide) at
+    // the flat Base price of 6; the other four v7.23 Bases are uncommon at 6.
+    { id: "massRevive", label: "Mass Revive", icon: "🪦",
+      kind: "active", effect: "massRevive", value: 25, perDiamond: 5, tier: "rare", price: 6,
+      description: "25% chance → revive every dead pile (+5% per ♦-topped alive pile on the board)" },
+    // DUPLICATOR (v7.23): copy one top card onto another (stickers ride).
+    { id: "topCardDuplicate", label: "Duplicator", icon: "👥",
+      kind: "active", effect: "topCardDuplicate", tier: "uncommon", price: 6,
+      description: "Choose a top card to copy → choose another top card to take the copy — stickers copy too" },
+    // CURSE SIGHT (v7.23): peek X, X = the column's cursed tops.
+    { id: "curseCountPeek", label: "Curse Sight", icon: "🧿",
+      kind: "active", effect: "curseCountPeek", tier: "uncommon", price: 6,
+      description: "[[peek|Peek]] the next X cards — X = cursed top cards in this column" },
+    // CURSE DIG (v7.23): bury under each cursed-topped pile in the column.
+    { id: "curseBury", label: "Curse Dig", icon: "🕳️",
+      kind: "active", effect: "curseBury", tier: "uncommon", price: 6,
+      description: "[[bury|Bury]] 1 under each pile with a cursed top card in this column" },
+    // DEEP REVEAL (v7.23): the Revealer sticker's reveal-3 on a Base (see
+    // the `reveal` keyword).
+    { id: "revealThree", label: "Deep Reveal", icon: "🔎",
+      kind: "active", effect: "revealThree", tier: "uncommon", price: 6,
+      description: "[[reveal|Reveal]] 3 cards" },
     { id: "randomSticker", unlock: { type: "behavior", stat: "stickersApplied", count: 30 }, label: "Wild Sticker", icon: "🎲",
       kind: "active", effect: "randomSticker", tier: "uncommon", price: 6,
       description: "Apply a random sticker to a random top card in this column" },
@@ -1276,6 +1314,18 @@ const NINELIVES_ITEMS = {
         // `callTheSuit.piles` piles, every call naming the EXACT SUIT of the
         // next card; pays `payoutMult` × the LARGEST pile's card count.
         callTheSuit: 1,
+        // blackjack (v7.23): one round, his deal, the player's CURRENT deck
+        // as the shoe (nothing leaves it). Bet any amount up to the purse —
+        // NEVER rolled at 0 coins (the game roll skips it). Aces and Jokers
+        // count 11 soft (drop to 1 to dodge a bust), faces 10, a tie PUSHES
+        // (the bet returns). Payout 1:1. Not a pile deal — its own table.
+        blackjack: 1,
+        // insideOutside (v7.23): two gap cards, call whether the NEXT card
+        // lands between them (ties count INSIDE — adjacent ranks leave the
+        // two end ranks inside, identical cards one; no gap is unwinnable,
+        // no redraw). +`insideOutside.payout` per correct call, chain until
+        // a miss or the shoe runs out. Its own table too.
+        insideOutside: 1,
       },
     },
     // [min,max] coin swing per stage — the stakes grow with the climb.
@@ -1295,6 +1345,11 @@ const NINELIVES_ITEMS = {
     // than Red or Black: an exact-suit call is ~half a colour call's
     // survival) and the payout multiplier on the LARGEST pile's card count.
     callTheSuit: { piles: 4, payoutMult: 2 },
+    // BLACKJACK (v7.23): no shape knobs — one round, 1:1, standard soft
+    // aces. The block exists so the game has a data home.
+    blackjack: {},
+    // INSIDE OR OUTSIDE (v7.23): coins per correct call.
+    insideOutside: { payout: 1 },
   },
 
   /* --------------------------------------------------------------------
@@ -1317,7 +1372,20 @@ const NINELIVES_ITEMS = {
     weights: {
       buyout: 12, swap: 10, purge: 8, ride: 7, cut: 12,
       marker: 8, blindSwap: 9, twoDoors: 12, insurance: 10, refund: 8,
-      freeShop: 8, purgeReset: 6, eights: 6, thirsty: 10, duplicate: 9,
+      freeShop: 8, purgeReset: 6, thirsty: 10, duplicate: 9,
+      // v7.23 — four new offers. EIGHTS is RETIRED into MEET IN THE MIDDLE
+      // (Ace+2 → 8 was the middle rule's edge case; its weight folds in).
+      // rankToSuit: every card of a rolled rank becomes a rolled suit.
+      // rankToRank: every card of rank A becomes rank B (A ≠ B).
+      // meetMiddle: two rolled ranks with a gap; both become the middle
+      //   (an even gap rolls one of the two middles — shown before you
+      //   decide).
+      // blessingCurse: rank A takes a random UNCOMMON sticker (the
+      //   grantable pool; at-cap cards skip), rank B takes a random curse
+      //   (path "blessing" — the severe band is excluded: the curse is a
+      //   bundle's stated price, not a column trap; curses stack on an
+      //   already-cursed card).
+      rankToSuit: 6, rankToRank: 6, meetMiddle: 7, blessingCurse: 7,
       // A ★ Joker for EVERY equipped Pillar — only offered when at least one
       // Pillar is up and the tier's joker cap has room.
       jokerForPillars: 7,
@@ -1373,10 +1441,6 @@ const NINELIVES_ITEMS = {
     // (2 → 3 → 4 …), so taking this repeatedly costs more each time. Only
     // offered once the ladder has actually climbed. `cost` is his fee.
     purgeReset: { cost: 0, stepIncrease: 1 },
-    // EIGHTS: every card in your deck at one of `from` becomes `to`. Ace is
-    // 14, so this eats your highest and lowest — and he pays nothing for it.
-    // The flatter deck IS the offer: fewer extremes to read, fewer gimmes.
-    eights: { from: [14, 2], to: 8 },
     // THIRSTY: he asks for drink money, any amount, your call. Pay him and he
     // returns at the NEXT mystery node with items worth `rewardMult` × what
     // you gave. Stiff him and he returns for an ambush instead — `ambushCards`

@@ -355,15 +355,48 @@ final class EventCaptureUITests: XCTestCase {
         shot(app, "purgeReset__3-decline")
     }
 
-    func testJokerEightsAccept() {
-        jokerOfferAndResult("eights", marker: "COME TO THE MIDDLE",
-                            offerShot: "eights__1-offer", button: "COME TO THE MIDDLE",
-                            resultShot: "eights__2-accept")
+    func testJokerRankToSuitAccept() {
+        jokerOfferAndResult("rankToSuit", marker: "CHANGE THEIR SUITS",
+                            offerShot: "rankToSuit__1-offer", button: "CHANGE THEIR SUITS",
+                            resultShot: "rankToSuit__2-accept")
     }
 
-    func testJokerEightsDecline() {
-        jokerOfferAndDecline("eights", marker: "COME TO THE MIDDLE",
-                             resultShot: "eights__3-decline")
+    func testJokerRankToSuitDecline() {
+        jokerOfferAndDecline("rankToSuit", marker: "CHANGE THEIR SUITS",
+                             resultShot: "rankToSuit__3-decline")
+    }
+
+    func testJokerRankToRankAccept() {
+        jokerOfferAndResult("rankToRank", marker: "CHANGE THEIR FACES",
+                            offerShot: "rankToRank__1-offer", button: "CHANGE THEIR FACES",
+                            resultShot: "rankToRank__2-accept")
+    }
+
+    func testJokerRankToRankDecline() {
+        jokerOfferAndDecline("rankToRank", marker: "CHANGE THEIR FACES",
+                             resultShot: "rankToRank__3-decline")
+    }
+
+    func testJokerMeetMiddleAccept() {
+        jokerOfferAndResult("meetMiddle", marker: "COME TO THE MIDDLE",
+                            offerShot: "meetMiddle__1-offer", button: "COME TO THE MIDDLE",
+                            resultShot: "meetMiddle__2-accept")
+    }
+
+    func testJokerMeetMiddleDecline() {
+        jokerOfferAndDecline("meetMiddle", marker: "COME TO THE MIDDLE",
+                             resultShot: "meetMiddle__3-decline")
+    }
+
+    func testJokerBlessingCurseAccept() {
+        jokerOfferAndResult("blessingCurse", marker: "TAKE BOTH",
+                            offerShot: "blessingCurse__1-offer", button: "TAKE BOTH",
+                            resultShot: "blessingCurse__2-accept")
+    }
+
+    func testJokerBlessingCurseDecline() {
+        jokerOfferAndDecline("blessingCurse", marker: "TAKE BOTH",
+                             resultShot: "blessingCurse__3-decline")
     }
 
     func testJokerThirstyGiveSome() {

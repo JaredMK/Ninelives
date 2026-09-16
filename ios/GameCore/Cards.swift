@@ -16,7 +16,7 @@ public struct StickerRecord: Codable, Equatable, Sendable {
 
 /// A recorded permanent edit to a card identity (Deck Inspector shows these).
 public struct CardModification: Codable, Equatable, Sendable {
-    public let op: String       // "increase" | "decrease" | "randomRank" | "changeSuit"
+    public let op: String       // "increase" | "decrease" | "randomRank" | "changeSuit" | "changeRank"
     public let from: JSONValue  // rank number or suit symbol
     public let to: JSONValue
     public init(op: String, from: JSONValue, to: JSONValue) { self.op = op; self.from = from; self.to = to }

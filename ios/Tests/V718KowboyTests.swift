@@ -52,7 +52,7 @@ final class V718KowboyTests: XCTestCase {
         XCTAssertEqual(MysteryConfig.characterKeys, ["oldJoker", "queen", "two"],
                        "v7.21: back to the pre-v7.18 three")
         XCTAssertNil(data.items.mystery.characterWeights["kowboy"])
-        XCTAssertEqual(MysteryConfig.kowboyKeys, ["redOrBlack", "standoff", "callTheSuit"],
+        XCTAssertEqual(MysteryConfig.kowboyKeys, ["redOrBlack", "standoff", "callTheSuit", "blackjack", "insideOutside"],
                        "his games keep their canonical key list (the map node's roll)")
         for k in MysteryConfig.kowboyKeys {
             XCTAssertFalse(MysteryConfig.outcomeKeys.contains(k), "\(k) left the mystery outcome pool")

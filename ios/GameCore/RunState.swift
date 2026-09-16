@@ -455,6 +455,8 @@ public struct BaseResult {
     public var returnedCount: Int?
     public var sameCharge: Bool?
     public var stickerApplied: (pileIndex: Int, cardId: Int, typeId: String)?
+    /// MASS REVIVE (v7.23): the piles that rose.
+    public var revived: [Int]?
     public var valueApplied: [(cardId: Int, value: Int)]?
     public var suitApplied: [(cardId: Int, suit: String)]?
     public var sourceValue: Int?

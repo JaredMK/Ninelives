@@ -46,7 +46,7 @@ final class V719CallTheSuitTests: XCTestCase {
     // MARK: - The config + the pool
 
     func testCallTheSuitHasAWeightAConfigAndHisPool() {
-        XCTAssertEqual(MysteryConfig.kowboyKeys, ["redOrBlack", "standoff", "callTheSuit"])
+        XCTAssertEqual(MysteryConfig.kowboyKeys, ["redOrBlack", "standoff", "callTheSuit", "blackjack", "insideOutside"])
         // v7.21: his games left the mystery outcome pool — the weight lives
         // in mystery.kowboy.games now (the map node's game roll).
         XCTAssertFalse(MysteryConfig.outcomeKeys.contains("callTheSuit"))

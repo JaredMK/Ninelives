@@ -24,7 +24,7 @@ There are exactly **three characters** a ? node can become. **The character roll
 
 ---
 
-## CLASS 1 · THE OLD JOKER — 19 offers
+## CLASS 1 · THE OLD JOKER — 22 offers
 
 *Modal layout: his card portrait (left) · THE OLD JOKER in gold · his line in quotes · the terms · [compare block if an item trade] · buttons.*
 
@@ -114,11 +114,33 @@ There are exactly **three characters** a ? node can become. **The character roll
 - **Buttons:** GOLD **HALVE IT** ↳ “X → Y · steeper after” · PLAIN **WALK AWAY**
 - **Accept closing:** “Purge drops from X to Y — but it climbs faster now.”
 
-### 14 · Eights — 6 · an Ace or 2 still in the deck
-- **Line:** “Aces and deuces. All that distance, and for what? Come to the middle.”
-- **Terms:** “Every Ace and 2 in your deck — N cards — becomes an 8.”
-- **Buttons:** GREEN **COME TO THE MIDDLE** ↳ “N cards → 8” · PLAIN **WALK AWAY**
-- **Accept closing:** “N cards flattened to 8.”
+### 14 · The Rank Reshapers (v7.23 — four offers; EIGHTS is RETIRED, subsumed by Meet in the Middle)
+
+All four roll their axes per encounter on his seeded stream, and all four are plain accept/walk-away — the terms carry the rolled ranks/suits/middle, no pickers. *(Folds to the ordinary mystery when the rolled rank isn't held — a no-op is not an offer.)*
+
+**14a · Rank to Suit — 6 · the rolled rank is held**
+- **Line:** “A suit is where a card sleeps. I can move a whole rank in its sleep.”
+- **Terms:** “Every **[rank]** in your deck becomes **[suit]**. N cards in all.”
+- **Buttons:** GREEN **CHANGE THEIR SUITS** ↳ “N [rank]s → [suit]” · PLAIN **WALK AWAY**
+- **Accept closing:** “N cards turned [suit].”
+
+**14b · Rank to Rank — 6 · the rolled rank A is held (B is never A)**
+- **Line:** “Faces are cheap. I've worn a dozen.”
+- **Terms:** “Every **[A]** in your deck becomes a **[B]**. N cards in all.”
+- **Buttons:** GREEN **CHANGE THEIR FACES** ↳ “N [A]s → [B]” · PLAIN **WALK AWAY**
+- **Accept closing:** “N cards turned to [B].”
+
+**14c · Meet in the Middle — 7 · a card of either rolled rank is held**
+- **Line:** “All that distance, and for what? Come to the middle.”
+- **Terms:** “Every **[low]** and **[high]** in your deck becomes a **[middle]**. N cards in all.” *(The pair always has ≥1 rank between them; an odd gap has two middles — one is rolled and SHOWN here before you decide.)*
+- **Buttons:** GREEN **COME TO THE MIDDLE** ↳ “N cards → [middle]” · PLAIN **WALK AWAY**
+- **Accept closing:** “N cards met at [middle].”
+
+**14d · The Blessing and the Curse — 7 · a blessable card at one rank and a cursable card at another**
+- **Line:** “One hand gives. Ask the other what it takes.”
+- **Terms:** “Every **[A]** gains a random uncommon sticker; every **[B]** takes a curse. N blessed, M cursed.” *(At-cap cards are skipped, never replaced; an already-cursed card takes another — curses stack; the curse rolls from path “blessing”, the severe band excluded.)*
+- **Buttons:** GOLD **TAKE BOTH** ↳ “N blessed · M cursed” · PLAIN **WALK AWAY**
+- **Accept closing:** “N blessed, M cursed.”
 
 ### 15 · Thirsty — 10 · no drink already pending
 - **Line:** “I'm dry. Whatever you can spare — I'm not proud about the amount.”
@@ -207,11 +229,11 @@ There are exactly **three characters** a ? node can become. **The character roll
 
 ---
 
-## CLASS 4 · THE KOWBOY — 3 games (all mandatory, all whole deals)
+## CLASS 4 · THE KOWBOY — 5 games (all mandatory; three whole deals, two table games)
 
 *v7.21: he is a MAP NODE now, not a mystery roll — his own node type, visible on the map, rolled per deal node at generation (`mystery.kowboy.dealChance`); the game he plays rolls at arrival on his own seeded stream (`mystery.kowboy.games` weights).*
 
-*The Old Joker's conversation modal wearing his too-big-hat King card: his line in quotes, the terms, and one GREEN **SADDLE UP** button (v7.19 — there is no walking away). Corner MAP chip; back button reads ◀ BACK TO THE KOWBOY. All three games deal from your CURRENT deck (every owned card, no subset), play with NO Pillars / Bases / Same Shield / Same-Power, fire stickers but NEVER convert them to curses, and leave no stats, no score and no durable deck change (the Standoff's prize purges excepted — those are the prize). All three resume as themselves from the deal checkpoint, and all three have a debug jump (nodeId −1 clears nothing).*
+*The Old Joker's conversation modal wearing his too-big-hat King card: his line in quotes, the terms, and one GREEN **SADDLE UP** button (v7.19 — there is no walking away). Corner MAP chip; back button reads ◀ BACK TO THE KOWBOY. All five games play from your CURRENT deck (every owned card, no subset), with NO Pillars / Bases / Same Shield / Same-Power, fire stickers but NEVER convert them to curses, and leave no stats, no score and no durable deck change (the Standoff's prize purges excepted — those are the prize; Blackjack's bet excepted — that IS the game). The three deal games resume as themselves from the deal checkpoint; the two table games (v7.23) checkpoint their own model state. All five have a debug jump (nodeId −1 clears nothing).*
 
 ### 1 · Red or Black [weight 1] — v7.18
 - **Line:** “Well HOWDY, partner! Fancy a game? Red or black — that's the whole rodeo. Three piles, your very own deck, and the tallest stack pays out in coin. Saddle up?”
@@ -233,6 +255,20 @@ There are exactly **three characters** a ? node can become. **The character roll
 - **Terms:** “N piles dealt from your deck. Name the EXACT suit of every card until every pile is dead — swipe ▲ for ♥, ▼ for ♦, ◀ for ♠, ▶ for ♣, or just tap the slab. He pays M coins per card in your biggest pile.” (knobs: `mystery.callTheSuit` = piles 4 · payoutMult 2 — an exact-suit call is ~half a colour call's survival, hence one more pile than Red or Black and double the per-card pay)
 - **The game:** Red or Black's exact shape on the SUIT axis — every call names the next card's suit (♠♥♦♣); Jokers/Blanks are never wrong. The rail becomes FOUR suit slabs (▲♥ / ◀♠ / ▶♣ / ▼♦ top to bottom — the slab title teaches the swipe arm; glyphs tint via `CRT.suitColor`, so Colorful Cards applies to the slabs too), and the swipe mapping is UP = ♥, DOWN = ♦, LEFT = ♠, RIGHT = ♣ (red suits vertical, black suits horizontal; an exact-axis diagonal resolves vertical, like the deal's grammar). Cards KEEP the player's Colorful Cards scheme — the game is suit identity, not colour. The last pile dying is a COMPLETION, never a loss; the deck running out with piles alive also completes.
 - **The payout:** `payoutMult` × the LARGEST pile's card count (dead piles keep their cards) lands as coins; his result line is sized to the haul. The reward band reads `PAYOUT N · M× LARGEST PILE`. Reshuffle rides the ordinary ladder, like Red or Black.
+
+### 4 · Blackjack [weight 1] — v7.23
+*NOT a pile deal — his own table over the map (KowboyTableViewController on KowboyBlackjack). Never rolled at a 0-coin purse (the game roll skips it — the Old Joker's eligible-only idiom).*
+- **Line:** “Well HOWDY, partner! One hand of blackjack, your own deck for a shoe, and the house — that's me — playin' by the book. Put your coin where your luck is. Saddle up?”
+- **Terms:** “Bet any amount up to your purse. You get two cards face up, he shows one and hides one. Hit or stay; he hits under 17. Closest to 21 takes it — over is a bust, a tie pays your bet back.”
+- **The game:** the player's CURRENT deck is a shuffled shoe COPY (nothing leaves the deck). Bet 1…purse up front (charged at BET). Player two face-up, Kowboy one up + one down; the player hits/stays, he hits below 17 and stands on any 17+ (soft included). Aces count 11 soft (drop to 1 to dodge a bust), faces 10, a ★ Joker counts as an Ace, a ∅ Blank counts 0. Closest to 21 wins 1:1, a tie PUSHES. A shoe that can't finish a round pushes out. The bet/purse/charge all checkpoint — a kill mid-hand resumes the same hand.
+- **Debug:** ▶ blackjack now (nodeId −1 clears nothing).
+
+### 5 · Inside or Outside [weight 1] — v7.23
+*His table too (KowboyInOut).*
+- **Line:** “Well HOWDY, partner! Two cards, a gap between 'em — you call the next one INSIDE or OUTSIDE. Every right call pays and the chain don't stop till you miss. Saddle up?”
+- **Terms:** “Two cards draw the gap. Call INSIDE or OUTSIDE on the next card — ties count inside. +N coin per right answer; a miss ends the chain, and the deck running dry ends it too.” (knob: `mystery.insideOutside.payout` = 1)
+- **The game:** two cards draw the gap (low/high), the call resolves the next card — ties count INSIDE. A right call pays and deals a FRESH gap; a miss or a dry shoe ends it. THE EDGE RULE (decided): with ties inside, no gap is unwinnable — adjacent ranks leave the two END ranks inside, identical cards the one rank; no redraws. A rankless draw (★/∅) is never inside. The chain's earnings pay at the end. Checkpoints like Blackjack's.
+- **Debug:** ▶ in/out now (nodeId −1 clears nothing).
 
 ---
 

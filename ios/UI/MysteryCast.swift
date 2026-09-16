@@ -197,4 +197,36 @@ enum MysteryCast {
         default:    return "WELL I'LL BE! Every suit tipped its hat to ya! Somebody get this partner a badge!"
         }
     }
+
+    // MARK: - Blackjack (v7.23)
+
+    static let kowboyBlackjackPitch = "Well HOWDY, partner! One hand of blackjack, "
+        + "your own deck for a shoe, and the house — that's me — playin' by the book. "
+        + "Put your coin where your luck is. Saddle up?"
+    static let kowboyBlackjackTerms = "Bet any amount up to your purse. You get two cards face up, "
+        + "he shows one and hides one. Hit or stay; he hits under 17. "
+        + "Closest to 21 takes it — over is a bust, a tie pays your bet back."
+    static func kowboyBlackjackResultLine(won: Bool, push: Bool, bust: Bool = false, bet: Int) -> String {
+        if push { return "HAW! Dead heat, partner — your coin rides right back to ya!" }
+        if won { return "YEE-HAW! Out-drawn fair and square! \(bet) coins says you earned it, partner!" }
+        return bust
+            ? "Whoa there — one card too many, partner! Busted. Come back and we'll go again!"
+            : "House stands, partner! Them's the breaks — come back and we'll go again!"
+    }
+
+    // MARK: - Inside or Outside (v7.23)
+
+    static let kowboyInOutPitch = "Well HOWDY, partner! Two cards, a gap between 'em — "
+        + "you call the next one INSIDE or OUTSIDE. Every right call pays and the chain don't stop "
+        + "till you miss. Saddle up?"
+    static func kowboyInOutTerms(payout: Int) -> String {
+        "Two cards draw the gap. Call INSIDE or OUTSIDE on the next card — ties count inside. "
+        + "+\(payout) coin\(payout == 1 ? "" : "s") per right answer; a miss ends the chain, "
+        + "and the deck running dry ends it too."
+    }
+    static func kowboyInOutResultLine(earned: Int) -> String {
+        if earned <= 0 { return "Aw, shucks — the gap gaped, partner. Come find me again!" }
+        if earned < 4 { return "Nice ridin', partner — \(earned) honest coins for the gap-callin'!" }
+        return "YEE-HAW! \(earned) coins on the chain! You call a gap like nobody's business!"
+    }
 }

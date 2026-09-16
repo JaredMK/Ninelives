@@ -91,11 +91,14 @@ final class V721BatchTests: XCTestCase {
     }
 
     /// His node's game roll: seeded (same node, same game, always), every
-    /// result one of his three games, and the equal weights split evenly.
+    /// result one of his five games, and the equal weights split evenly.
+    /// BLACKJACK leaves the pool at a 0 purse (v7.23 — it needs a stake).
     func testHisGameRollsSeededAndWeighted() {
         let a = campaign(seed: 4242), b = campaign(seed: 4242)
+        _ = a.addCoins(50)   // a stake, so blackjack is in
+        _ = b.addCoins(50)
         var counts: [String: Int] = [:]
-        let n = 900
+        let n = 1500
         for node in 0..<n {
             let g = a.rollKowboyGame(node)
             XCTAssertEqual(g, b.rollKowboyGame(node), "node \(node): stable")
@@ -103,8 +106,14 @@ final class V721BatchTests: XCTestCase {
             counts[g, default: 0] += 1
         }
         for k in MysteryConfig.kowboyKeys {
-            XCTAssertEqual(Double(counts[k] ?? 0) / Double(n), 1.0 / 3.0, accuracy: 0.06,
+            XCTAssertEqual(Double(counts[k] ?? 0) / Double(n), 1.0 / 5.0, accuracy: 0.05,
                            "\(k): equal weights split evenly")
+        }
+        // Broke: blackjack folds out of the pool, the others split its share.
+        let broke = campaign(seed: 4242)
+        for node in 0..<200 {
+            XCTAssertNotEqual(broke.rollKowboyGame(node), "blackjack",
+                              "node \(node): no stake, no blackjack")
         }
     }
 

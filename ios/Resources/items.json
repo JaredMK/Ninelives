@@ -610,6 +610,26 @@
       "description": "When this card lands → [[reveal|Reveal]] 3 cards from the deck\n[[cursable]]"
     },
     {
+      "id": "becomeCommonRank",
+      "label": "Common Touch",
+      "icon": "📊",
+      "kind": "behavior",
+      "behavior": "becomeCommonRank",
+      "tier": "uncommon",
+      "price": 4,
+      "description": "At deal start → this card becomes your [[mostHeld|most-held]] rank"
+    },
+    {
+      "id": "becomeCommonSuit",
+      "label": "Common Thread",
+      "icon": "🧵",
+      "kind": "behavior",
+      "behavior": "becomeCommonSuit",
+      "tier": "uncommon",
+      "price": 4,
+      "description": "At deal start → this card becomes your most common suit"
+    },
+    {
       "id": "networkBury",
       "label": "Network Bury",
       "icon": "🕸️",
@@ -1134,7 +1154,8 @@
       "curseExclude": [
         "purge",
         "duplicate",
-        "sticker"
+        "sticker",
+        "blessing"
       ],
       "description": "[[curse|Cursed]]. 10% chance to destroy the column's Base or Pillar"
     }
@@ -1751,6 +1772,16 @@
       "description": "When a ♦ lands in this column → [[reveal|Reveal]] 3 cards"
     },
     {
+      "id": "samePowerMagnet",
+      "label": "Same-Power Magnet",
+      "icon": "🧲",
+      "kind": "meta",
+      "effect": "samePowerMagnet",
+      "tier": "rare",
+      "price": 6,
+      "description": "A Same-Power is always offered in the store\nStart each deal with the Same Shield charged"
+    },
+    {
       "id": "zeroRanksBury",
       "iconSuit": "♣",
       "unlock": {
@@ -2241,6 +2272,58 @@
       "tier": "uncommon",
       "price": 6,
       "description": "Revive a random dead pile in this column — buried cards return to the deck"
+    },
+    {
+      "id": "massRevive",
+      "label": "Mass Revive",
+      "icon": "🪦",
+      "kind": "active",
+      "effect": "massRevive",
+      "value": 25,
+      "perDiamond": 5,
+      "tier": "rare",
+      "price": 6,
+      "description": "25% chance → revive every dead pile (+5% per ♦-topped alive pile on the board)"
+    },
+    {
+      "id": "topCardDuplicate",
+      "label": "Duplicator",
+      "icon": "👥",
+      "kind": "active",
+      "effect": "topCardDuplicate",
+      "tier": "uncommon",
+      "price": 6,
+      "description": "Choose a top card to copy → choose another top card to take the copy — stickers copy too"
+    },
+    {
+      "id": "curseCountPeek",
+      "label": "Curse Sight",
+      "icon": "🧿",
+      "kind": "active",
+      "effect": "curseCountPeek",
+      "tier": "uncommon",
+      "price": 6,
+      "description": "[[peek|Peek]] the next X cards — X = cursed top cards in this column"
+    },
+    {
+      "id": "curseBury",
+      "label": "Curse Dig",
+      "icon": "🕳️",
+      "kind": "active",
+      "effect": "curseBury",
+      "tier": "uncommon",
+      "price": 6,
+      "description": "[[bury|Bury]] 1 under each pile with a cursed top card in this column"
+    },
+    {
+      "id": "revealThree",
+      "label": "Deep Reveal",
+      "icon": "🔎",
+      "kind": "active",
+      "effect": "revealThree",
+      "tier": "uncommon",
+      "price": 6,
+      "description": "[[reveal|Reveal]] 3 cards"
     },
     {
       "id": "randomSticker",
@@ -2831,7 +2914,9 @@
       "games": {
         "redOrBlack": 1,
         "standoff": 1,
-        "callTheSuit": 1
+        "callTheSuit": 1,
+        "blackjack": 1,
+        "insideOutside": 1
       }
     },
     "coinRangeByStage": [
@@ -2869,6 +2954,10 @@
     "callTheSuit": {
       "piles": 4,
       "payoutMult": 2
+    },
+    "blackjack": {},
+    "insideOutside": {
+      "payout": 1
     }
   },
   "oldJoker": {
@@ -2885,9 +2974,12 @@
       "refund": 8,
       "freeShop": 8,
       "purgeReset": 6,
-      "eights": 6,
       "thirsty": 10,
       "duplicate": 9,
+      "rankToSuit": 6,
+      "rankToRank": 6,
+      "meetMiddle": 7,
+      "blessingCurse": 7,
       "jokerForPillars": 7,
       "stripStickers": 8
     },
@@ -2955,13 +3047,6 @@
     "purgeReset": {
       "cost": 0,
       "stepIncrease": 1
-    },
-    "eights": {
-      "from": [
-        14,
-        2
-      ],
-      "to": 8
     },
     "thirsty": {
       "rewardMult": 2,

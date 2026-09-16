@@ -331,6 +331,20 @@ extension CampaignState {
                                   desc: "\(cfg.piles) piles, your deck, every call an exact suit — the biggest pile pays ×\(cfg.payoutMult)",
                                   ambushPiles: cfg.piles)
 
+        case "blackjack":
+            // BLACKJACK (v7.23): nothing applies up front — the round plays
+            // at HIS OWN table (KowboyBlackjack), never a deal. The bet is
+            // charged at bet time, the round pays (or pushes back) at the end.
+            return MysteryOutcome(key: key, title: "Blackjack",
+                                  desc: "One hand, your deck as the shoe — closest to 21 takes the bet, a tie pushes")
+
+        case "insideOutside":
+            // INSIDE OR OUTSIDE (v7.23): his table too — chain gap calls at
+            // +payout per right answer until a miss or the shoe runs out.
+            let pay = KowboyInOut.payout(data)
+            return MysteryOutcome(key: key, title: "Inside or Outside",
+                                  desc: "Call the next card in or out of the gap — +\(pay) coin\(pay == 1 ? "" : "s") per right answer")
+
         case "giftCard":
             // Her keepsake: a card wearing 2–3 stickers (none for Lammy), into
             // the tray to SWAP for a card of your choice — the deck never grows.

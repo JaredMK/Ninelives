@@ -446,6 +446,8 @@ public let oldJokerLeechSalt: UInt32 = 0x4f4a4c43
 /// substream, like every character roll: retuning his games never shifts the
 /// mystery streams.
 public let kowboyGameSalt: UInt32 = 0x4b574259
+/// "KWTB" — his TABLE games' shoe seed (Blackjack / Inside or Outside, v7.23).
+public let kowboyTableSalt: UInt32 = 0x4b575442
 
 /// "JOKR" — the guaranteed-map-Joker placement roll.
 public let jokerPlacementSalt: UInt32 = 0x4a4f4b52

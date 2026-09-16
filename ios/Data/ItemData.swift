@@ -107,10 +107,13 @@ public struct OldJokerConfig: Sendable {
     public let raw: [String: JSONValue]
 
     /// The offer keys, in the fixed order the weighted roll walks them.
+    /// v7.23: EIGHTS retired into MEET IN THE MIDDLE (Ace+2 → 8 was the
+    /// middle rule's edge case); the four rank reshapers took its slot.
     public static let offerKeys = [
         "buyout", "swap", "purge", "ride", "cut",
         "marker", "blindSwap", "twoDoors", "insurance", "refund",
-        "freeShop", "purgeReset", "eights", "thirsty", "duplicate",
+        "freeShop", "purgeReset", "rankToSuit", "rankToRank", "meetMiddle",
+        "blessingCurse", "thirsty", "duplicate",
         "jokerForPillars", "stripStickers",
     ]
 
@@ -167,10 +170,11 @@ public struct MysteryConfig: Sendable {
     /// feature, never a mystery roll.
     public static let characterKeys = ["oldJoker", "queen", "two"]
     /// THE KOWBOY's games (v7.18; the Standoff and Call the Suit joined in
-    /// v7.19). v7.21: no longer a mystery pool — the canonical key list for
-    /// his map node's game roll (`mystery.kowboy.games`), the debug jumps
-    /// and `characterForKey`.
-    public static let kowboyKeys = ["redOrBlack", "standoff", "callTheSuit"]
+    /// v7.19, Blackjack and Inside or Outside in v7.23). v7.21: no longer a
+    /// mystery pool — the canonical key list for his map node's game roll
+    /// (`mystery.kowboy.games`), the debug jumps and `characterForKey`.
+    public static let kowboyKeys = ["redOrBlack", "standoff", "callTheSuit",
+                                    "blackjack", "insideOutside"]
     /// THE BEHEADED QUEEN's pool — every boon except the Windfall.
     public static let queenKeys = [
         "coinBonus", "stickerPack", "freeRemoval", "stickerStrip",
@@ -183,6 +187,14 @@ public struct MysteryConfig: Sendable {
         "cards", "cursedSticker", "coinLoss", "ambush", "stickerTheft",
         "itemTheft", "priceDouble", "shieldDrain", "mammaLie", "twoGame",
     ]
+    /// A numeric knob inside one game's block, e.g. `int("insideOutside",
+    /// "payout", 1)` — the OldJokerConfig accessor's shape (v7.23).
+    public func num(_ event: String, _ key: String, _ fallback: Double) -> Double {
+        raw[event]?.asObject?[key]?.asNumber ?? fallback
+    }
+    public func int(_ event: String, _ key: String, _ fallback: Int) -> Int {
+        Int(num(event, key, Double(fallback)))
+    }
 }
 
 public struct EconomyConfig: Sendable {
@@ -566,7 +578,10 @@ public struct ItemData: Sendable {
                 problems.append("[items.js] stickers: at least one entry must carry `cursed: true` (the curse roll's pool)")
             }
             // "sticker" (v6.85): a conditional sticker's failed-bet conversion.
-            let cursePaths = ["mystery", "purge", "duplicate", "doors", "sticker"]
+            // "blessing" (v7.23): the Old Joker's BLESSING & CURSE curse leg —
+            // the severe band opts out in the data (Saboteur's curseExclude
+            // names it), like every other pathway.
+            let cursePaths = ["mystery", "purge", "duplicate", "doors", "sticker", "blessing"]
             for s in stickers where s.cursed {
                 if !(s.curseWeight > 0) {
                     problems.append("[items.js] stickers.\(s.id): cursed entries need `curseWeight` > 0")
@@ -610,8 +625,12 @@ public struct ItemData: Sendable {
             }
             // Every offer needs its own knob block — a missing one would
             // silently fall back to a hardcoded default, which is exactly what
-            // the data-file convention forbids.
-            for k in OldJokerConfig.offerKeys where !["swap", "ride"].contains(k) {
+            // the data-file convention forbids. The knobless offers (swap/ride
+            // read other sections; the v7.23 rank reshapers roll plain ranges)
+            // are exempt by name.
+            let knobless: Set<String> = ["swap", "ride", "rankToSuit", "rankToRank",
+                                         "meetMiddle", "blessingCurse"]
+            for k in OldJokerConfig.offerKeys where !knobless.contains(k) {
                 if oj[k]?.asObject == nil {
                     problems.append("[items.js] oldJoker.\(k): missing its knob block")
                 }

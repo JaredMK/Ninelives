@@ -1463,6 +1463,196 @@ enum IVPillarsBases {
     /// EIGHT BALL (v6.97): an 8 landing here arms a TELL on the landing
     /// pile — never a peek (the peek retired with the old `eightPeek`
     /// effect key; the frame check enforces it, `.peeks` NOT allowed).
+    /// MASS REVIVE (v7.23): one roll at value% + perDiamond% per ♦-topped
+    /// alive pile on the board — revives every dead pile.
+    static func massReviveScenarios(_ def: ItemDef) -> [IV.Scenario] {
+        // value 25 + 2 ♦ tops → 35%. Sweep rng states for a hit and a miss.
+        func engine(_ tops: [CardSpec]) -> GameEngine {
+            IV.engine(tops: tops, deckOrder: [IV.spec(50, 9), IV.spec(51, 10)],
+                      bases: [def.id, nil, nil])
+        }
+        var hitState: UInt32?, missState: UInt32?
+        for s: UInt32 in 1...400 {
+            let e = engine([IV.spec(1, 5, "♦"), IV.spec(2, 6, "♥"), IV.spec(3, 7, "♦")])
+            e.board.kill(1)
+            e.rng.state = s
+            _ = e.baseActivate(col: 0)
+            if e.board.isActive(1) { hitState = s } else { missState = s }
+            if hitState != nil && missState != nil { break }
+        }
+        let revive = IV.Scenario("trigger-revivesAll", allowed: .all,
+            build: {
+                let e = engine([IV.spec(1, 5, "♦"), IV.spec(2, 6, "♥"), IV.spec(3, 7, "♦")])
+                e.board.kill(1)
+                if let hitState { e.rng.state = hitState }
+                return e
+            },
+            fire: { _ = $0.baseActivate(col: 0) },
+            expect: { e, _, c in
+                XCTAssertTrue(e.board.isActive(1), "\(c): the dead pile rises")
+            })
+        let miss = IV.Scenario("edge-missKeepsDead", allowed: .all,
+            build: {
+                let e = engine([IV.spec(1, 5, "♦"), IV.spec(2, 6, "♥"), IV.spec(3, 7, "♦")])
+                e.board.kill(1)
+                if let missState { e.rng.state = missState }
+                return e
+            },
+            fire: { _ = $0.baseActivate(col: 0) },
+            expect: { e, _, c in
+                XCTAssertFalse(e.board.isActive(1), "\(c): a missed roll revives nothing")
+            })
+        let counter = IV.Scenario("edge-diamondBonus", allowed: .all,
+            build: { engine([IV.spec(1, 5, "♦"), IV.spec(2, 6, "♥"), IV.spec(3, 7, "♦")]) },
+            fire: { _ in },
+            expect: { e, _, c in
+                let want = Int(def.num("value", 25) + def.num("perDiamond", 5) * 2)
+                XCTAssertEqual(e.baseLiveCounter(0), want, "\(c): 25% + 5% per ♦ top")
+            })
+        return [revive, miss, counter]
+    }
+
+    /// DUPLICATOR (v7.23): copy a top card onto another (stickers ride; the
+    /// replaced top returns to the deck; the copy is deal-local).
+    static func topCardDuplicateScenarios(_ def: ItemDef) -> [IV.Scenario] {
+        let trigger = IV.Scenario("trigger-copiesWithStickers", allowed: .all,
+            build: {
+                var tops = [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 7, "♣")]
+                tops[0].stickers = [StickerRecord(type: "quickBury")]
+                return IV.engine(tops: tops, deckOrder: [IV.spec(50, 9), IV.spec(51, 10)],
+                                 bases: [def.id, nil, nil])
+            },
+            fire: { _ = $0.baseActivate(col: 0, targetIndex: 0, destIndex: 2) },
+            expect: { e, _, c in
+                let top = e.board.top(2)!
+                XCTAssertEqual(top.value, 5, "\(c): the copy's face")
+                XCTAssertEqual(top.stickers.map(\.type), ["quickBury"], "\(c): stickers copy too")
+                XCTAssertNotEqual(top.id, 1, "\(c): the copy is its own (deal-local) identity")
+            })
+        let spend = IV.Scenario("edge-chargeSpent", allowed: .all,
+            build: { IV.engine(tops: [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 7)],
+                               deckOrder: [IV.spec(50, 9)], bases: [def.id, nil, nil]) },
+            fire: { _ = $0.baseActivate(col: 0, targetIndex: 0, destIndex: 1) },
+            expect: { e, _, c in
+                XCTAssertNil(e.baseActivate(col: 0, targetIndex: 0, destIndex: 1),
+                             "\(c): one copy per deal per base")
+            })
+        let invalid = IV.Scenario("mustNotFire-samePile", allowed: .all,
+            build: { IV.engine(tops: [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 7)],
+                               deckOrder: [IV.spec(50, 9)], bases: [def.id, nil, nil]) },
+            fire: { _ = $0.baseActivate(col: 0, targetIndex: 1, destIndex: 1) },
+            expect: { e, _, c in
+                XCTAssertEqual(e.board.top(1)?.id, 2, "\(c): a pile can't copy onto itself")
+            })
+        return [trigger, spend, invalid]
+    }
+
+    /// CURSE SIGHT (v7.23): peek X, X = the column's cursed tops.
+    static func curseCountPeekScenarios(_ def: ItemDef) -> [IV.Scenario] {
+        let trigger = IV.Scenario("trigger-peekPerCursedTop", allowed: .all,
+            build: {
+                var tops = [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 7)]
+                tops[0].stickers = [StickerRecord(type: "leech")]
+                tops[1].stickers = [StickerRecord(type: "mute")]
+                return IV.engine(tops: tops, deckOrder: [IV.spec(50, 9), IV.spec(51, 10)],
+                                 cols: [3], bases: [def.id, nil, nil])
+            },
+            fire: { _ = $0.baseActivate(col: 0) },
+            expect: { e, _, c in
+                XCTAssertEqual(e.run.kamikazeRevealLeft, 2, "\(c): X = the cursed tops")
+            })
+        let none = IV.Scenario("mustNotFire-noCurses", allowed: .all,
+            build: { IV.engine(tops: [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 7)],
+                               deckOrder: [IV.spec(50, 9)], cols: [3], bases: [def.id, nil, nil]) },
+            fire: { _ in },
+            expect: { e, _, c in
+                XCTAssertFalse(e.baseCanActivate(0), "\(c): nothing cursed — amber")
+            })
+        let counter = IV.Scenario("edge-counter", allowed: .all,
+            build: {
+                var tops = [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 7)]
+                tops[2].stickers = [StickerRecord(type: "leech")]
+                return IV.engine(tops: tops, deckOrder: [IV.spec(50, 9)], cols: [3], bases: [def.id, nil, nil])
+            },
+            fire: { _ in },
+            expect: { e, _, c in
+                XCTAssertEqual(e.baseLiveCounter(0), 1, "\(c): the badge counts the cursed tops")
+            })
+        return [trigger, none, counter]
+    }
+
+    /// CURSE DIG (v7.23): bury 1 under each cursed-topped pile in the column.
+    static func curseBuryScenarios(_ def: ItemDef) -> [IV.Scenario] {
+        let trigger = IV.Scenario("trigger-buriesPerCursedTop", allowed: .all,
+            build: {
+                var tops = [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 7)]
+                tops[0].stickers = [StickerRecord(type: "leech")]
+                tops[2].stickers = [StickerRecord(type: "mute")]
+                return IV.engine(tops: tops,
+                                 deckOrder: [IV.spec(50, 9), IV.spec(51, 10), IV.spec(52, 11)],
+                                 cols: [3], bases: [def.id, nil, nil])
+            },
+            fire: { e in _ = e.baseActivate(col: 0) },
+            expect: { e, f, c in
+                XCTAssertEqual(e.deck.remaining(), f.deckRemaining - 2, "\(c): one burial per cursed top")
+                XCTAssertEqual(e.board.piles[0].cards.count, 2, "\(c)")
+                XCTAssertEqual(e.board.piles[2].cards.count, 2, "\(c)")
+                XCTAssertEqual(e.board.piles[1].cards.count, 1, "\(c): the clean top gets nothing")
+            })
+        let none = IV.Scenario("mustNotFire-noCurses", allowed: .all,
+            build: { IV.engine(tops: [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 7)],
+                               deckOrder: [IV.spec(50, 9)], cols: [3], bases: [def.id, nil, nil]) },
+            fire: { _ in },
+            expect: { e, _, c in
+                XCTAssertFalse(e.baseCanActivate(0), "\(c): nothing cursed — amber")
+            })
+        let counter = IV.Scenario("edge-counter", allowed: .all,
+            build: {
+                var tops = [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 7)]
+                tops[1].stickers = [StickerRecord(type: "leech")]
+                return IV.engine(tops: tops, deckOrder: [IV.spec(50, 9)], cols: [3], bases: [def.id, nil, nil])
+            },
+            fire: { _ in },
+            expect: { e, _, c in
+                XCTAssertEqual(e.baseLiveCounter(0), 1, "\(c): the badge counts the digs")
+            })
+        return [trigger, none, counter]
+    }
+
+    /// DEEP REVEAL (v7.23): the reveal-3 — one is genuinely the next draw.
+    static func revealThreeScenarios(_ def: ItemDef) -> [IV.Scenario] {
+        let trigger = IV.Scenario("trigger-revealsThree", allowed: .all,
+            build: { IV.engine(tops: [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 7)],
+                               deckOrder: [IV.spec(50, 9), IV.spec(51, 10), IV.spec(52, 11),
+                                           IV.spec(53, 12), IV.spec(54, 13)],
+                               bases: [def.id, nil, nil]) },
+            fire: { _ = $0.baseActivate(col: 0) },
+            expect: { e, _, c in
+                XCTAssertEqual(e.run.revealCards.count, 3, "\(c): three revealed")
+                XCTAssertTrue(e.run.revealCards.contains(50), "\(c): one is genuinely next")
+            })
+        let spent = IV.Scenario("edge-chargeSpent", allowed: .all,
+            build: { IV.engine(tops: [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 7)],
+                               deckOrder: [IV.spec(50, 9), IV.spec(51, 10), IV.spec(52, 11), IV.spec(53, 12)],
+                               bases: [def.id, nil, nil]) },
+            fire: { _ = $0.baseActivate(col: 0) },
+            expect: { e, _, c in
+                XCTAssertNil(e.baseActivate(col: 0), "\(c): once per deal per base")
+            })
+        let draw = IV.Scenario("edge-nextDrawSpendsIt", allowed: .all,
+            build: { IV.engine(tops: [IV.spec(1, 5), IV.spec(2, 6), IV.spec(3, 7)],
+                               deckOrder: [IV.spec(50, 9), IV.spec(51, 10), IV.spec(52, 11), IV.spec(53, 12)],
+                               bases: [def.id, nil, nil]) },
+            fire: { e in
+                _ = e.baseActivate(col: 0)
+                e.guess(0, .higher)
+            },
+            expect: { e, _, c in
+                XCTAssertTrue(e.run.revealCards.isEmpty, "\(c): the next draw spends the reveal")
+            })
+        return [trigger, spent, draw]
+    }
+
     static func eightTellScenarios(_ def: ItemDef) -> [IV.Scenario] {
         let tops = [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♥"), IV.spec(3, 6, "♣")]
         let trigger = IV.Scenario("trigger-eightTells", allowed: [.guesses, .deck, .board],

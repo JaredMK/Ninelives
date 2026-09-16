@@ -50,8 +50,19 @@ public enum OldJoker {
         case freeShop(taken: Holding, currentPrice: Int)
         /// Wind the Purge slot's price ladder back to its base price.
         case purgeReset(from: Int, to: Int, cost: Int)
-        /// A Joker, and every card at one of `from` becomes `to`.
-        case eights(from: [Int], to: Int, affected: Int)
+        /// Every card of `rank` becomes `suit` (v7.23). Both axes rolled per
+        /// encounter, seeded; `affected` counts the cards it would change.
+        case rankToSuit(rank: Int, suit: String, affected: Int)
+        /// Every card of rank `from` becomes rank `to` — never the same rank.
+        case rankToRank(from: Int, to: Int, affected: Int)
+        /// Two ranks with at least one rank between them; both become the
+        /// `middle`. An odd gap's two middles are rolled HERE and shown on
+        /// the offer, so the player decides knowing which one applies.
+        case meetMiddle(low: Int, high: Int, middle: Int, affected: Int)
+        /// Every card of `blessed` takes a random UNCOMMON sticker, every
+        /// card of `cursed` a random curse (path "blessing") — never the
+        /// same rank on both sides. Counts ride the offer for the UI.
+        case blessingCurse(blessed: Int, cursed: Int, blessings: Int, curses: Int)
         /// Drink money — the player names the amount, zero included.
         case thirsty(purse: Int)
         /// He comes back for what the drink bought (or didn't).
@@ -83,7 +94,10 @@ public enum OldJoker {
             case .collect: return "collect"
             case .freeShop: return "freeShop"
             case .purgeReset: return "purgeReset"
-            case .eights: return "eights"
+            case .rankToSuit: return "rankToSuit"
+            case .rankToRank: return "rankToRank"
+            case .meetMiddle: return "meetMiddle"
+            case .blessingCurse: return "blessingCurse"
             case .thirsty: return "thirsty"
             case .thirstReturn: return "thirstReturn"
             case .duplicate: return "duplicate"
@@ -421,11 +435,59 @@ extension CampaignState {
             // so a price one step up isn't "halved" below the data floor.
             return .purgeReset(from: now, to: max(base, (now + 1) / 2), cost: cfg.int("purgeReset", "cost", 0))
 
-        case "eights":
-            let affected = eightsAffectedCount()
+        case "rankToSuit":
+            // Both axes rolled NOW, on his stream, so a refresh mid-decision
+            // replays the identical offer. A rank you hold none of — or one
+            // already wearing the rolled suit head to toe — changes nothing,
+            // and a no-op is not an offer (the retired Eights' rule).
+            let rank = minRank + rng.index(maxRank - minRank + 1)
+            let suit = allSuits[rng.index(allSuits.count)]
+            let affected = getRunDeck().filter {
+                !$0.joker && !$0.blank && $0.currentRank == rank && $0.suit != suit
+            }.count
             guard affected > 0 else { return nil }
-            return .eights(from: eightsFromRanks(), to: cfg.int("eights", "to", 8),
-                           affected: affected)
+            return .rankToSuit(rank: rank, suit: suit, affected: affected)
+
+        case "rankToRank":
+            // Rank B is pre-filtered to NEVER equal rank A — one draw each,
+            // no in-loop reroll.
+            let from = minRank + rng.index(maxRank - minRank + 1)
+            let others = (minRank...maxRank).filter { $0 != from }
+            let to = others[rng.index(others.count)]
+            let affected = ownedCardsAtRank(from).count
+            guard affected > 0 else { return nil }
+            return .rankToRank(from: from, to: to, affected: affected)
+
+        case "meetMiddle":
+            // Two ranks with at least one rank BETWEEN them, one draw over
+            // every such pair. An EVEN gap has one exact middle; an odd gap
+            // has two — the tie is rolled NOW so the offer can show which
+            // middle applies before the player decides.
+            var pairs: [(Int, Int)] = []
+            for lo in minRank...maxRank where lo + 2 <= maxRank {
+                for hi in (lo + 2)...maxRank { pairs.append((lo, hi)) }
+            }
+            guard !pairs.isEmpty else { return nil }
+            let (lo, hi) = pairs[rng.index(pairs.count)]
+            let affected = ownedCardsAtRank(lo).count + ownedCardsAtRank(hi).count
+            guard affected > 0 else { return nil }
+            let gap = hi - lo
+            let middle = lo + gap / 2 + (gap % 2 == 0 ? 0 : rng.index(2))
+            return .meetMiddle(low: lo, high: hi, middle: middle, affected: affected)
+
+        case "blessingCurse":
+            // Rank A takes the stickers, rank B the curses — B is pre-filtered
+            // to a DIFFERENT rank. Each side needs at least one card that can
+            // actually take what it's being handed (at-cap cards are skipped,
+            // never replaced), or the offer is half-dead and folds.
+            let blessed = minRank + rng.index(maxRank - minRank + 1)
+            let others = (minRank...maxRank).filter { $0 != blessed }
+            let cursed = others[rng.index(others.count)]
+            let blessings = blessingTakers(atRank: blessed).count
+            let curses = blessingCurseTakers(atRank: cursed).count
+            guard blessings > 0, curses > 0 else { return nil }
+            return .blessingCurse(blessed: blessed, cursed: cursed,
+                                  blessings: blessings, curses: curses)
 
         case "thirsty":
             return .thirsty(purse: coins)
@@ -533,19 +595,59 @@ extension CampaignState {
 }
 
 extension CampaignState {
-    /// The ranks EIGHTS converts (Ace is 14, so it eats your highest and lowest).
-    public func eightsFromRanks() -> [Int] {
-        let raw = data.items.oldJoker.raw["eights"]?.asObject?["from"]?.asArray ?? []
-        let ranks = raw.compactMap { $0.asNumber.map(Int.init) }
-        return ranks.isEmpty ? [14, 2] : ranks
+    /// Owned, ordinary (non-Joker, non-Blank) cards showing `rank` — the rank
+    /// reads every v7.23 offer is built on.
+    public func ownedCardsAtRank(_ rank: Int) -> [CardSpec] {
+        getRunDeck().filter { !$0.joker && !$0.blank && $0.currentRank == rank }
     }
 
-    /// How many cards EIGHTS would actually change. Zero means the offer would
-    /// be a no-op, and a no-op is not an offer.
-    public func eightsAffectedCount() -> Int {
-        let from = Set(eightsFromRanks())
-        let to = data.items.oldJoker.int("eights", "to", 8)
-        return getRunDeck().filter { !$0.joker && !$0.blank && from.contains($0.currentRank) && $0.currentRank != to }.count
+    /// The BLESSING's sticker pool (v7.23): the normal grantable pool's
+    /// UNCOMMON band. Empty under a no-stickers deck rule (Rocko).
+    public func blessingStickerPool() -> [ItemDef] {
+        guard !rules().noStickers else { return [] }
+        // The grant pool gates like every acquisition path (unlocked only —
+        // a blessing must never hand out a locked sticker).
+        return data.stickerTypes.grantableBase()
+            .filter { $0.tier == "uncommon" && itemUnlocks.isUnlocked($0) }
+    }
+
+    /// The BLESSING's curse pool: the shared weighted pool for path
+    /// "blessing". The SEVERE band is excluded at the DATA level (Saboteur's
+    /// curseExclude names "blessing" in items.js) — the curse is a bundle's
+    /// stated price, never a column trap.
+    public func blessingCursePool() -> [ItemDef] {
+        guard !rules().noStickers else { return [] }
+        return data.stickerTypes.cursePool(path: "blessing")
+    }
+
+    /// BLESSING side: owned cards of `rank` that can actually TAKE an
+    /// uncommon sticker right now — a card at the sticker cap, or eligible
+    /// for nothing in the pool, is skipped (never replaced).
+    public func blessingTakers(atRank rank: Int) -> [CardSpec] {
+        let pool = blessingStickerPool()
+        guard !pool.isEmpty else { return [] }
+        return ownedCardsAtRank(rank).filter { card in
+            pool.contains { CardRules.stickerEligible(card, $0.id, data: data) }
+        }
+    }
+
+    /// CURSE side: owned cards of `rank` with room for a "blessing"-path
+    /// curse. An already-cursed card qualifies — curses STACK; only the cap,
+    /// a duplicate type and the call-block cap refuse (stickerEligible).
+    public func blessingCurseTakers(atRank rank: Int) -> [CardSpec] {
+        let pool = blessingCursePool()
+        guard !pool.isEmpty else { return [] }
+        return ownedCardsAtRank(rank).filter { card in
+            pool.contains { CardRules.stickerEligible(card, $0.id, data: data) }
+        }
+    }
+
+    /// Both halves of BLESSING & CURSE must be able to land at DIFFERENT
+    /// ranks — he never blesses and curses the same rank.
+    public func blessingCurseFeasible() -> Bool {
+        let blessRanks = (minRank...maxRank).filter { !blessingTakers(atRank: $0).isEmpty }
+        let curseRanks = (minRank...maxRank).filter { !blessingCurseTakers(atRank: $0).isEmpty }
+        return blessRanks.contains { a in curseRanks.contains { $0 != a } }
     }
 
     /// THE STRIP's tally (v7.19): every sticker on every OWNED card, with the
@@ -591,8 +693,14 @@ extension OldJoker {
             // Nothing to wind back until the ladder has actually climbed.
             case "purgeReset": return c.removalsBought > 0
                                       && c.coins >= cfg.int("purgeReset", "cost", 0)
-            // Needs at least one card he would actually change.
-            case "eights":    return c.eightsAffectedCount() > 0
+            // v7.23: the three rank-reshaping offers need at least one
+            // ordinary card in the deck to point at; the per-rank guards
+            // live in buildOffer (a rolled rank you hold none of folds).
+            case "rankToSuit", "rankToRank", "meetMiddle":
+                return c.getRunDeck().contains { !$0.joker && !$0.blank }
+            // BLESSING & CURSE needs both halves able to land, at different
+            // ranks (a blessable card at one rank, a cursable card at another).
+            case "blessingCurse": return c.blessingCurseFeasible()
             // He'll ask for a drink whether or not you have one to give —
             // being asked with an empty purse is part of it. But never a
             // SECOND drink while the first is still unsettled (reachable now

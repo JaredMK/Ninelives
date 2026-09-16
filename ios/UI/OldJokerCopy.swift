@@ -41,8 +41,14 @@ enum OldJokerCopy {
             return "One of yours, and the next shop forgets how to charge you."
         case .purgeReset:
             return "That slot's been bleeding you. I can have a word with it."
-        case .eights:
-            return "Aces and deuces. All that distance, and for what? Come to the middle."
+        case .rankToSuit:
+            return "A suit is where a card sleeps. I can move a whole rank in its sleep."
+        case .rankToRank:
+            return "Faces are cheap. I've worn a dozen."
+        case .meetMiddle:
+            return "All that distance, and for what? Come to the middle."
+        case .blessingCurse:
+            return "One hand gives. Ask the other what it takes."
         case .thirsty:
             return "I'm dry. Whatever you can spare. I'm not proud about the amount."
         case .thirstReturn(let paid, _):
@@ -77,7 +83,10 @@ enum OldJokerCopy {
         case .collect: return "The Collection"
         case .freeShop: return "On the House"
         case .purgeReset: return "The Reset"
-        case .eights: return "Eights"
+        case .rankToSuit: return "The New Suit"
+        case .rankToRank: return "The New Face"
+        case .meetMiddle: return "Meet in the Middle"
+        case .blessingCurse: return "The Blessing and the Curse"
         case .thirsty: return "The Drink"
         case .thirstReturn(let paid, _):
             return paid > 0 ? "The Drink, Repaid" : "About That Drink"
@@ -133,9 +142,14 @@ enum OldJokerCopy {
             let stepNow = Int(GameData.shared.items.store.removal.priceStep) + c.purgeStepBonus
             let stepAfter = stepNow + GameData.shared.items.oldJoker.int("purgeReset", "stepIncrease", 1)
             return "The cost to purge a card in the shop is cut in half, \(from) down to \(to). But purge cost increases by \(stepAfter)+ each time after instead of \(stepNow)."
-        case .eights(let from, let to, let affected):
-            let names = from.sorted(by: >).map { rankWord($0) }.joined(separator: " and ")
-            return "Every \(names) in your deck becomes a \(to). \(affected) card\(affected == 1 ? "" : "s") in all."
+        case .rankToSuit(let rank, let suit, let affected):
+            return "Every \(rankWord(rank)) in your deck becomes \(suit). \(affected) card\(affected == 1 ? "" : "s") in all."
+        case .rankToRank(let from, let to, let affected):
+            return "Every \(rankWord(from)) in your deck becomes a \(rankWord(to)). \(affected) card\(affected == 1 ? "" : "s") in all."
+        case .meetMiddle(let low, let high, let middle, let affected):
+            return "Every \(rankWord(low)) and \(rankWord(high)) in your deck becomes a \(rankWord(middle)). \(affected) card\(affected == 1 ? "" : "s") in all."
+        case .blessingCurse(let blessed, let cursed, let blessings, let curses):
+            return "Every \(rankWord(blessed)) gains a random uncommon sticker; every \(rankWord(cursed)) takes a curse. \(blessings) blessed, \(curses) cursed."
         case .thirsty(let purse):
             return purse > 0
                 ? "Give him what you like."
@@ -207,7 +221,8 @@ enum OldJokerCopy {
         case .duplicate:
             break   // the mark stays hidden until the copy is placed (v6.52)
         case .ride, .cut, .marker, .twoDoors, .insurance, .collect,
-             .purgeReset, .eights, .thirsty, .thirstReturn:
+             .purgeReset, .thirsty, .thirstReturn,
+             .rankToSuit, .rankToRank, .meetMiddle, .blessingCurse:
             break       // these trade in cards, coins and routes, not named items
         case .stripStickers:
             break       // every sticker goes — there is no ONE item to name
@@ -356,10 +371,22 @@ enum OldJokerCopy {
                              detail: "\(from) → \(to) · steeper after",
                              role: c.coins >= cost ? .gold : .plain, choice: .accept,
                              enabled: c.coins >= cost))
-        case .eights(_, let to, let affected):
-            out.append(.init(label: "COME TO THE MIDDLE",
-                             detail: "\(affected) card\(affected == 1 ? "" : "s") → \(to)",
+        case .rankToSuit(let rank, let suit, let affected):
+            out.append(.init(label: "CHANGE THEIR SUITS",
+                             detail: "\(affected) \(rankWord(rank))\(affected == 1 ? "" : "s") → \(suit)",
                              role: .cta, choice: .accept))
+        case .rankToRank(let from, let to, let affected):
+            out.append(.init(label: "CHANGE THEIR FACES",
+                             detail: "\(affected) \(rankWord(from))\(affected == 1 ? "" : "s") → \(rankWord(to))",
+                             role: .cta, choice: .accept))
+        case .meetMiddle(_, _, let middle, let affected):
+            out.append(.init(label: "COME TO THE MIDDLE",
+                             detail: "\(affected) card\(affected == 1 ? "" : "s") → \(rankWord(middle))",
+                             role: .cta, choice: .accept))
+        case .blessingCurse(_, _, let blessings, let curses):
+            out.append(.init(label: "TAKE BOTH",
+                             detail: "\(blessings) blessed · \(curses) cursed",
+                             role: .gold, choice: .accept))
         case .thirsty:
             // The amount is chosen on the modal's own stepper, and GIVE HIM
             // NOTHING is already the refusal — so this offer takes NO decline

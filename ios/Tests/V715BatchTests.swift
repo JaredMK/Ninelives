@@ -17,8 +17,10 @@ final class V715BatchTests: XCTestCase {
         let curses = data.stickerTypes.all().filter(\.cursed)
         XCTAssertEqual(curses.count, 15)
         XCTAssertTrue(curses.allSatisfy { $0.curseWeight == 1 }, "flat: \(curses.map { "\($0.id)=\($0.curseWeight)" })")
-        // curseExclude pathways are untouched.
-        XCTAssertEqual(Set(data.stickerTypes.get("saboteur")?.curseExclude ?? []), ["purge", "duplicate", "sticker"])
+        // curseExclude pathways are untouched (v7.23: "blessing" joins
+        // Saboteur's — the Joker's blessing bundle's curse leg).
+        XCTAssertEqual(Set(data.stickerTypes.get("saboteur")?.curseExclude ?? []),
+                       ["purge", "duplicate", "sticker", "blessing"])
         XCTAssertTrue(data.stickerTypes.get("flatline")?.curseExclude.contains("duplicate") == true)
         XCTAssertTrue(data.stickerTypes.get("leech")?.curseExclude.isEmpty == true)
         // A uniform roll: the "sticker" pathway (everything but Saboteur)

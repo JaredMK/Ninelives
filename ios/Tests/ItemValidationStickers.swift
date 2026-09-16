@@ -10,6 +10,22 @@ enum IVStickers {
     /// A landing scenario family: `sticker` rides the DRAWN card (or the pile
     /// top when `onTop`), a correct HIGHER guess fires the landing. Returns
     /// trigger + last-card-in-deck edge + must-not-fire (no sticker).
+
+    /// v7.23: build a deal WITHOUT the harness's post-startRun rebuild (the
+    /// deal-start commons override mutates the deal's LiveCards; the rebuild
+    /// would wipe it). Carrier found wherever the deal put it.
+    static func dealStartEngine(_ specs: [CardSpec], piles: Int = 3) -> GameEngine {
+        let e = GameEngine(deckSpecs: specs, pileCount: piles,
+                           runConfig: RunConfig(cols: Array(repeating: 1, count: piles)))
+        e.start(seedOverride: 7)
+        e.startRun(pillars: Array(repeating: nil, count: piles),
+                   bases: Array(repeating: nil, count: piles), samePower: .some(nil))
+        return e
+    }
+    static func cardAnywhere(_ e: GameEngine, _ id: Int) -> LiveCard? {
+        e.deck.peekAll().first { $0.id == id } ?? e.board.piles.flatMap(\.cards).first { $0.id == id }
+    }
+
     static func landingFamily(_ def: ItemDef, onTop: Bool = false,
                               topRank: Int = 5, drawnRank: Int = 9,
                               topSuit: String = "♠", drawnSuit: String = "♠",
@@ -498,6 +514,77 @@ enum IVStickers {
                                            "\(c): a card landing ON the carrier does not fire it (v6.78 pin)")
                         }),
                    killConverts(def)]
+
+        case "becomeCommonRank":
+            // COMMON TOUCH (v7.23): at DEAL START the carrier takes the full
+            // deck's most-held rank — a deal-local override, re-read per deal.
+            return [
+                IV.Scenario("trigger-dealStartTakesMostHeld", allowed: [.deck, .board],
+                    build: { dealStartEngine([IV.spec(1, 9), IV.spec(2, 9), IV.spec(3, 5),
+                                              IV.spec(50, 2, "♥", [def.id]), IV.spec(51, 9), IV.spec(52, 9)]) },
+                    fire: { _ in },   // the override already happened at startRun
+                    expect: { e, _, c in
+                        XCTAssertEqual(cardAnywhere(e, 50)?.value, 9,
+                                       "\(c): the carrier took the most-held rank at deal start")
+                    }),
+                IV.Scenario("edge-tiesGoLowest", allowed: [.deck, .board],
+                    build: { dealStartEngine([IV.spec(1, 9), IV.spec(2, 7), IV.spec(3, 5),
+                                              IV.spec(50, 2, "♥", [def.id]), IV.spec(51, 9), IV.spec(52, 7)]) },
+                    fire: { _ in },
+                    expect: { e, _, c in
+                        // 9s and 7s tie at 2 each → the lowest wins.
+                        XCTAssertEqual(cardAnywhere(e, 50)?.value, 7, "\(c): ties break lowest")
+                    }),
+                IV.Scenario("edge-jokerCarrierStays", allowed: [.deck, .board],
+                    build: {
+                        var j = CardSpec.joker(id: 50)
+                        j.stickers = [StickerRecord(type: def.id)]
+                        return IV.engine(tops: [IV.spec(1, 9), IV.spec(2, 7), IV.spec(3, 5)],
+                                         deckOrder: [j, IV.spec(51, 9)])
+                    },
+                    fire: { _ in },
+                    expect: { e, _, c in
+                        let carrier = cardAnywhere(e, 50)
+                        XCTAssertTrue(carrier?.joker == true && carrier?.value == 0,
+                                      "\(c): a rankless carrier keeps its face")
+                    }),
+            ]
+
+        case "becomeCommonSuit":
+            // COMMON THREAD (v7.23): the suit twin — most common suit at deal start.
+            return [
+                IV.Scenario("trigger-dealStartTakesMostCommonSuit", allowed: [.deck, .board],
+                    build: { dealStartEngine([IV.spec(1, 5, "♠"), IV.spec(2, 6, "♠"), IV.spec(3, 7, "♥"),
+                                              IV.spec(50, 2, "♥", [def.id]), IV.spec(51, 9, "♠"), IV.spec(52, 10, "♦")]) },
+                    fire: { _ in },
+                    expect: { e, _, c in
+                        XCTAssertEqual(cardAnywhere(e, 50)?.suit, "♠",
+                                       "\(c): the carrier took the most common suit at deal start")
+                    }),
+                IV.Scenario("edge-tiesGoCanonical", allowed: [.deck, .board],
+                    build: { dealStartEngine([IV.spec(1, 5, "♥"), IV.spec(2, 6, "♦"), IV.spec(3, 7, "♣"),
+                                              IV.spec(50, 2, "♠", [def.id]), IV.spec(51, 9, "♥"), IV.spec(52, 10, "♦")]) },
+                    fire: { _ in },
+                    expect: { e, _, c in
+                        // ♥♦ tie at 2 each (♣ has 1, the carrier's ♠ 1) → the
+                        // canonical order (♦ ♥ ♣ ♠) picks ♦.
+                        XCTAssertEqual(cardAnywhere(e, 50)?.suit, "♦",
+                                       "\(c): ties break in canonical suit order")
+                    }),
+                IV.Scenario("edge-jokerCarrierStays", allowed: [.deck, .board],
+                    build: {
+                        var j = CardSpec.joker(id: 50)
+                        j.stickers = [StickerRecord(type: def.id)]
+                        return IV.engine(tops: [IV.spec(1, 5, "♠"), IV.spec(2, 6, "♠"), IV.spec(3, 7, "♥")],
+                                         deckOrder: [j, IV.spec(51, 9, "♠")])
+                    },
+                    fire: { _ in },
+                    expect: { e, _, c in
+                        let carrier = cardAnywhere(e, 50)
+                        XCTAssertTrue(carrier?.joker == true && carrier?.value == 0,
+                                      "\(c): a rankless carrier keeps its face")
+                    }),
+            ]
 
         case "stickerWard":
             // WARD (v7.22): no landing effect of its own — its moment is the

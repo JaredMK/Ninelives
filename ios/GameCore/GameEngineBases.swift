@@ -95,6 +95,19 @@ extension GameEngine {
         }
         case "chorus":            return !alive.isEmpty
         case "diamondBoost":      return alive.contains { matchesSuit(board.top($0), "♦") }
+        // ── v7.23 bases ───────────────────────────────────────────────────
+        // MASS REVIVE: dead piles to revive, a live board to read the ♦ tops.
+        case "massRevive":        return board.aliveCount() > 0 && (0..<board.size).contains { !board.isActive($0) }
+        // DUPLICATOR: needs two distinct alive tops on the board (it is
+        // BOARD-WIDE — the text names no column).
+        case "topCardDuplicate":  return board.aliveCount() >= 2
+        // CURSE SIGHT / CURSE DIG: something cursed on a column top.
+        case "curseCountPeek", "curseBury":
+            return !deck.isEmpty && alive.contains {
+                board.top($0)?.stickers.contains(where: { stickerTypes.get($0.type)?.cursed == true }) ?? false
+            }
+        // DEEP REVEAL: a deck to read.
+        case "revealThree":       return !deck.isEmpty
         // MISSING RANK DIG (v6.98): BOARD-WIDE (the Ballast scope rule) —
         // needs a rank actually missing, a deck card to bury, and a live board.
         case "missingRankDig":    return !deck.isEmpty && colAlivePiles(col).contains { missingNeighborCount(topRankOf: $0) > 0 }
@@ -151,6 +164,20 @@ extension GameEngine {
         case "purgeDiscount":
             // The cut it would bank: perDiamond × ♦-topped alive piles.
             return topCount("♦") * base.int("perDiamond", 1)
+        // ── v7.23 bases ───────────────────────────────────────────────────
+        case "massRevive":
+            // The CURRENT roll's odds, as a percent — ♦-topped alive piles
+            // board-wide feed it.
+            let diamonds = (0..<board.size).filter { board.isActive($0) && matchesSuit(board.top($0), "♦") }.count
+            return Int(base.num("value", 25) + base.num("perDiamond", 5) * Double(diamonds))
+        case "curseCountPeek":
+            // X = the column's cursed tops.
+            return alive.reduce(0) { $0 + ((board.top($1)?.stickers.contains {
+                stickerTypes.get($0.type)?.cursed == true } ?? false) ? 1 : 0) }
+        case "curseBury":
+            // One burial per cursed-topped pile in the column.
+            return alive.reduce(0) { $0 + ((board.top($1)?.stickers.contains {
+                stickerTypes.get($0.type)?.cursed == true } ?? false) ? 1 : 0) }
         case "emptyPurse":
             // v7.01: cards the spend would bury — purse ÷ perCoins
             // (campaign-wired only — no purse provider, no number).
@@ -308,7 +335,8 @@ extension GameEngine {
     /// caller reads them and drains them again on the result (`purseSpent`).
     /// Spends the charge and fires the effect.
     @discardableResult
-    public func baseActivate(col: Int, targetIndex: Int? = nil, purseCoins: Int = 0) -> BaseResult? {
+    public func baseActivate(col: Int, targetIndex: Int? = nil, destIndex: Int? = nil,
+                             purseCoins: Int = 0) -> BaseResult? {
         guard baseAvailable(col), let base = baseForColumn(col) else { return nil }
         // Validate the target for pile-target Bases (column-scoped). Demolish
         // lost its target pick in v6.51 — it destroys its OWN column's Pillar.
@@ -474,6 +502,67 @@ extension GameEngine {
             res.index = target
             res.returnedCount = all.count
             logLine("revived pile \(target + 1) — kept the killing card as its pile card; \(all.count) buried cards shuffled into the deck")
+
+        // ── v7.23 bases ───────────────────────────────────────────────────
+        case "massRevive":
+            // MASS REVIVE: one roll at value% + perDiamond% per ♦-topped
+            // ALIVE pile on the BOARD — revives EVERY dead pile.
+            let diamonds = (0..<board.size).filter { board.isActive($0) && matchesSuit(board.top($0), "♦") }.count
+            let chance = (base.num("value", 25) + base.num("perDiamond", 5) * Double(diamonds)) / 100
+            let dead = (0..<board.size).filter { !board.isActive($0) }
+            guard !dead.isEmpty else { break }
+            if rollChance("base", base.id, base.label, chance, col: col) {
+                for t in dead { board.revive(t) }
+                res.revived = dead
+                logLine("MASS REVIVE: every dead pile rises (\(dead.count))")
+                recT("base", base.id, base.label, ["revived": Double(dead.count)])
+            }
+
+        case "topCardDuplicate":
+            // DUPLICATOR (v7.23): the UI runs BOTH picks first (the copy's
+            // source top, then the top it replaces), so nothing parks and a
+            // cancel never spends the charge. Board-wide, per the text. The
+            // copy is deal-local (a fresh transient id, face + stickers);
+            // the replaced top returns to the deck (hidden).
+            guard let source = targetIndex, let dest = destIndex,
+                  board.isActive(source), board.isActive(dest), source != dest,
+                  let src = board.top(source), board.top(dest) != nil else { break }
+            let maxId = (deck.peekAll().map(\.id) + board.piles.flatMap { $0.cards.map(\.id) }).max() ?? 0
+            let copy = LiveCard(id: maxId + 1, label: src.label, value: src.value, suit: src.suit,
+                                red: src.red, joker: src.joker, blank: src.blank,
+                                stickers: src.stickers, tieSafe: src.tieSafe, wildSuit: src.wildSuit,
+                                revealNext: src.revealNext, suitGuards: src.suitGuards)
+            if let old = board.piles[dest].cards.popLast() { deck.returnCard(old) }
+            board.push(dest, copy)
+            res.index = dest
+            res.cards = [copy]
+            logLine("\(base.label): \(cardName(copy)) copied onto pile \(dest + 1)'s top — the old top went back to the deck")
+
+        case "curseCountPeek":
+            // CURSE SIGHT: peek X upcoming cards, X = the column's CURSED
+            // tops (the spadePeek channel).
+            let x = colAlivePiles(col).filter {
+                board.top($0)?.stickers.contains(where: { stickerTypes.get($0.type)?.cursed == true }) ?? false
+            }.count
+            run.kamikazeRevealLeft = max(run.kamikazeRevealLeft, x)
+            res.peekCount = x
+            res.cards = deck.peek(x)
+            logLine("\(x) cursed top\(x == 1 ? "" : "s"): peeking the next \(x) card\(x == 1 ? "" : "s")")
+
+        case "curseBury":
+            // CURSE DIG: bury 1 under EACH cursed-topped pile in the column.
+            var buried = 0
+            for i in colAlivePiles(col) where board.top(i)?.stickers.contains(where: { stickerTypes.get($0.type)?.cursed == true }) == true {
+                buried += buryTribute(i, 1, base.label)
+            }
+            res.index = col
+            if buried > 0 { recT("base", base.id, base.label, ["buried": Double(buried)]) }
+            logLine("\(base.label): buried \(buried) under the cursed tops")
+
+        case "revealThree":
+            // DEEP REVEAL: the Revealer sticker's reveal-3 (see fireReveal3).
+            fireReveal3(klass: "base", sourceId: base.id, label: base.label)
+            res.cards = run.revealCards.compactMap { id in deck.peekAll().first { $0.id == id } }
 
         case "randomSticker":
             // Targets a RANDOM ELIGIBLE pile card in the column (no player choice).
@@ -795,6 +884,8 @@ extension GameEngine {
         if res.purgedCardId != nil { imp["purged"] = 1; imp["killed"] = 1 }
         if let cl = res.cleansed, cl != 0 { imp["peeled"] = Double(cl) }
         if base.effect == "purgeDiscount", res.purgePriceCut != nil { imp["fires"] = 1 }
+        if base.effect == "massRevive", let rv = res.revived, !rv.isEmpty { imp["revived"] = Double(rv.count) }
+        if base.effect == "topCardDuplicate", res.cards != nil { imp["copies"] = 1 }
         if base.effect == "diamondBoost", let bp = res.boostedPiles, !bp.isEmpty {
             imp["size"] = Double(base.int("value", 3) * bp.count)
         }

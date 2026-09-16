@@ -394,6 +394,13 @@ enum IVBases {
                     expect: { e, _, c in XCTAssertEqual(e.run.basesUsed?[0], false, "\(c)") }),
             ]
 
+        // ── v7.23 bases (scenario funcs live beside the pillar scenarios) ──
+        case "massRevive":           return IVPillarsBases.massReviveScenarios(def)
+        case "topCardDuplicate":     return IVPillarsBases.topCardDuplicateScenarios(def)
+        case "curseCountPeek":       return IVPillarsBases.curseCountPeekScenarios(def)
+        case "curseBury":            return IVPillarsBases.curseBuryScenarios(def)
+        case "revealThree":          return IVPillarsBases.revealThreeScenarios(def)
+
         case "randomSticker":
             return [
                 IV.Scenario("trigger", allowed: .all,

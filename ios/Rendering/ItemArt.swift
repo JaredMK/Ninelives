@@ -1391,6 +1391,45 @@ public enum ItemArt {
             ".....KDDDDK.....",
             "......KDDK......",
             ".......KK......."],
+
+        // Common Touch (v7.23): the card takes the most-held rank — a hand
+        // pressing onto a bar chart's tallest bar.
+        "becomeCommonRank": [
+            "................",
+            "..........KK....",
+            "..........KK....",
+            ".....KK...KK....",
+            ".....KK.KKKK....",
+            ".KK..KKK.KKKK...",
+            ".KKK.KK..KKKK...",
+            ".KKK.KK..KKKKK..",
+            ".KKKKKK..KKKKK..",
+            "..KKKKK.KKKKKK..",
+            "...KKKK.KKKKKK..",
+            "....KKKKKKKKK...",
+            ".....KKKKKKK....",
+            "......KKKKK.....",
+            ".......KKK......",
+            "................"],
+        // Common Thread (v7.23): the card takes the most common suit — a
+        // threaded needle sewing a ♥♦♣♠ row into one colour.
+        "becomeCommonSuit": [
+            "................",
+            "..KKKK..........",
+            "..K..KK.........",
+            "..K....KK.......",
+            "..K......KKKK...",
+            "..KK.......KKK..",
+            "...KK.........K.",
+            "....KK........K.",
+            ".....KK.......K.",
+            "......KK......K.",
+            ".......KK....K..",
+            "........KK..K...",
+            "..KKKK...KKK....",
+            "..KKKK..KK......",
+            "....KKKKK.......",
+            "................"],
         // Network Coins (v7.19): +1 coin per matching pile — the SAME web,
         // but its nodes are gold COINS (four corners + the hub), pairing it
         // with Network Bury while reading as the coin family.
@@ -1837,6 +1876,20 @@ public enum ItemArt {
             ".......X..X.",
             "........XXXX",
             "............"],
+        // Same-Power Magnet (v7.23): a horseshoe magnet pulling a charge bolt.
+        "samePowerMagnet": [
+            ".XXXX..XXXX...",
+            ".XXXX..XXXX...",
+            ".XXXX..XXXX...",
+            ".XXXX..XXXX...",
+            ".XXXX..XXXX...",
+            ".XXXX..XXXX...",
+            "..XXXX..XX.X..",
+            "..XXXXXX..XX..",
+            "...XXXX...X.X.",
+            "............XX..",
+            "............X...",
+            "............X..."],
         // Column Tie-Safe: every pile survives a tie (shield + "=").
         "columnTieSafe": [
             "..XXXXXXXX..",
@@ -2838,6 +2891,76 @@ public enum ItemArt {
 
     /// The bases' own 12×12 symbols (same "X" = accent convention).
     private static let baseGlyphs: [String: [String]] = [
+        // Mass Revive (v7.23): three mounds, the middle one rising lit.
+        "massRevive": [
+            "............",
+            ".....PP.....",
+            ".....PP.....",
+            "...PPPPPP...",
+            "...PPPPPP...",
+            "..XXPPPPXX..",
+            ".XXXXXX.XXX.",
+            ".XXXXXX.XXX.",
+            ".XXXXXX.XXX.",
+            "............",
+            "............",
+            "............"],
+        // Duplicator (v7.23): one card, its twin sliding off.
+        "topCardDuplicate": [
+            "..XXXXX.......",
+            "..X...X.......",
+            "..X.X.X.XXXX..",
+            "..X...X.X..X..",
+            "..XXXXX.X.XX..",
+            "...XXXXX...X..",
+            ".....X..X..X..",
+            ".....XXXXXXX..",
+            "............",
+            "............",
+            "............",
+            "............"],
+        // Curse Sight (v7.23): an eye with a red glint at the centre.
+        "curseCountPeek": [
+            "............",
+            "....XXXX....",
+            "..XXXXXXXX..",
+            ".XX.RRXX.XX.",
+            ".X.RRRRX..X.",
+            ".X.RRRRX..X.",
+            ".XX.RRXX.XX.",
+            "..XXXXXXXX..",
+            "....XXXX....",
+            "............",
+            "............",
+            "............"],
+        // Curse Dig (v7.23): a shovel biting under a red marker.
+        "curseBury": [
+            ".....RR.......",
+            "....RRRR......",
+            ".....RR.......",
+            "......X.......",
+            ".....X.X......",
+            "....X...X.....",
+            "...X.....X....",
+            "..X.......X...",
+            "..XX.....XX...",
+            "...XXXXXXX....",
+            "............",
+            "............"],
+        // Deep Reveal (v7.23): three cards fanned, the middle one face-lit.
+        "revealThree": [
+            "..X...X...X...",
+            "..XX..X..XX...",
+            "..X.X.X.X.X...",
+            "..X..XXX..X...",
+            "..X..XXX..X...",
+            "..X.X.X.X.X...",
+            "..XX..X..XX...",
+            "..X...X...X...",
+            "............",
+            "............",
+            "............",
+            "............"],
         // Kamikaze: kill a ♠ pile, peek 3 (explosion burst).
         "kamikaze": [
             ".....X......",

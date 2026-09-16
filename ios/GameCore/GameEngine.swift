@@ -656,6 +656,43 @@ public final class GameEngine {
         }
         // (v7.15: the Rank Shield deal-start pick is gone — Solo Shield reads
         // the full deck live at each landing, in landingSave.)
+        // THE COMMONS PAIR (v7.23 — becomeCommonRank / becomeCommonSuit):
+        // carriers re-read the FULL deck at every deal start and take its
+        // most-held rank / most common suit FOR THE DEAL — a deal-local
+        // override (LiveCard fields are per-deal; the card's own rank/suit
+        // changers still wrote the card, and next deal this re-reads).
+        // Ties: the Chorus rules — lowest rank, canonical-first suit. A
+        // rankless carrier (★/∅) stays itself. A bare engine reads the
+        // deal's own cards (the provider fallback).
+        {
+            let rc = fullDeckRankCounts(), sc = fullDeckSuitCounts()
+            let topRankCount = rc.values.max() ?? 0
+            // Ties: the Chorus rules — LOWEST rank, canonical-first suit.
+            let commonRank = topRankCount > 0
+                ? rc.filter { $0.value == topRankCount }.map(\.key).min()
+                : nil
+            let suitOrder = DeckManager.suits.map(\.symbol)
+            let topSuit = sc.values.max() ?? 0
+            let commonSuit = topSuit > 0 ? suitOrder.first { (sc[$0] ?? 0) == topSuit } : nil
+            if commonRank != nil || commonSuit != nil {
+                let cards = deck.peekAll() + board.piles.flatMap(\.cards)
+                for card in cards {
+                    for st in card.stickers {
+                        guard let t = stickerTypes.get(st.type) else { continue }
+                        if t.behavior == "becomeCommonRank", let commonRank, !card.joker, !card.blank {
+                            card.value = commonRank
+                            card.label = DeckManager.ranks.first { $0.value == commonRank }?.label ?? card.label
+                            recT("sticker", t.id, t.label, ["fires": 1], detail: cardName(card))
+                        }
+                        if t.behavior == "becomeCommonSuit", let commonSuit, !card.joker, !card.blank {
+                            card.suit = commonSuit
+                            card.red = commonSuit == "♥" || commonSuit == "♦"
+                            recT("sticker", t.id, t.label, ["fires": 1], detail: cardName(card))
+                        }
+                    }
+                }
+            }
+        }()
         // CRAZY EIGHTS (v6.76): if 8s are the full deck's most common rank
         // (ties → lowest rank), each pile in the pillar's column STARTS at
         // pile SIZE 8 — latched as a per-pile size bonus at Start Run (the

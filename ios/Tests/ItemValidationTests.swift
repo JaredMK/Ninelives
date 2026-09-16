@@ -78,6 +78,34 @@ final class ItemValidationTests: IVCase {
                     XCTAssertTrue(["♠", "♥", "♦", "♣"].contains(after), "\(def.id)")
                 }
             }
+        case "samePowerMagnet":
+            return {
+                // SAME POWER MAGNET (v7.23): the Mystery Same-Power slot is
+                // ALWAYS on the shelf while equipped — open shelves AND
+                // rerolls — and the equipped read drives the charged start.
+                let c = self.campaign()
+                c.pillarInventory[def.id, default: 0] += 1
+                c.setColumnPillar(col: 0, typeId: def.id)
+                _ = c.openStore()
+                XCTAssertTrue(c.storeOffer?.slots.contains { $0?.kind == "samepower" } ?? false,
+                              "\(def.id): the Mystery Same-Power slot is always offered")
+                _ = c.addCoins(200)
+                var checked = 0
+                for _ in 0..<6 {
+                    if c.rerollStore() {
+                        XCTAssertTrue(c.storeOffer?.slots.contains { $0?.kind == "samepower" } ?? false,
+                                      "\(def.id): rerolls keep the slot stocked")
+                        checked += 1
+                    }
+                }
+                XCTAssertGreaterThan(checked, 0, "\(def.id): the ladder let us reroll")
+                XCTAssertTrue(c.samePowerMagnetEquipped(), "\(def.id): the deal-start read")
+                // And WITHOUT it the slot is back to the roll's mercy (the
+                // helper answers false, so the deal's sameCharge line reads
+                // the shield alone).
+                let bare = self.campaign()
+                XCTAssertFalse(bare.samePowerMagnetEquipped(), "\(def.id): not equipped, no magnet")
+            }
         case "freebie":
             return {
                 // The store rolls exactly one gifted slot; it costs 0 through

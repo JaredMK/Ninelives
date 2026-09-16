@@ -480,7 +480,22 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   (`rollKowboyGame`, `kowboyGameSalt`, weights in `mystery.kowboy.games` —
   `MysteryConfig.kowboyKeys` is the canonical game list, no longer a
   mystery pool). It is a deal the player doesn't play: no deal payout, no
-  deal-end item triggers, no deck progress. His games stay real deals the
+  deal-end item triggers, no deck progress. v7.23: his pool is FIVE — three
+  deal games (below) plus TWO TABLE GAMES that are no deal at all:
+  **BLACKJACK** (`blackjack`: one hand, his own table —
+  `KowboyBlackjack` on `KowboyTableViewController`; bet 1…purse charged at
+  BET time, he hits under 17, soft aces, faces 10, jokers-as-aces, ties
+  push, 1:1; NEVER rolled at a 0 purse — `rollKowboyGame` drops it from the
+  pool — and its debug jump refuses one) and **INSIDE OR OUTSIDE**
+  (`insideOutside`: two gap cards, call the next INSIDE (ties included) or
+  OUTSIDE, +`payout` per right answer chained until a miss or a dry shoe;
+  edge rule: with ties inside no gap is unwinnable, no redraws, rankless
+  draws never inside). The tables are NOT the deal engine: no piles, no
+  pillars/bases/shield/power, no curse minting, cards never leave the deck.
+  They checkpoint their model state on the campaign blob's `kowboyTable`
+  key (flow-side, like the deal specs) and resume mid-game; their finish
+  rides the same contract (pay → clear → checkpoint AFTER → telemetry →
+  result card → map). Debug jumps for both (nodeId −1 clears nothing). His games stay real deals the
   flow starts (e.g. `DealPlanner.RedOrBlackSpec` → `redOrBlackPlan`, whole
   current deck, `mystery.redOrBlack.piles` piles, its own `redorblack` seed
   stream). The
@@ -503,7 +518,7 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   tallies, Quick Bury peels, Peeler strips, the shield); DealController also
   skips the `.stickerConverted` / `.cursePeeled` campaign writes while
   `isRedOrBlack`. Debug: "▶ red or black now" (nodeId −1 → nothing clears).
-  v7.19: his pool is THREE games (equal weights), each with its own spec,
+  v7.19: his pool's three DEAL games (equal weights), each with its own spec,
   seed substream, finish path and debug jump — **THE STANDOFF** (`standoff`:
   9 piles, Higher/Lower only, Same refused game-wide; alternating turns with
   the Kowboy — he acts after a beat via `standoffKowboyChoice`, seeded

@@ -641,27 +641,263 @@ final class OldJokerTests: XCTestCase {
                        "\(before) halved would be \((before + 1) / 2) — the data floor stops it at \(dataFloor)")
     }
 
-    // MARK: - 14. Eights
+    // MARK: - 14. Rank to Suit (v7.23)
 
-    func testEightsFlattensAcesAndTwosAndPaysNothing() {
+    func testRankToSuitTurnsEveryCardOfTheRank() {
         let c = campaign()
-        let from = Set(c.eightsFromRanks())
-        let before = c.getRunDeck().filter { !$0.joker && from.contains($0.currentRank) }.count
-        XCTAssertGreaterThan(before, 0, "the starting deck should hold some")
-        let jokers = c.getRunDeck().filter(\.joker).count
-        let size = c.deckSize()
-        let r = c.resolveOldJoker(.eights(from: c.eightsFromRanks(), to: 8, affected: before),
+        // The pink (alt) deck holds ONE card per rank — add two more 7s so
+        // "every card of the rank" has something to bite into.
+        _ = c.debugAddCard(suit: "♦", rank: 7)
+        _ = c.debugAddCard(suit: "♣", rank: 7)
+        let sevens = c.getRunDeck().filter { !$0.joker && !$0.blank && $0.currentRank == 7 }
+        XCTAssertEqual(sevens.count, 3, "setup: three 7s")
+        let hearts = sevens.filter { $0.suit == "♥" }.count
+        let eightsBefore = c.getRunDeck().filter { !$0.joker && !$0.blank && $0.currentRank == 8 }.count
+        let r = c.resolveOldJoker(.rankToSuit(rank: 7, suit: "♥", affected: sevens.count - hearts),
                                   choice: .accept, nodeId: 1)
-        XCTAssertEqual(c.getRunDeck().filter { !$0.joker && from.contains($0.currentRank) }.count, 0,
-                       "every Ace and 2 is gone")
-        // He pays NOTHING for it — the flatter deck is the entire offer.
-        XCTAssertEqual(c.getRunDeck().filter(\.joker).count, jokers, "no Joker is handed over")
-        XCTAssertEqual(c.deckSize(), size, "…and the deck does not grow")
-        // The result container shows the flattened cards — every changed spec
-        // rides on the Result, already at its new rank.
-        XCTAssertEqual(r?.cards.count, before, "one snapshot per changed card")
-        XCTAssertTrue(r?.cards.allSatisfy { $0.currentRank == 8 } ?? false,
+        XCTAssertNotNil(r)
+        let after = c.getRunDeck().filter { !$0.joker && !$0.blank && $0.currentRank == 7 }
+        XCTAssertEqual(after.count, sevens.count, "no card is gained or lost")
+        XCTAssertTrue(after.allSatisfy { $0.suit == "♥" }, "every 7 is a heart now")
+        XCTAssertTrue(after.allSatisfy {
+            $0.modifications.contains { $0.op == "changeSuit" && $0.to == .string("♥") }
+        }, "…and the changeSuit history records each one")
+        XCTAssertEqual(r?.cards.count, sevens.count - hearts,
+                       "one snapshot per card actually changed")
+        // The other ranks are untouched.
+        XCTAssertEqual(c.getRunDeck().filter { !$0.joker && !$0.blank && $0.currentRank == 8 }.count,
+                       eightsBefore)
+    }
+
+    func testRankToSuitRollsSeededAndOnlyWithATarget() {
+        let c = campaign()
+        var seen = 0
+        for node in 1...4000 {
+            guard case .rankToSuit(let rank, let suit, let affected)? = c.rollOldJoker(node) else { continue }
+            seen += 1
+            XCTAssertTrue((2...14).contains(rank), "node \(node): rank in range")
+            XCTAssertTrue(c.allSuits.contains(suit), "node \(node): a real suit")
+            XCTAssertGreaterThan(affected, 0, "node \(node): never a no-op offer")
+            // The same node replays the identical offer, axes and all.
+            XCTAssertEqual(c.rollOldJoker(node), c.rollOldJoker(node),
+                           "node \(node): a refresh re-rolls the offer")
+        }
+        XCTAssertGreaterThan(seen, 0, "rankToSuit must be reachable")
+        // No ordinary cards at all → none of the rank reshapers are eligible.
+        let stripped = campaign()
+        for card in stripped.getRunDeck() where !card.joker && !card.blank {
+            _ = stripped.removeDeckCard(card.id)
+        }
+        let keys = OldJoker.offerKeysEligible(in: stripped)
+        for k in ["rankToSuit", "rankToRank", "meetMiddle"] {
+            XCTAssertFalse(keys.contains(k), "\(k): nothing to point at, nothing to offer")
+        }
+    }
+
+    // MARK: - 15. Rank to Rank (v7.23)
+
+    func testRankToRankReFacesEveryCardOfTheRankAndNeverToItself() {
+        let c = campaign()
+        _ = c.debugAddCard(suit: "♥", rank: 4)   // pink holds one card per rank — make it two
+        let fours = c.getRunDeck().filter { !$0.joker && !$0.blank && $0.currentRank == 4 }
+        XCTAssertEqual(fours.count, 2, "setup: two 4s")
+        let kingsBefore = c.getRunDeck().filter { $0.currentRank == 13 }.count
+        let r = c.resolveOldJoker(.rankToRank(from: 4, to: 13, affected: fours.count),
+                                  choice: .accept, nodeId: 1)
+        XCTAssertNotNil(r)
+        XCTAssertEqual(c.getRunDeck().filter { $0.currentRank == 4 }.count, 0,
+                       "every 4 is gone")
+        XCTAssertEqual(c.getRunDeck().filter { $0.currentRank == 13 }.count,
+                       kingsBefore + fours.count, "…and all of them are Kings now")
+        XCTAssertTrue(c.getRunDeck().filter { $0.currentRank == 13 && !$0.joker }.contains {
+            $0.modifications.contains { $0.op == "changeRank" && $0.from == .number(4) && $0.to == .number(13) }
+        }, "the changeRank history records the edit")
+        XCTAssertEqual(r?.cards.count, fours.count)
+        XCTAssertTrue(r?.cards.allSatisfy { $0.currentRank == 13 } ?? false,
                       "the snapshots carry the post-change rank")
+    }
+
+    func testRankToRankNeverRollsTheSameRankTwice() {
+        let c = campaign()
+        var seen = 0
+        for node in 1...4000 {
+            guard case .rankToRank(let from, let to, let affected)? = c.rollOldJoker(node) else { continue }
+            seen += 1
+            XCTAssertNotEqual(from, to, "node \(node): A and B are never the same rank")
+            XCTAssertGreaterThan(affected, 0, "node \(node): rank A must be held")
+        }
+        XCTAssertGreaterThan(seen, 0, "rankToRank must be reachable")
+    }
+
+    // MARK: - 16. Meet in the Middle (v7.23)
+
+    func testMeetMiddleCollapsesBothRanksOntoTheMiddle() {
+        let c = campaign()
+        let lows = c.getRunDeck().filter { $0.currentRank == 11 }.count
+        let highs = c.getRunDeck().filter { $0.currentRank == 13 }.count
+        XCTAssertGreaterThan(lows + highs, 0, "the starting deck holds Jacks and Kings")
+        let queensBefore = c.getRunDeck().filter { $0.currentRank == 12 }.count
+        let r = c.resolveOldJoker(.meetMiddle(low: 11, high: 13, middle: 12,
+                                              affected: lows + highs),
+                                  choice: .accept, nodeId: 1)
+        XCTAssertNotNil(r)
+        XCTAssertEqual(c.getRunDeck().filter { $0.currentRank == 11 }.count, 0, "no Jacks left")
+        XCTAssertEqual(c.getRunDeck().filter { $0.currentRank == 13 }.count, 0, "no Kings left")
+        XCTAssertEqual(c.getRunDeck().filter { $0.currentRank == 12 }.count,
+                       queensBefore + lows + highs, "…all of them met at Queen")
+        XCTAssertEqual(r?.cards.count, lows + highs)
+    }
+
+    /// The rolled pair always has at least one rank BETWEEN them, the shown
+    /// middle is exact on an even gap, and an ODD gap's two middles both
+    /// occur for the same pair across a corpus (3+8 → 5 or 6) — and
+    /// whichever it shows is the one that applies.
+    func testMeetMiddleMathIncludingEvenGaps() {
+        let c = campaign()
+        var seen = 0
+        var pairMiddles: [String: Set<Int>] = [:]
+        var resolveChecks = 0
+        for node in 1...4000 {
+            guard case .meetMiddle(let low, let high, let middle, let affected)? = c.rollOldJoker(node)
+            else { continue }
+            seen += 1
+            XCTAssertGreaterThanOrEqual(high - low, 2, "node \(node): room for a rank between")
+            XCTAssertGreaterThan(middle, low); XCTAssertLessThan(middle, high)
+            XCTAssertGreaterThan(affected, 0, "node \(node): at least one side is held")
+            let gap = high - low
+            if gap % 2 == 0 {
+                XCTAssertEqual(middle, low + gap / 2, "node \(node): an even gap's middle is exact")
+            } else {
+                pairMiddles["\(low)-\(high)", default: []].insert(middle)
+                // Whichever middle was shown is the one that lands (spot-check
+                // a few — a fresh campaign per odd-gap offer is expensive).
+                if resolveChecks < 3 {
+                    resolveChecks += 1
+                    let d = campaign()
+                    let middleBefore = d.getRunDeck().filter { $0.currentRank == middle }.count
+                    _ = d.resolveOldJoker(.meetMiddle(low: low, high: high, middle: middle,
+                                                      affected: 1), choice: .accept, nodeId: 1)
+                    XCTAssertEqual(d.getRunDeck().filter { $0.currentRank == low }.count, 0)
+                    XCTAssertEqual(d.getRunDeck().filter { $0.currentRank == high }.count, 0)
+                    XCTAssertEqual(d.getRunDeck().filter { $0.currentRank == middle }.count,
+                                   middleBefore + 2,
+                                   "node \(node): both sides landed on the SHOWN middle")
+                }
+            }
+        }
+        XCTAssertGreaterThan(seen, 0, "meetMiddle must be reachable")
+        XCTAssertTrue(pairMiddles.values.contains { $0.count == 2 },
+                      "an odd gap's two middles must both occur for the same pair")
+    }
+
+    // MARK: - 17. The Blessing and the Curse (v7.23)
+
+    func testBlessingCurseAppliesUncommonStickersAndCurses() {
+        let c = campaign()
+        // Pink (alt deck) holds ONE card per rank — add more 7s and 9s so
+        // both legs have several targets.
+        _ = c.debugAddCard(suit: "♦", rank: 7)
+        _ = c.debugAddCard(suit: "♣", rank: 7)
+        _ = c.debugAddCard(suit: "♥", rank: 9)
+        _ = c.debugAddCard(suit: "♠", rank: 9)
+        // Snapshot by ID: an uncommon blessing may itself mutate the card's
+        // rank (the pool is the full grantable uncommon band), so post-resolve
+        // rank reads can't find the cards — the ids can.
+        let sevenIds = c.getRunDeck().filter { !$0.joker && !$0.blank && $0.currentRank == 7 }.map(\.id)
+        let nineIds = c.getRunDeck().filter { !$0.joker && !$0.blank && $0.currentRank == 9 }.map(\.id)
+        XCTAssertEqual(sevenIds.count, 3); XCTAssertEqual(nineIds.count, 3)
+        let r = c.resolveOldJoker(.blessingCurse(blessed: 7, cursed: 9,
+                                                 blessings: 3, curses: 3),
+                                  choice: .accept, nodeId: 1)
+        XCTAssertNotNil(r)
+        for id in sevenIds {
+            let def = c.findById(id)?.stickers.last.flatMap { data.stickerTypes.get($0.type) }
+            XCTAssertEqual(def?.tier, "uncommon", "the blessing is an UNCOMMON sticker")
+            XCTAssertEqual(def?.cursed, false, "…and never a curse")
+        }
+        for id in nineIds {
+            let def = c.findById(id)?.stickers.last.flatMap { data.stickerTypes.get($0.type) }
+            XCTAssertEqual(def?.cursed, true, "the curse leg lands a real curse")
+        }
+        // The severe band stays out of the blessing path — at the DATA level
+        // (Saboteur's curseExclude names "blessing" in items.js).
+        XCTAssertFalse(c.blessingCursePool().contains { $0.id == "saboteur" },
+                       "Saboteur is the severe band — never a blessing")
+        XCTAssertFalse(data.stickerTypes.cursePool(path: "blessing").contains { $0.id == "saboteur" },
+                       "…excluded by the data itself, no code mirror needed")
+    }
+
+    func testBlessingCurseSkipsAtCapCardsAndStacksOnCursedOnes() {
+        let c = campaign()
+        _ = c.debugAddCard(suit: "♦", rank: 7)
+        _ = c.debugAddCard(suit: "♣", rank: 7)
+        _ = c.debugAddCard(suit: "♥", rank: 9)
+        let sevenIds = c.getRunDeck().filter { !$0.joker && !$0.blank && $0.currentRank == 7 }.map(\.id)
+        let nineIds = c.getRunDeck().filter { !$0.joker && !$0.blank && $0.currentRank == 9 }.map(\.id)
+        XCTAssertEqual(sevenIds.count, 3); XCTAssertEqual(nineIds.count, 2)
+        let cap = data.items.maxStickersPerCard
+        // Fill one 7 to the cap with plain stickers.
+        let fullId = sevenIds[0]
+        guard let fullSpec = c.findById(fullId) else { return XCTFail("setup: card lookup failed") }
+        var fillers = data.stickerTypes.grantableBase()
+            .filter { $0.tier == "common" && CardRules.stickerEligible(fullSpec, $0.id) }
+            .map(\.id)
+        while (c.findById(fullId)?.stickers.count ?? 0) < cap,
+              let next = fillers.first(where: {
+                  guard let spec = c.findById(fullId) else { return false }
+                  return CardRules.stickerEligible(spec, $0)
+              }) {
+            XCTAssertTrue(c.applyStickerDirect(fullId, next), "setup: \(next) should attach")
+            fillers.removeAll { $0 == next }
+        }
+        XCTAssertEqual(c.findById(fullId)?.stickers.count, cap, "setup: one 7 at the cap")
+        // Pre-curse one 9 — a second curse must STACK on it.
+        let markedId = nineIds[0]
+        XCTAssertTrue(c.applyStickerDirect(markedId, "leech"), "setup: the Leech should attach")
+        let r = c.resolveOldJoker(.blessingCurse(blessed: 7, cursed: 9,
+                                                 blessings: 2, curses: 2),
+                                  choice: .accept, nodeId: 1)
+        XCTAssertNotNil(r)
+        XCTAssertEqual(c.findById(fullId)?.stickers.count, cap,
+                       "an at-cap card is SKIPPED — never replaced, never topped up")
+        let marked = c.findById(markedId)
+        XCTAssertEqual(marked?.stickers.count, 2, "the curse stacked onto the cursed card")
+        XCTAssertEqual(marked?.stickers.filter {
+            data.stickerTypes.get($0.type)?.cursed == true }.count, 2,
+                       "…and both marks are curses")
+        // The other two 7s and the other 9 each took exactly one.
+        for id in sevenIds where id != fullId {
+            XCTAssertEqual(c.findById(id)?.stickers.count, 1, "card \(id): one blessing")
+        }
+        for id in nineIds where id != markedId {
+            XCTAssertEqual(c.findById(id)?.stickers.count, 1, "card \(id): one curse")
+        }
+    }
+
+    func testBlessingCurseRollsDistinctRanksAndOnlyWhenBothHalvesCanLand() {
+        let c = campaign()
+        var seen = 0
+        for node in 1...4000 {
+            guard case .blessingCurse(let blessed, let cursed, let b, let cu)? = c.rollOldJoker(node)
+            else { continue }
+            seen += 1
+            XCTAssertNotEqual(blessed, cursed, "node \(node): never one rank on both sides")
+            XCTAssertGreaterThan(b, 0); XCTAssertGreaterThan(cu, 0)
+        }
+        XCTAssertGreaterThan(seen, 0, "blessingCurse must be reachable")
+        // A deck whose ordinary cards all share ONE rank can bless or curse,
+        // never both at different ranks — the offer folds.
+        let thin = campaign()
+        for card in thin.getRunDeck() where !card.joker && !card.blank && card.currentRank != 5 {
+            _ = thin.removeDeckCard(card.id)
+        }
+        XCTAssertFalse(thin.blessingCurseFeasible(),
+                       "one rank can take both marks, but never at DIFFERENT ranks")
+        XCTAssertFalse(OldJoker.offerKeysEligible(in: thin).contains("blessingCurse"))
+        for node in 1...200 {
+            XCTAssertNotEqual(thin.rollOldJoker(node)?.key, "blessingCurse",
+                              "node \(node): never offered when it can't fully land")
+        }
     }
 
     // MARK: - 15/16. Thirsty, and the drink returned
