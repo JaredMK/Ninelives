@@ -164,7 +164,8 @@ public enum CardArt {
             // through to the SYSTEM font (neither game font carries U+2660–6),
             // which is exactly where ♠ and ♣ blurred together.
             if scale.showsPips, face.kind == .normal,
-               let pip = PixelGlyph.suitImage(face.suit, size: scale.pipSize, color: inkColor) {
+               let pip = PixelGlyph.suitImage(face.suit, size: scale.pipSize, color: inkColor,
+                                              selfTint: !face.standardColors) {
                 let inset = scale.pipInset
                 pip.draw(at: CGPoint(x: inset, y: inset), blendMode: .normal, alpha: 0.8)
                 pip.draw(at: CGPoint(x: box.width - pip.size.width - inset,
@@ -186,7 +187,8 @@ public enum CardArt {
             // where ♠/♣ blur together at card scale. JOKER's caption and the
             // blank "?" stay text.
             let suitMark: UIImage? = face.kind == .normal
-                ? PixelGlyph.suitImage(face.suit, size: scale.suitSize, color: inkColor)
+                ? PixelGlyph.suitImage(face.suit, size: scale.suitSize, color: inkColor,
+                                       selfTint: !face.standardColors)
                 : nil
 
             let suitText = face.kind == .joker ? "JOKER" : face.suit

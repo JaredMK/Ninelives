@@ -106,6 +106,16 @@ final class RemovalAndFreebieTests: XCTestCase {
         case "pack":
             let r = c.buyMixedSlot(i)
             XCTAssertTrue(r.ok, "a free pack opens with 0 coins")
+        case "service":
+            // v7.22 services buy through the card picker, never buyMixedSlot:
+            // the Copier needs a source AND the card its copy replaces
+            // (v7.25), the Scrub a card wearing something to strip.
+            let deck = c.getRunDeck().filter { !$0.joker && !$0.blank }
+            if slot.id == "scrub", let bi = c.baseDeck.firstIndex(where: { $0.id == deck[0].id }) {
+                c.baseDeck[bi].stickers.append(StickerRecord(type: "quickBury"))
+            }
+            XCTAssertTrue(c.buyService(slot: i, cardId: deck[0].id, replacing: deck[1].id),
+                          "a free \(slot.id) buys with 0 coins")
         default:
             let r = c.buyMixedSlot(i, mysteryRng: RNG(seed: 777))
             XCTAssertTrue(r.ok, "a free \(slot.kind) buys with 0 coins")

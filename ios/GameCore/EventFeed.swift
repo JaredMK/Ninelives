@@ -88,6 +88,9 @@ public enum EventFeed {
         if values["charge"] != nil { return "Same Shield charged by \(label)" }
         // A bare {fires:1} with none of the above is bookkeeping — but a
         // named fire is still worth one quiet line.
+        // v7.25 THE COMMONS PAIR: the fire names the rank / suit it set.
+        if values["commonRank"] != nil, let detail { return "\(label) fired. Rank is \(detail)" }
+        if values["commonSuit"] != nil, let detail { return "\(label) fired. Suit is \(detail)" }
         if values["fires"] != nil { return "\(label) fired" }
         return nil
     }

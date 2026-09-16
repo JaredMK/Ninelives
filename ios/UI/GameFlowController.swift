@@ -59,11 +59,10 @@ public final class GameFlowController: UIViewController {
     private var currentStandoff: DealPlanner.StandoffSpec?
     /// v7.19 CALL THE SUIT in progress — his third game, same lifecycle.
     private var currentCallTheSuit: DealPlanner.CallTheSuitSpec?
-    /// v7.23 THE KOWBOY's TABLE GAMES (Blackjack / Inside or Outside): the
-    /// live table + its node. No deal runs — the model checkpoints on the
-    /// campaign blob's `kowboyTable` key.
-    private var tableVC: KowboyTableViewController?
-    private var tableNodeId = -1
+    /// v7.25 THE KOWBOY's TABLE GAMES (Blackjack / Inside or Outside) — on
+    /// the deal board since v7.25, the same spec lifecycle as his deal games.
+    private var currentBlackjack: DealPlanner.BlackjackSpec?
+    private var currentInsideOutside: DealPlanner.InsideOutsideSpec?
     /// The deck newly unlocked by this run's first win — celebration armed at
     /// the ♠-boss win, consumed at run termination. Session-only by design.
     private var pendingUnlockCelebration: DeckInfo?
@@ -442,17 +441,18 @@ public final class GameFlowController: UIViewController {
                     subset["callTheSuit"] = .bool(true)
                     subset["kowboyNodeId"] = .number(Double(p.callTheSuitNodeId ?? -1))
                 }
+                if p.blackjack {   // v7.25: the table games resume AS themselves
+                    subset["blackjack"] = .bool(true)
+                    subset["kowboyNodeId"] = .number(Double(p.blackjackNodeId ?? -1))
+                }
+                if p.insideOutside {
+                    subset["insideOutside"] = .bool(true)
+                    subset["kowboyNodeId"] = .number(Double(p.insideOutsideNodeId ?? -1))
+                }
                 blob["dealSubset"] = .object(subset)
             }
         }
         if let nid = pendingAmbushNodeId { blob["pendingAmbushNodeId"] = .number(Double(nid)) }
-        // v7.23: a live Kowboy TABLE checkpoints its model state (flow-side,
-        // like the deal specs') — a kill mid-hand resumes the same hand.
-        if let vc = tableVC {
-            var t = vc.tableState()
-            t["nodeId"] = .number(Double(tableNodeId))
-            blob["kowboyTable"] = .object(t)
-        }
         campaign.saveStore.save(blob)
     }
 
@@ -554,15 +554,21 @@ public final class GameFlowController: UIViewController {
             currentCallTheSuit = sub?["callTheSuit"]?.asBool == true
                 ? DealPlanner.CallTheSuitSpec(nodeId: sub?["kowboyNodeId"]?.asNumber.map(Int.init) ?? -1)
                 : nil
+            currentBlackjack = sub?["blackjack"]?.asBool == true
+                ? DealPlanner.BlackjackSpec(nodeId: sub?["kowboyNodeId"]?.asNumber.map(Int.init) ?? -1)
+                : nil
+            currentInsideOutside = sub?["insideOutside"]?.asBool == true
+                ? DealPlanner.InsideOutsideSpec(nodeId: sub?["kowboyNodeId"]?.asNumber.map(Int.init) ?? -1)
+                : nil
             startDeal(resumeSeed: seed, resumeSubsetIds: subsetIds, resumePiles: subsetPiles,
                       midDeal: loadMidDeal())
         case "store":
             showStore(fresh: false)
         default:
             showMap()
-            // v7.23: a live Kowboy TABLE game reopens over the map — the same
-            // round, restored from the checkpoint.
-            if let t = blob["kowboyTable"]?.asObject { resumeKowboyTable(t) }
+            // (v7.25: a pre-v7.25 `kowboyTable` checkpoint is simply dropped —
+            // the table games are deal-board modes now and resume through
+            // the deal subset like his other games.)
         }
     }
 
@@ -723,6 +729,8 @@ public final class GameFlowController: UIViewController {
         currentRedOrBlack = nil
         currentStandoff = nil
         currentCallTheSuit = nil
+        currentBlackjack = nil
+        currentInsideOutside = nil
         persist(phase: "map")
         showMap()
     }
@@ -848,6 +856,8 @@ public final class GameFlowController: UIViewController {
                                     redOrBlack: currentRedOrBlack,
                                     standoff: currentStandoff,
                                     callTheSuit: currentCallTheSuit,
+                                    blackjack: currentBlackjack,
+                                    insideOutside: currentInsideOutside,
                                     resumeSeed: resumeSeed, resumeSubsetIds: resumeSubsetIds,
                                     resumePiles: resumePiles)
         currentPhase = "run"
@@ -898,6 +908,15 @@ public final class GameFlowController: UIViewController {
         // suit axis (the payout is `payoutMult` × the largest pile).
         if let spec = currentCallTheSuit {
             finishCallTheSuit(o, spec: spec)
+            return
+        }
+        // v7.25 THE KOWBOY's TABLE GAMES: the tally pays, the node clears.
+        if let spec = currentBlackjack {
+            finishBlackjack(o, spec: spec)
+            return
+        }
+        if let spec = currentInsideOutside {
+            finishInsideOutside(o, spec: spec)
             return
         }
         let wasAmbush = currentAmbush != nil
@@ -1284,7 +1303,10 @@ public final class GameFlowController: UIViewController {
                 self.campaign.reset()
                 self.runUnlockPops { self.showMenu() }
             })
-        setScreen(UIViewController())   // blank felt under the victory screen
+        // v7.25: the board the climb ended on stays underneath — the victory
+        // card's PEEK chip shows the pillars and bases it was won with. (A
+        // map-arrival "home" node has the map beneath instead; either way
+        // there is something to look at, never blank felt.)
         presentOverlay(overlay)
     }
 
@@ -2258,7 +2280,7 @@ extension GameFlowController: MapScreenDelegate {
                 : isSuit
                 ? MysteryCast.kowboySuitTerms(piles: piles, payoutMult: csCfg.payoutMult)
                 : isBlackjack ? MysteryCast.kowboyBlackjackTerms
-                : isInOut ? MysteryCast.kowboyInOutTerms(payout: KowboyInOut.payout())
+                : isInOut ? MysteryCast.kowboyInOutTerms(payout: InsideOutside.payoutPerWin())
                 : MysteryCast.kowboyTerms(piles: piles),
             options: options,
             art: ItemArt.kowboy(scale: 5),
@@ -2269,16 +2291,15 @@ extension GameFlowController: MapScreenDelegate {
                 self.oldJokerView = nil
                 // The game is a deal the flow starts; the node clears when it
                 // pays out (finishRedOrBlack / finishStandoff /
-                // finishCallTheSuit), never before — a relaunch mid-game
-                // resumes the game through the persisted spec. v7.23: his
-                // TABLE games (Blackjack, Inside or Outside) are no deal at
-                // all — the table presents over the map and checkpoints its
-                // own state on the campaign blob.
-                if isBlackjack || isInOut {
-                    self.startKowboyTable(isBlackjack ? "blackjack" : "insideOutside", nodeId: node.id)
-                    return
-                }
-                if isStandoff {
+                // finishCallTheSuit / finishBlackjack / finishInsideOutside),
+                // never before — a relaunch mid-game resumes the game through
+                // the persisted spec. v7.25: his TABLE games play on the deal
+                // board too (hands / the gap as piles; the histogram live).
+                if isBlackjack {
+                    self.currentBlackjack = DealPlanner.BlackjackSpec(nodeId: node.id)
+                } else if isInOut {
+                    self.currentInsideOutside = DealPlanner.InsideOutsideSpec(nodeId: node.id)
+                } else if isStandoff {
                     self.currentStandoff = DealPlanner.StandoffSpec(nodeId: node.id)
                 } else if isSuit {
                     self.currentCallTheSuit = DealPlanner.CallTheSuitSpec(nodeId: node.id)
@@ -2298,91 +2319,97 @@ extension GameFlowController: MapScreenDelegate {
         Sound.shared.encounter()
     }
 
-    // MARK: - The Kowboy's table games (v7.23: Blackjack / Inside or Outside)
+    // MARK: - The Kowboy's table games (v7.25: Blackjack / Inside or Outside on the deal board)
 
-    /// SADDLE UP on a table game (or a debug jump — nodeId −1 clears nothing).
-    private func startKowboyTable(_ game: String, nodeId: Int) {
-        let seed = mysterySeed(seed: campaign.runSeed, nodeId: nodeId, salt: kowboyTableSalt)
-        let deck = campaign.getRunDeck()
-        let g: KowboyTableViewController.Game = game == "blackjack"
-            ? .blackjack(KowboyBlackjack(deck: deck, seed: seed))
-            : .inOut(KowboyInOut(deck: deck, seed: seed))
-        let vc = KowboyTableViewController(campaign: campaign, game: g)
-        tableVC = vc
-        tableNodeId = nodeId
-        vc.onChange = { [weak self] in self?.persist(phase: "map") }
-        vc.onFinished = { [weak self] in self?.finishKowboyTable() }
+    /// BLACKJACK's end: the tally × the per-win coin lands, his node clears,
+    /// and he says his piece. The game ENDS on a loss by design, so the card
+    /// never reads "+0" — with no hands won the well is skipped and the line
+    /// states the loss. No deal stats, no score, no durable deck write. (A
+    /// debug jump has no node: nothing to clear.)
+    private func finishBlackjack(_ o: DealOutcome, spec: DealPlanner.BlackjackSpec) {
+        currentBlackjack = nil
+        let wins = o.tableWins
+        let payout = Blackjack.payout(wins: wins)
+        if payout > 0 { _ = campaign.earnCoins(payout) }
+        if spec.nodeId >= 0 { _ = campaign.markNodeCleared(spec.nodeId) }
+        // Paid + cleared BEFORE the checkpoint: a kill on the reveal must
+        // never replay the game (and pay twice) on relaunch.
         persist(phase: "map")
-        present(vc, animated: false)
-        Sound.shared.encounter()
-    }
-
-    /// The finish contract his deal-games keep: pay → clear → checkpoint
-    /// AFTER → telemetry → result card → map. Nothing durable but the coins.
-    private func finishKowboyTable() {
-        guard let vc = tableVC else { return }
-        let paid = vc.payout
-        if paid > 0 { _ = campaign.earnCoins(paid) }
-        if tableNodeId >= 0 { _ = campaign.markNodeCleared(tableNodeId) }
-        let title = vc.resultTitle
-        let line = vc.resultLine
-        tableVC = nil
-        persist(phase: "map")
-        TelemetryCore.shared.record(title == "Blackjack" ? "blackjack" : "inside_outside",
-                                    ["payout": String(paid)])
-        let after = MysteryOutcome(key: "kowboyTable", title: title,
-                                   desc: paid > 0 ? "+\(paid) coins" : "No coins this time",
-                                   amount: paid)
+        TelemetryCore.shared.record("blackjack", ["wins": String(wins), "payout": String(payout)])
+        if payout > 0 { Sound.shared.coinBonus() }   // (the deal already cued the loss at 0)
+        let bust = o.tableEndReason == "bust"
+        let after = MysteryOutcome(key: "blackjack", title: "Blackjack",
+                                   desc: wins == 0
+                                       ? (bust ? "Bust on the first hand — the house took it"
+                                               : "The house took the first hand")
+                                       : "\(wins) hand\(wins == 1 ? "" : "s") won before the house took one",
+                                   amount: payout > 0 ? payout : nil)
         let presenter = MysteryCast.Presenter(name: MysteryCast.kowboyName,
                                               art: ItemArt.kowboy(scale: 4),
-                                              line: line)
-        vc.dismiss(animated: false) { [weak self] in
+                                              line: MysteryCast.kowboyBlackjackResultLine(wins: wins, bust: bust))
+        presentOverlay(PhaseOverlayView.mystery(outcome: after, presenter: presenter,
+                                                deckId: campaign.deckId) { [weak self] in
             guard let self else { return }
-            self.presentOverlay(PhaseOverlayView.mystery(outcome: after, presenter: presenter,
-                                                         deckId: self.campaign.deckId) { [weak self] in
-                guard let self else { return }
-                self.dismissOverlay()
-                self.showMap()
-            })
-        }
+            self.dismissOverlay()
+            self.showMap()
+        })
     }
 
-    /// DEBUG: jump straight into his table games on the current deck —
-    /// nodeId −1 (nothing clears; the coins still land).
+    /// INSIDE OR OUTSIDE's end: the chain's right calls × the per-call coin
+    /// lands, his node clears. A miss on the first call skips the well and
+    /// says so. (A debug jump has no node: nothing to clear.)
+    private func finishInsideOutside(_ o: DealOutcome, spec: DealPlanner.InsideOutsideSpec) {
+        currentInsideOutside = nil
+        let wins = o.tableWins
+        let payout = InsideOutside.payout(wins: wins)
+        if payout > 0 { _ = campaign.earnCoins(payout) }
+        if spec.nodeId >= 0 { _ = campaign.markNodeCleared(spec.nodeId) }
+        persist(phase: "map")
+        TelemetryCore.shared.record("inside_outside", ["wins": String(wins), "payout": String(payout)])
+        if payout > 0 { Sound.shared.coinBonus() }
+        let dry = o.tableEndReason == "the deck ran out"
+        let after = MysteryOutcome(key: "insideOutside", title: "Inside or Outside",
+                                   desc: wins == 0
+                                       ? "Wrong on the first call — the chain never started"
+                                       : dry ? "\(wins) right call\(wins == 1 ? "" : "s") — then the deck ran dry"
+                                             : "\(wins) right call\(wins == 1 ? "" : "s") before the miss",
+                                   amount: payout > 0 ? payout : nil)
+        let presenter = MysteryCast.Presenter(name: MysteryCast.kowboyName,
+                                              art: ItemArt.kowboy(scale: 4),
+                                              line: MysteryCast.kowboyInOutResultLine(earned: payout))
+        presentOverlay(PhaseOverlayView.mystery(outcome: after, presenter: presenter,
+                                                deckId: campaign.deckId) { [weak self] in
+            guard let self else { return }
+            self.dismissOverlay()
+            self.showMap()
+        })
+    }
+
+    /// DEBUG: jump straight into his table games on the current deck — no ?
+    /// node, nothing cleared at the end (the coins still land). Refused
+    /// without a live climb or mid-deal (the map-jump rule).
     @discardableResult
-    func debugStartKowboyTable(_ game: String) -> Bool {
+    func debugStartBlackjack() -> Bool {
         guard campaign.runMap != nil, !(current is DealViewController) else { return false }
-        // Blackjack needs a stake — at a 0 purse the table would soft-lock.
-        guard game != "blackjack" || campaign.getCoins() > 0 else { return false }
         dismissDebugPanel()
         dismissOverlay()
         oldJokerView?.removeFromSuperview(); oldJokerView = nil
-        startKowboyTable(game, nodeId: -1)
+        currentBlackjack = DealPlanner.BlackjackSpec(nodeId: -1)
+        persist(phase: "map")
+        startDeal()
         return true
     }
 
-    /// A kill mid-hand: the checkpoint restores the SAME round over the map.
-    /// A stale one (a card id that left the deck — impossible by the game's
-    /// own rules, but defense-in-depth) drops the round, paying nothing.
-    private func resumeKowboyTable(_ t: [String: JSONValue]) {
-        let nodeId = Int(t["nodeId"]?.asNumber ?? -1)
-        let seed = mysterySeed(seed: campaign.runSeed, nodeId: nodeId, salt: kowboyTableSalt)
-        let deck = campaign.getRunDeck()
-        let game: KowboyTableViewController.Game?
-        switch t["game"]?.asString {
-        case "blackjack":
-            game = KowboyBlackjack.restore(t, deck: deck, seed: seed).map { .blackjack($0) }
-        case "insideOutside":
-            game = KowboyInOut.restore(t, deck: deck, seed: seed).map { .inOut($0) }
-        default: game = nil
-        }
-        guard let game else { return }
-        let vc = KowboyTableViewController(campaign: campaign, game: game)
-        tableVC = vc
-        tableNodeId = nodeId
-        vc.onChange = { [weak self] in self?.persist(phase: "map") }
-        vc.onFinished = { [weak self] in self?.finishKowboyTable() }
-        present(vc, animated: false)
+    @discardableResult
+    func debugStartInsideOutside() -> Bool {
+        guard campaign.runMap != nil, !(current is DealViewController) else { return false }
+        dismissDebugPanel()
+        dismissOverlay()
+        oldJokerView?.removeFromSuperview(); oldJokerView = nil
+        currentInsideOutside = DealPlanner.InsideOutsideSpec(nodeId: -1)
+        persist(phase: "map")
+        startDeal()
+        return true
     }
 
     /// RED OR BLACK's end: the largest pile's card count lands as coins, the

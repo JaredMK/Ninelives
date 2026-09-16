@@ -117,7 +117,7 @@ const NINELIVES_ITEMS = {
     // each — tune here.
     services: [
       { id: "copier", label: "Copier", icon: "⧉", price: 5,
-        description: "Choose a card → a copy of it joins your deck" },
+        description: "Choose a card to copy → choose a card the copy replaces" },
       { id: "scrub", label: "Scrub", icon: "🧽", price: 3,
         description: "Choose a card → remove all its stickers and curses" },
     ],
@@ -197,7 +197,7 @@ const NINELIVES_ITEMS = {
     { id: "flatBroke", term: "Flat broke", definition: "Your purse holds exactly 0 coins" },
     { id: "topCard",   term: "Top card",   definition: "While this card is the top card of its pile" },
     { id: "curse",     term: "Curse",      definition: "A sticker that hurts the card carrying it, rolled at random from the curse pool. A curse stays until it is cleansed or the card is purged" },
-    { id: "reveal",    term: "Reveal",     definition: "Show 3 cards from the draw pile face up, stickers included — one is genuinely the next card, the other two are random, and which is which stays hidden. The next draw anywhere spends it" },
+    { id: "reveal",    term: "Reveal",     definition: "Show 3 cards from the draw pile. One is the next card, the other two are random" },
   ],
   stickers: [
     /* ═══ THE KILL→CURSE MODEL (v7.07, replacing the v6.85 conditional bets) ══
@@ -304,21 +304,25 @@ const NINELIVES_ITEMS = {
       description: "[[peek|Peek]] the next X cards — X = piles with a [[match|rank match]]\n[[cursable]]" },
     // WARD (v7.22): the card's OTHER stickers are curse-proof — a kill
     // converts only the Ward itself.
-    { id: "stickerWard", label: "Ward", icon: "⚕️", kind: "behavior", behavior: "stickerWard", tier: "uncommon", price: 3, killCurse: true,
-      description: "Other stickers on this card cannot become [[curse|curses]]\n[[cursable]]" },
+    // v7.25: Ward is NOT cursable — the guard that stops conversions on a
+    // card can't be the one thing on it that converts.
+    { id: "stickerWard", label: "Ward", icon: "⚕️", kind: "behavior", behavior: "stickerWard", tier: "uncommon", price: 3,
+      description: "Other stickers on this card cannot become [[curse|curses]]" },
     // REVEALER (v7.22): the reveal-3 on every landing (see the `reveal`
     // keyword).
     { id: "revealer", label: "Revealer", icon: "🎴", kind: "behavior", behavior: "revealer", tier: "uncommon", price: 4, killCurse: true,
-      description: "When this card lands → [[reveal|Reveal]] 3 cards from the deck\n[[cursable]]" },
+      description: "When this card lands → [[reveal|Reveal]]\n[[cursable]]" },
     // THE COMMONS PAIR (v7.23): re-evaluated at each deal's start from the
     // FULL deck — a DEAL-LOCAL override that rides over the card's own
     // rank/suit for the deal (permanent changers still write the card; this
     // re-reads the deck next deal). Not killCurse (no kill clause in the
     // supplied text).
-    { id: "becomeCommonRank", label: "Common Touch", icon: "📊", kind: "behavior", behavior: "becomeCommonRank", tier: "uncommon", price: 4,
-      description: "At deal start → this card becomes your [[mostHeld|most-held]] rank" },
-    { id: "becomeCommonSuit", label: "Common Thread", icon: "🧵", kind: "behavior", behavior: "becomeCommonSuit", tier: "uncommon", price: 4,
-      description: "At deal start → this card becomes your most common suit" },
+    // v7.25: both cursable; the deal-start fire logs the rank/suit it set and
+    // the card RENDERS as it for the deal.
+    { id: "becomeCommonRank", label: "Common Touch", icon: "📊", kind: "behavior", behavior: "becomeCommonRank", tier: "uncommon", price: 4, killCurse: true,
+      description: "This card becomes your [[mostHeld|most-held]] rank. Updates each deal.\n[[cursable]]" },
+    { id: "becomeCommonSuit", label: "Common Thread", icon: "🧵", kind: "behavior", behavior: "becomeCommonSuit", tier: "uncommon", price: 4, killCurse: true,
+      description: "This card becomes your most common suit. Updates each deal.\n[[cursable]]" },
     // THE NETWORK PAIR (v7.19): the multi-pile twins of Quick Bury / Bonus
     // Coin — they hit EVERY pile whose top matches the carrier's suit.
     // Deliberately NOT killCurse (the supplied texts carry no cursable row).
@@ -1314,17 +1318,19 @@ const NINELIVES_ITEMS = {
         // `callTheSuit.piles` piles, every call naming the EXACT SUIT of the
         // next card; pays `payoutMult` × the LARGEST pile's card count.
         callTheSuit: 1,
-        // blackjack (v7.23): one round, his deal, the player's CURRENT deck
-        // as the shoe (nothing leaves it). Bet any amount up to the purse —
-        // NEVER rolled at 0 coins (the game roll skips it). Aces and Jokers
-        // count 11 soft (drop to 1 to dodge a bust), faces 10, a tie PUSHES
-        // (the bet returns). Payout 1:1. Not a pile deal — its own table.
+        // blackjack (v7.25: on the DEAL BOARD, CONTINUOUS — the v7.23 bet
+        // and table view are gone): he deals from the player's CURRENT deck
+        // (nothing leaves it; the deck reshuffles when it runs dry),
+        // +`blackjack.payout` per hand WON, a push deals on, the first LOSS
+        // ends the game. Aces and Jokers count 11 soft (1 to dodge a bust),
+        // faces 10, he hits under 17.
         blackjack: 1,
-        // insideOutside (v7.23): two gap cards, call whether the NEXT card
-        // lands between them (ties count INSIDE — adjacent ranks leave the
-        // two end ranks inside, identical cards one; no gap is unwinnable,
-        // no redraw). +`insideOutside.payout` per correct call, chain until
-        // a miss or the shoe runs out. Its own table too.
+        // insideOutside (v7.25: on the DEAL BOARD): the gap's two cards on
+        // the outer piles, the draw lands on the middle one. Call INSIDE or
+        // OUTSIDE (ties count INSIDE — adjacent ranks leave the two end
+        // ranks inside, identical cards one; no gap is unwinnable, no
+        // redraw). +`insideOutside.payout` per right call, chain until a
+        // miss or the deck runs out.
         insideOutside: 1,
       },
     },
@@ -1345,9 +1351,8 @@ const NINELIVES_ITEMS = {
     // than Red or Black: an exact-suit call is ~half a colour call's
     // survival) and the payout multiplier on the LARGEST pile's card count.
     callTheSuit: { piles: 4, payoutMult: 2 },
-    // BLACKJACK (v7.23): no shape knobs — one round, 1:1, standard soft
-    // aces. The block exists so the game has a data home.
-    blackjack: {},
+    // BLACKJACK (v7.25): coins per hand won (the continuous game's one knob).
+    blackjack: { payout: 1 },
     // INSIDE OR OUTSIDE (v7.23): coins per correct call.
     insideOutside: { payout: 1 },
   },

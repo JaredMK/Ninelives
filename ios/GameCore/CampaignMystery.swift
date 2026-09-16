@@ -332,16 +332,17 @@ extension CampaignState {
                                   ambushPiles: cfg.piles)
 
         case "blackjack":
-            // BLACKJACK (v7.23): nothing applies up front — the round plays
-            // at HIS OWN table (KowboyBlackjack), never a deal. The bet is
-            // charged at bet time, the round pays (or pushes back) at the end.
+            // BLACKJACK (v7.25: on the deal board, CONTINUOUS — no bet):
+            // nothing applies up front; the flow starts the game, +payout
+            // per hand won lands when the first loss ends it.
+            let bj = Blackjack.payoutPerWin(data)
             return MysteryOutcome(key: key, title: "Blackjack",
-                                  desc: "One hand, your deck as the shoe — closest to 21 takes the bet, a tie pushes")
+                                  desc: "Hand after hand — +\(bj) coin\(bj == 1 ? "" : "s") per hand won, until the house takes one")
 
         case "insideOutside":
-            // INSIDE OR OUTSIDE (v7.23): his table too — chain gap calls at
-            // +payout per right answer until a miss or the shoe runs out.
-            let pay = KowboyInOut.payout(data)
+            // INSIDE OR OUTSIDE (v7.25: on the deal board): chain gap calls at
+            // +payout per right answer until a miss or the deck runs out.
+            let pay = InsideOutside.payoutPerWin(data)
             return MysteryOutcome(key: key, title: "Inside or Outside",
                                   desc: "Call the next card in or out of the gap — +\(pay) coin\(pay == 1 ? "" : "s") per right answer")
 

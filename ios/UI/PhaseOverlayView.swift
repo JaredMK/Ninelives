@@ -60,12 +60,34 @@ public final class PhaseOverlayView: UIView {
 
     /// While map-peeking, every touch except ◀ BACK falls through to the map
     /// so it can actually scroll; travel stays blocked via mapPeekChanged.
+    /// v7.25: a HOLD-peek (the end screens' PEEK chip) keeps the overlay's
+    /// own hit-testing — the held chip is the touch's owner, and the screen
+    /// beneath (the deal board with its pillars and bases) is for looking.
     public override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard mapPeeking else { return super.hitTest(point, with: event) }
+        guard mapPeeking, !holdPeeking else { return super.hitTest(point, with: event) }
         if let b = mapPeekBack, !b.isHidden, b.frame.contains(point) {
             return b.hitTest(convert(point, to: b), with: event) ?? b
         }
         return nil
+    }
+
+    private var holdPeeking = false
+
+    /// The end screens' PEEK chip (v7.25, item 26): hold to fade the card
+    /// and see the board the climb ended on (which pillars and bases were
+    /// equipped), release to bring it back. Sits at the FOOT of the card
+    /// (added last), clear of the title block.
+    private func addHoldPeekChip() {
+        let peek = PixelButtonView("HOLD TO PEEK THE BOARD", role: .plain, fontSize: 14)
+        peek.playsClick = false
+        peek.onPressChanged = { [weak self] down in
+            guard let self else { return }
+            self.holdPeeking = down
+            if down { Sound.shared.tap(); self.beginMapPeek() } else { self.endMapPeek() }
+        }
+        peek.frame = CGRect(x: (360 - 250) / 2, y: y, width: 250, height: 30)
+        content.addSubview(peek)
+        y += 30 + 8
     }
 
     /// The guess that would have SURVIVED the fatal draw ("higher" / "lower" /
@@ -766,6 +788,8 @@ public final class PhaseOverlayView: UIView {
         // of the result if you don't.
         v.addGap(6)
         v.addSeedBox(seed)
+        v.addGap(4)
+        v.addHoldPeekChip()   // v7.25: hold to see the board this ended on
         return v
     }
 
@@ -824,6 +848,7 @@ public final class PhaseOverlayView: UIView {
             label.lineBreakMode = .byWordWrapping
         }
         v.addButton("GO TO MAIN MENU", role: .plain, fontSize: 16) { onMenu() }
+        v.addHoldPeekChip()   // v7.25: hold to see the board this ended on
         return v
     }
 
@@ -1029,14 +1054,17 @@ public final class PhaseOverlayView: UIView {
         // it can't be re-measured after the swap without shoving the rest of
         // the screen down mid-animation).
         let copyW: CGFloat = 320
+        // v7.25: the body is item MARKUP (the caller's itemDescriptionMarkup) —
+        // it renders through KeywordText, never as bracket syntax, and the
+        // label is a KeywordLabel so a tap opens the definition here too.
         func measure(_ text: String, size: CGFloat) -> CGFloat {
             guard !text.isEmpty else { return 0 }
-            return ceil(CRTKit.attributed(text, size: size, color: CRT.cardFace).boundingRect(
+            return ceil(KeywordText.attributed(text, size: size, color: CRT.cardFace).boundingRect(
                 with: CGSize(width: copyW, height: 600),
                 options: .usesLineFragmentOrigin, context: nil).height)
         }
-        let copyLabel = UILabel()
-        copyLabel.attributedText = CRTKit.attributed(hint ?? body, size: 14, color: CRT.cardFace)
+        let copyLabel = KeywordLabel()
+        copyLabel.attributedText = KeywordText.attributed(hint ?? body, size: 14, color: CRT.cardFace)
         copyLabel.textAlignment = .center
         copyLabel.numberOfLines = 0
         let copyH = max(measure(hint ?? body, size: 14), measure(body, size: 14))
@@ -1078,7 +1106,7 @@ public final class PhaseOverlayView: UIView {
             // The CALLER's body, not raw def.description — the caller runs it
             // through itemDescription so {rank}/{suit}/{color} never leak.
             if !body.isEmpty {
-                copyLabel.attributedText = CRTKit.attributed(body, size: 14, color: CRT.cardFace)
+                copyLabel.attributedText = KeywordText.attributed(body, size: 14, color: CRT.cardFace)
             }
             // An ITEM unlock — the deck ta-daa's shorter cousin, so the two
             // never get confused with each other.

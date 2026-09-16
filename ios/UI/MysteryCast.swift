@@ -198,35 +198,44 @@ enum MysteryCast {
         }
     }
 
-    // MARK: - Blackjack (v7.23)
+    // MARK: - Blackjack (v7.23; v7.25 short pitch, the "?" carries the rules)
 
-    static let kowboyBlackjackPitch = "Well HOWDY, partner! One hand of blackjack, "
-        + "your own deck for a shoe, and the house — that's me — playin' by the book. "
-        + "Put your coin where your luck is. Saddle up?"
-    static let kowboyBlackjackTerms = "Bet any amount up to your purse. You get two cards face up, "
-        + "he shows one and hides one. Hit or stay; he hits under 17. "
-        + "Closest to 21 takes it — over is a bust, a tie pays your bet back."
-    static func kowboyBlackjackResultLine(won: Bool, push: Bool, bust: Bool = false, bet: Int) -> String {
-        if push { return "HAW! Dead heat, partner — your coin rides right back to ya!" }
-        if won { return "YEE-HAW! Out-drawn fair and square! \(bet) coins says you earned it, partner!" }
-        return bust
-            ? "Whoa there — one card too many, partner! Busted. Come back and we'll go again!"
-            : "House stands, partner! Them's the breaks — come back and we'll go again!"
+    static let kowboyBlackjackPitch = "Howdy, partner! Blackjack — beat my hand, win a coin, "
+        + "keep goin' till you don't. Saddle up?"
+    static let kowboyBlackjackTerms = "Your deck is the shoe. +1 coin per hand you win; the first hand you lose ends it."
+    /// The "?" chip's rules (the deal-screen help panel).
+    static let blackjackRules = "Closest to 21 wins the hand; over 21 busts.\n"
+        + "Aces (and ★ Jokers) count 11, or 1 to dodge a bust. J, Q, K count 10.\n"
+        + "HIT takes a card; STAY turns his hole card — he hits under 17.\n"
+        + "A tie is a push: nothing changes, the next hand deals.\n"
+        + "+1 coin per hand won. The first hand you lose ends the game.\n"
+        + "Cards come from your deck and go back in when it runs dry. Nothing in your deck changes."
+    static func kowboyBlackjackResultLine(wins: Int, bust: Bool) -> String {
+        if wins == 0 {
+            return bust ? "Whoa — one card too many, partner! Busted on the first hand. Come back and we'll go again!"
+                        : "House takes the first one, partner! Them's the breaks."
+        }
+        if wins < 3 { return "\(wins) hand\(wins == 1 ? "" : "s") off the house — not bad ridin', partner!" }
+        return "YEE-HAW! \(wins) hands off the house! You near broke the bank, partner!"
     }
 
-    // MARK: - Inside or Outside (v7.23)
+    // MARK: - Inside or Outside (v7.23; v7.25 on the deal board)
 
-    static let kowboyInOutPitch = "Well HOWDY, partner! Two cards, a gap between 'em — "
-        + "you call the next one INSIDE or OUTSIDE. Every right call pays and the chain don't stop "
-        + "till you miss. Saddle up?"
+    static let kowboyInOutPitch = "Howdy, partner! Two cards, a gap between 'em — "
+        + "call the next one INSIDE or OUTSIDE. Right calls pay till you miss. Saddle up?"
     static func kowboyInOutTerms(payout: Int) -> String {
-        "Two cards draw the gap. Call INSIDE or OUTSIDE on the next card — ties count inside. "
-        + "+\(payout) coin\(payout == 1 ? "" : "s") per right answer; a miss ends the chain, "
-        + "and the deck running dry ends it too."
+        "+\(payout) coin\(payout == 1 ? "" : "s") per right call; a miss ends the chain. Ties count inside."
     }
+    /// The "?" chip's rules.
+    static let insideOutsideRules = "Two cards set the gap; the next card lands between them.\n"
+        + "Call INSIDE if it will fall between the two ranks, OUTSIDE if not.\n"
+        + "TIES COUNT AS INSIDE — a card matching either end is in.\n"
+        + "A ★ Joker or ∅ has no rank: drawn, it is always outside; as a gap card it opens the top end.\n"
+        + "+1 coin per right call; a wrong call ends the chain, and so does the deck running out.\n"
+        + "Nothing in your deck changes."
     static func kowboyInOutResultLine(earned: Int) -> String {
         if earned <= 0 { return "Aw, shucks — the gap gaped, partner. Come find me again!" }
-        if earned < 4 { return "Nice ridin', partner — \(earned) honest coins for the gap-callin'!" }
+        if earned < 4 { return "Nice ridin', partner — \(earned) honest coin\(earned == 1 ? "" : "s") for the gap-callin'!" }
         return "YEE-HAW! \(earned) coins on the chain! You call a gap like nobody's business!"
     }
 }

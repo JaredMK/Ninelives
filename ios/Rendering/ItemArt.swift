@@ -846,23 +846,25 @@ public enum ItemArt {
             "........KKKKKK..",
             "................",
             "................"],
-        // SCRUB (🧽): a card with a gold sponge working its side, phosphor
-        // suds rising off the top — the stickers wash away, the card stays.
+        // SCRUB (🧽) — v7.25: a small BAR OF SOAP, rounded corners, a cream
+        // face with a brass-dither sheen along its top edge and two phosphor
+        // suds lifting off it. Trimmed it is 12×9, so it bakes at the Purge's
+        // own footprint instead of the old card-sized sponge scene.
         "serviceScrub": [
             "................",
-            "....PP..........",
-            "...P..P.........",
-            "....PP..........",
-            "..KKKKKKKKKKKK..",
+            "................",
+            "......P.....P...",
+            ".....P.P....P...",
+            "......P.........",
+            "...KKKKKKKKKK...",
+            "..KbbbbbbbbbbK..",
             "..KCCCCCCCCCCK..",
             "..KCCCCCCCCCCK..",
-            "..KCCCCCKKKKKK..",
-            "..KCCCCCKGGGKK..",
-            "..KCCCCCKGGGKK..",
-            "..KCCCCCKGGGKK..",
-            "..KCCCCCKKKKKK..",
             "..KCCCCCCCCCCK..",
-            "..KKKKKKKKKKKK..",
+            "..KCCCCCCCCCCK..",
+            "..KsCCCCCCCCsK..",
+            "...KKKKKKKKKK...",
+            "................",
             "................",
             "................"],
     ]
@@ -3990,7 +3992,9 @@ public enum ItemArt {
     /// / the Scrub's sponge-and-suds card, trimmed like the Removal art. An
     /// unknown service id falls back to the torn card (the store validators
     /// keep the id set and this art 1:1 long before that can show).
-    public static func service(_ id: String, width: CGFloat = 52, height: CGFloat = 66) -> UIImage {
+    /// v7.25: the default footprint is the Purge's (44×58), so a service slot
+    /// on the shelf never out-sizes the removal object beside it.
+    public static func service(_ id: String, width: CGFloat = 44, height: CGFloat = 58) -> UIImage {
         baked("service-\(id)-\(Int(width))x\(Int(height))") {
             let key = id == "copier" ? "serviceCopier" : "serviceScrub"
             let rows = trimmed(classArt[key] ?? classArt["removal"] ?? [])

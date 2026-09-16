@@ -550,8 +550,14 @@ public final class GameEngine {
         deck = DeckManager.create(deckSpecs, rng: rng, data: data)
         board = BoardState(size: pileCount, data: data)
         status = "playing"
-        // Deal one face-up card into each pile.
-        for i in 0..<board.size { board.push(i, deck.draw()) }
+        if runConfig.isKowboyTable {
+            // v7.25 THE KOWBOY's TABLE GAMES: the table's own opening deal
+            // (a blackjack hand / the first gap) instead of a card per pile.
+            tableOpeningDeal()
+        } else {
+            // Deal one face-up card into each pile.
+            for i in 0..<board.size { board.push(i, deck.draw()) }
+        }
         logAction("Climb dealt — \(board.size) piles, \(deck.remaining()) cards in deck")
         // Roll this deal's Base randomizers. Only when columns are in play (so a
         // legacy/test run's rng sequence is untouched). The Suit Tally suit is
@@ -679,15 +685,23 @@ public final class GameEngine {
                 for card in cards {
                     for st in card.stickers {
                         guard let t = stickerTypes.get(st.type) else { continue }
+                        // v7.25: the fire NAMES what it set — the feed line reads
+                        // "Common Touch fired. Rank is 9" / "Common Thread fired.
+                        // Suit is ♦" (EventFeed's commons rule) — and the card's
+                        // live face (label / suit / colour) IS what the board
+                        // draws, so it renders as the new rank or suit.
                         if t.behavior == "becomeCommonRank", let commonRank, !card.joker, !card.blank {
                             card.value = commonRank
                             card.label = DeckManager.ranks.first { $0.value == commonRank }?.label ?? card.label
-                            recT("sticker", t.id, t.label, ["fires": 1], detail: cardName(card))
+                            logAction("\(t.label) fired. Rank is \(card.label)", [cardName(card)])
+                            recT("sticker", t.id, t.label, ["fires": 1, "commonRank": Double(commonRank)],
+                                 detail: card.label)
                         }
                         if t.behavior == "becomeCommonSuit", let commonSuit, !card.joker, !card.blank {
                             card.suit = commonSuit
                             card.red = commonSuit == "♥" || commonSuit == "♦"
-                            recT("sticker", t.id, t.label, ["fires": 1], detail: cardName(card))
+                            logAction("\(t.label) fired. Suit is \(commonSuit)", [cardName(card)])
+                            recT("sticker", t.id, t.label, ["fires": 1, "commonSuit": 1], detail: commonSuit)
                         }
                     }
                 }
@@ -736,6 +750,9 @@ public final class GameEngine {
     /// `.player` (the default).
     public func guess(_ index: Int, _ g: Guess, actor: Standoff.Side = .player) {
         guard status == "playing", let run, run.started else { return }
+        // v7.25 THE KOWBOY's TABLE GAMES take no call of any kind — HIT /
+        // STAY / INSIDE / OUTSIDE go through KowboyTables' own methods.
+        if runConfig.isKowboyTable { return }
         guard board.isActive(index), !deck.isEmpty else { return }
         // MAGNET: while any magnet card is a top, only magnet piles take a
         // guess (with several up, any of them satisfies the pull).
@@ -1296,6 +1313,9 @@ public final class GameEngine {
 
     func evaluateEnd() {
         guard status == "playing" else { return }
+        // v7.25: a table game ends ITSELF (KowboyTables.tableGameOver) — the
+        // pile/deck rules below would call a between-hands empty board a loss.
+        if runConfig.isKowboyTable { return }
         // Cards drawn during active play (excludes the initial deal).
         run.cardsDrawn = deck.drawn() - run.dealDraws
         if runConfig.standoff {
@@ -1620,6 +1640,9 @@ public final class GameEngine {
     public func assistRecommendations() -> [(pile: Int, call: Guess)] {
         guard let run, run.started, status == "playing", let deck, let board,
               !deck.isEmpty else { return [] }
+        // v7.25: dark in every Kowboy game but the Standoff (item 12) — the
+        // engine refuses, so no surface can light it by mistake.
+        if runConfig.assistSuppressed { return [] }
         let counts = visibleRankCounts()
         let total = counts.values.reduce(0, +)
         guard total > 0 else { return [] }
@@ -1785,12 +1808,18 @@ public final class GameEngine {
         public func trimDeck(to n: Int) -> Int { e.deck?.trim(to: n) ?? 0 }
         @discardableResult
         public func drainDeck() -> Int { e.deck?.drain() ?? 0 }
-        public func evaluate() { e.evaluateEnd() }
+        public func evaluate() {
+            // v7.25: a table game ends itself — the debug WIN NOW cashes the
+            // tally as it stands instead of running the deal's evaluation.
+            if e.runConfig.isKowboyTable { e.tableDebugEnd(); return }
+            e.evaluateEnd()
+        }
         /// Jump straight to a loss: kill every pile, then re-evaluate (the web's
         /// `debug.loseNow`, index.html:14406-14411). The same board/evaluate
         /// path a real death runs — no special-cased state writes.
         public func loseNow() {
             guard let board = e.board, e.status == "playing" else { return }
+            if e.runConfig.isKowboyTable { e.tableDebugEnd(); return }   // v7.25
             for i in 0..<board.size { board.kill(i) }
             e.evaluateEnd()
         }

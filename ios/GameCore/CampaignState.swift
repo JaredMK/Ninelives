@@ -1455,13 +1455,12 @@ public final class CampaignState {
     /// THE KOWBOY's map node (v7.21): WHICH of his games the node plays —
     /// seeded by (runSeed, nodeId) on his own salt, weighted by
     /// `mystery.kowboy.games`. Same inputs → same game, always (arrival, a
-    /// re-tap, a restore all agree). v7.23: BLACKJACK needs a stake — at a
-    /// 0 purse it leaves the pool and another game rolls instead (the Old
-    /// Joker's eligible-only idiom; the purse is part of the node's state).
+    /// re-tap, a restore all agree). v7.25: blackjack has no bet any more,
+    /// so no purse gate — every game is always in the pool.
     public func rollKowboyGame(_ nodeId: Int) -> String {
         let rng = RNG(seed: mysterySeed(seed: runSeed, nodeId: nodeId, salt: kowboyGameSalt))
         let w = data.items.mystery.kowboyGames
-        let keys = MysteryConfig.kowboyKeys.filter { $0 != "blackjack" || coins > 0 }
+        let keys = MysteryConfig.kowboyKeys
         let totalRaw = keys.reduce(0.0) { $0 + (w[$1] ?? 0) }
         let total = totalRaw == 0 ? 1 : totalRaw
         var r = rng.next() * total
@@ -1572,6 +1571,26 @@ public final class CampaignState {
         nextCardId += 1
         baseDeck.append(copy)
         ownedIds.append(copy.id)
+        return copy.id
+    }
+
+    /// COPIER, second step (v7.25): the copy takes `replacing`'s SEAT in the
+    /// deck — same owned slot, the replaced card gone from the run and the
+    /// universe (never re-offered by a pack or +1 node), the deck the same
+    /// size as before. Refuses an unowned/rankless source, an unowned target,
+    /// or a target that IS the source.
+    @discardableResult
+    public func copyDeckCard(_ id: Int, replacing replaceId: Int) -> Int? {
+        guard replaceId != id, ownedIds.contains(id), ownedIds.contains(replaceId),
+              let si = baseDeck.firstIndex(where: { $0.id == id }),
+              !baseDeck[si].joker, !baseDeck[si].blank else { return nil }
+        var copy = baseDeck[si]
+        copy.id = nextCardId
+        nextCardId += 1
+        baseDeck.append(copy)
+        guard let ri = ownedIds.firstIndex(of: replaceId) else { return nil }
+        ownedIds[ri] = copy.id
+        if let bi = baseDeck.firstIndex(where: { $0.id == replaceId }) { baseDeck.remove(at: bi) }
         return copy.id
     }
 
@@ -2715,14 +2734,19 @@ public final class CampaignState {
     /// effect, depletes the slot. The whole buy is refused (no charge) when
     /// the pick can't take the effect — e.g. a bare card under the Scrub.
     @discardableResult
-    public func buyService(slot i: Int, cardId: Int) -> Bool {
+    /// `replacing` (v7.25, the Copier): the owned card the copy REPLACES —
+    /// the deck never grows; the replaced card leaves the run for good (the
+    /// Old Joker's Duplicate contract). The Scrub ignores it.
+    public func buyService(slot i: Int, cardId: Int, replacing: Int? = nil) -> Bool {
         guard var offer = storeOffer, let s = offer.slots[safe: i] ?? nil,
               s.kind == "service", let def = data.items.store.service(s.id) else { return false }
         let price = priceOfMixed(i)
         guard price.isFinite, Double(coins) >= price else { return false }
         let applied: Bool
         switch s.id {
-        case "copier": applied = copyDeckCard(cardId) != nil
+        case "copier":
+            guard let replacing, replacing != cardId else { return false }   // v7.25: a copy must land somewhere
+            applied = copyDeckCard(cardId, replacing: replacing) != nil
         case "scrub":  applied = scrubDeckCard(cardId)
         default:       return false   // a service id with no handler fails loud (no charge)
         }

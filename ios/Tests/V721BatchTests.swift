@@ -92,11 +92,9 @@ final class V721BatchTests: XCTestCase {
 
     /// His node's game roll: seeded (same node, same game, always), every
     /// result one of his five games, and the equal weights split evenly.
-    /// BLACKJACK leaves the pool at a 0 purse (v7.23 — it needs a stake).
+    /// v7.25: BLACKJACK has no bet any more — no purse gate, ever.
     func testHisGameRollsSeededAndWeighted() {
         let a = campaign(seed: 4242), b = campaign(seed: 4242)
-        _ = a.addCoins(50)   // a stake, so blackjack is in
-        _ = b.addCoins(50)
         var counts: [String: Int] = [:]
         let n = 1500
         for node in 0..<n {
@@ -109,12 +107,11 @@ final class V721BatchTests: XCTestCase {
             XCTAssertEqual(Double(counts[k] ?? 0) / Double(n), 1.0 / 5.0, accuracy: 0.05,
                            "\(k): equal weights split evenly")
         }
-        // Broke: blackjack folds out of the pool, the others split its share.
+        // Broke: the pool is the same five — blackjack needs no stake (v7.25).
         let broke = campaign(seed: 4242)
-        for node in 0..<200 {
-            XCTAssertNotEqual(broke.rollKowboyGame(node), "blackjack",
-                              "node \(node): no stake, no blackjack")
-        }
+        XCTAssertEqual(broke.getCoins(), 0)
+        XCTAssertTrue((0..<200).contains { broke.rollKowboyGame($0) == "blackjack" },
+                      "a 0 purse still rolls blackjack")
     }
 
     // MARK: - 2. The revealed-character help text

@@ -1,6 +1,6 @@
 {
- "version": "v7.23",
- "generatedAt": "2026-09-16 03:54",
+ "version": "v7.25",
+ "generatedAt": "2026-09-16 05:47",
  "rows": [
   {
    "cls": "Stickers",
@@ -481,7 +481,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Other stickers on this card cannot become curses\nCursable",
+   "description": "Other stickers on this card cannot become curses",
    "flags": "",
    "flagNotes": ""
   },
@@ -504,7 +504,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When this card lands → Reveal 3 cards from the deck\nCursable",
+   "description": "When this card lands → Reveal\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -527,7 +527,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "At deal start → this card becomes your most-held rank",
+   "description": "This card becomes your most-held rank. Updates each deal.\nCursable",
    "flags": "",
    "flagNotes": ""
   },
@@ -550,7 +550,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "At deal start → this card becomes your most common suit",
+   "description": "This card becomes your most common suit. Updates each deal.\nCursable",
    "flags": "",
    "flagNotes": ""
   },

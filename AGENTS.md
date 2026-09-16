@@ -481,21 +481,34 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   `MysteryConfig.kowboyKeys` is the canonical game list, no longer a
   mystery pool). It is a deal the player doesn't play: no deal payout, no
   deal-end item triggers, no deck progress. v7.23: his pool is FIVE — three
-  deal games (below) plus TWO TABLE GAMES that are no deal at all:
-  **BLACKJACK** (`blackjack`: one hand, his own table —
-  `KowboyBlackjack` on `KowboyTableViewController`; bet 1…purse charged at
-  BET time, he hits under 17, soft aces, faces 10, jokers-as-aces, ties
-  push, 1:1; NEVER rolled at a 0 purse — `rollKowboyGame` drops it from the
-  pool — and its debug jump refuses one) and **INSIDE OR OUTSIDE**
-  (`insideOutside`: two gap cards, call the next INSIDE (ties included) or
-  OUTSIDE, +`payout` per right answer chained until a miss or a dry shoe;
-  edge rule: with ties inside no gap is unwinnable, no redraws, rankless
-  draws never inside). The tables are NOT the deal engine: no piles, no
-  pillars/bases/shield/power, no curse minting, cards never leave the deck.
-  They checkpoint their model state on the campaign blob's `kowboyTable`
-  key (flow-side, like the deal specs) and resume mid-game; their finish
-  rides the same contract (pay → clear → checkpoint AFTER → telemetry →
-  result card → map). Debug jumps for both (nodeId −1 clears nothing). His games stay real deals the
+  deal games (below) plus TWO TABLE GAMES, which since v7.25 play ON THE
+  DEAL BOARD too (`GameCore/KowboyTables.swift`; the v7.23 separate table
+  view, its bet and its `kowboyTable` checkpoint are gone — they resume
+  through the deal subset like his other games, `DealPlanner.BlackjackSpec`
+  / `InsideOutsideSpec`, `RunConfig.blackjack` / `.insideOutside`):
+  **BLACKJACK** (`blackjack`: CONTINUOUS, no bet — +`mystery.blackjack.payout`
+  (1) per hand WON, a push deals on, the first LOSS ends the game; the
+  board is 5 columns × 2 piles (his row on top, yours below, one card per
+  slot, the hole card face-down until STAY); he hits under 17, soft aces,
+  faces 10, jokers-as-aces; cards draw from the deck and every played card
+  reshuffles back in when it runs dry (`tableReshuffle`), so the game can
+  only end on a loss; his draws step one card per `blackjackDealerStep`
+  with a UI beat between each) and **INSIDE OR OUTSIDE** (`insideOutside`:
+  three piles — the gap's low card left, high card right, an EMPTY middle
+  pile the draw lands on; the INSIDE / OUTSIDE slabs need no pile pick;
+  +`payout` per right call until a miss or the deck can't seat a gap plus a
+  draw; TIES COUNT INSIDE — adjacent ranks leave the two ends inside,
+  identical ends the one rank, a ★/∅ drawn is always outside and as a gap
+  end sorts above the Ace). Both: the Kowboy contract (bare loadout, no
+  curse minting, no Odds Assist — `RunConfig.assistSuppressed` is true in
+  every game but the Standoff — nothing durable), `guess()` refuses every
+  call, `evaluateEnd` is skipped (the table ends ITSELF through `.won` with
+  `run.result` win/loss by the tally and `run.tableEndReason` naming why),
+  a "?" chip on the rail opens the rules (`MysteryCast.blackjackRules` /
+  `insideOutsideRules`). Finish contract unchanged (pay → clear →
+  checkpoint AFTER → telemetry → result card — never "+0": no well at 0
+  wins, the line states the loss → map). Debug jumps for both (nodeId −1
+  clears nothing). His games stay real deals the
   flow starts (e.g. `DealPlanner.RedOrBlackSpec` → `redOrBlackPlan`, whole
   current deck, `mystery.redOrBlack.piles` piles, its own `redorblack` seed
   stream). The

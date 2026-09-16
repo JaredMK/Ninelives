@@ -190,14 +190,24 @@ public final class PixelButtonView: UIControl {
         setNeedsLayout()
     }
 
+    /// v7.25: a HOLD hook — fires true on touch-down and false on release or
+    /// cancel (the end screens' hold-to-peek chip rides it). `onTap` still
+    /// fires on a clean release.
+    public var onPressChanged: ((Bool) -> Void)?
+
     private var pressed = false
     @objc private func touchDown() {
         pressed = true
         if isEnabled, playsClick { Sound.shared.button() }
         setNeedsLayout(); layoutIfNeeded()
+        onPressChanged?(true)
     }
-    @objc private func touchUp() { pressed = false; setNeedsLayout(); onTap?(); sendActions(for: .primaryActionTriggered) }
-    @objc private func touchCancel() { pressed = false; setNeedsLayout() }
+    @objc private func touchUp() {
+        pressed = false; setNeedsLayout()
+        onPressChanged?(false)
+        onTap?(); sendActions(for: .primaryActionTriggered)
+    }
+    @objc private func touchCancel() { pressed = false; setNeedsLayout(); onPressChanged?(false) }
 
     public override func layoutSubviews() {
         super.layoutSubviews()

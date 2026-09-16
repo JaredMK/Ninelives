@@ -31,13 +31,17 @@ final class V707BatchTests: XCTestCase {
             "tieSafe", "suitImmunity", "baseScout", "pillarScout", "gainCoin", "donate",
             "quickBury", "diamondSnob", "tell", "twinSpark", "rechargeSameShield",
             "activateSamePower", "snowball", "snowballCoins",
-            // v7.22: the Ward (converts itself, shields the rest) and the
-            // Revealer join; Heavy is ACTIVE again (+2, ♦-only).
-            "stickerWard", "revealer", "heavy",
+            // v7.22: the Revealer joins; Heavy is ACTIVE again (+2, ♦-only).
+            // v7.25: the Ward LEFT the set (not cursable — it shields itself
+            // too); the Commons pair joined (cursable).
+            "revealer", "heavy", "becomeCommonRank", "becomeCommonSuit",
             // retired, flagged so old-save carriers follow the model:
             "massive", "heartGuard", "diamondGuard", "clubGuard",
-        ], "the flag set is exactly the spec's set + the two Snowballs + the v7.22 additions + the retired conditionals")
-        for id in flagged {
+        ], "the flag set is exactly the spec's set + the two Snowballs + the v7.22/v7.25 additions + the retired conditionals")
+        // (The Commons pair rewrites its carrier's rank/suit at deal start,
+        // which can un-kill this fixed landing — their kill→curse pins in
+        // V725BatchTests over a deck that keeps the carrier a 3♠.)
+        for id in flagged where !id.hasPrefix("becomeCommon") {
             let e = killEngine([id], samePower: "linkCoins")
             e.guess(0, .higher)
             XCTAssertFalse(e.board.isActive(0), "\(id): the carrier killed its pile")

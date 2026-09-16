@@ -194,10 +194,10 @@ extension GameEngine {
     /// didn't fire. Rank/suit changers and every unflagged sticker are
     /// untouched: the flag, not the behavior, decides.
     func convertKillCurses(_ index: Int, _ drawn: LiveCard) {
-        // RED OR BLACK (v7.18) / THE STANDOFF (v7.19) / CALL THE SUIT (v7.19):
-        // the Kowboy's games never mint a curse — a killing carrier keeps its
-        // stickers exactly as they were.
-        guard !runConfig.redOrBlack && !runConfig.standoff && !runConfig.callTheSuit else { return }
+        // THE KOWBOY's games — all five (v7.25: Blackjack and Inside or
+        // Outside joined) — never mint a curse: conversion happens only in
+        // deals and ambushes. A killing carrier keeps its stickers as they were.
+        guard !runConfig.isKowboyGame else { return }
         var victims = drawn.stickers.compactMap { st -> ItemDef? in
             guard let t = stickerTypes.get(st.type), t.raw["killCurse"]?.asBool == true else { return nil }
             return t

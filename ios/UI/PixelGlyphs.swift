@@ -162,7 +162,10 @@ enum PixelGlyph {
     /// casts none). Self-tinting suits paint their own colour (v6.96: the
     /// Colorful Cards scheme included — ♦ blue / ♣ green when ON); the rest
     /// take the surrounding run's ink. Nil for a non-suit string.
-    static func suitImage(_ symbol: String, size: CGFloat, color: UIColor) -> UIImage? {
+    /// `selfTint: false` (v7.25) makes ♥/♦ take the CALLER's colour too — the
+    /// Red or Black face bakes the classic red/black scheme, and its ♦ pips
+    /// used to come back Colorful-Cards blue through the self-tint below.
+    static func suitImage(_ symbol: String, size: CGFloat, color: UIColor, selfTint: Bool = true) -> UIImage? {
         guard let rows = suits[symbol] else { return nil }
         // ♥ and ♦ are the only CONTEXT-INDEPENDENT suits — always red (♦ blue
         // under Colorful Cards) — so they self-tint and read red even in a
@@ -172,7 +175,7 @@ enum PixelGlyph {
         // v7.04: the v7.01 fix wrongly forced ♣→cream in this SHARED helper,
         // erasing the club pip on the cream card face whenever Colorful Cards
         // was on — the felt recolouring lives in suitColor(onFelt:), not here.
-        let tint = (symbol == "♥" || symbol == "♦") ? (CRT.forcedSuitColor(symbol) ?? color) : color
+        let tint = selfTint && (symbol == "♥" || symbol == "♦") ? (CRT.forcedSuitColor(symbol) ?? color) : color
         return image(rows, color: tint, scale: max(1, (size / 12).rounded()), shadow: false)
     }
 

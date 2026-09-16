@@ -30,6 +30,10 @@ public struct DealOutcome {
     /// v7.19 THE STANDOFF: the final kill ledger the duel is scored on.
     public var standoffPlayerKills: Int = 0
     public var standoffKowboyKills: Int = 0
+    /// v7.25 THE KOWBOY's TABLE GAMES: hands won / right calls at the end,
+    /// and why the game ended ("bust", "outside", "the deck ran out" …).
+    public var tableWins: Int = 0
+    public var tableEndReason: String?
 }
 
 /// Wires GameCore to the scene. The engine owns every rule; this only listens
@@ -89,6 +93,9 @@ public final class DealController {
     public private(set) var isOver = false
     private var pendingFinish: (() -> Void)?
     private var awaitingDeathFinish = false
+    /// v7.25: a table game's `.won` lands INSIDE the losing hand's call —
+    /// the finish waits for the bust/miss card to land and the popup to show.
+    private var awaitingTableFinish = false
     private var reduceMotion: Bool
     private var redealCost: Double = DealPlanner.redealBaseCost
     public private(set) var reshuffleIndex = 0
@@ -152,6 +159,16 @@ public final class DealController {
     /// GameCore): exact-suit calls, a bare loadout, no durable deck writes,
     /// `payoutMult` × the largest pile pays. Read off the plan like the others.
     public var isCallTheSuit: Bool { plan?.callTheSuit == true }
+    /// v7.25 THE KOWBOY's TABLE GAMES on the deal board.
+    public var isBlackjack: Bool { plan?.blackjack == true }
+    public var isInsideOutside: Bool { plan?.insideOutside == true }
+    public var isKowboyTable: Bool { isBlackjack || isInsideOutside }
+    /// Any of his five games — the shared "not a real deal" exemptions.
+    public var isKowboyGame: Bool { isRedOrBlack || isStandoff || isCallTheSuit || isKowboyTable }
+    /// A table beat is playing out (a hit's flight, his draws, the sweep).
+    private var tableBusy = false
+    /// Dealt table cards still flying to their slot (the totals wait on them).
+    private var tableDealsInFlight = 0
 
     // MARK: - Boot
 
@@ -335,10 +352,14 @@ public final class DealController {
         // Base, no Same-Power, no Same charge — whatever the campaign has
         // equipped; the loadout stays equipped for the next real deal.
         // v7.19/v7.19: THE STANDOFF and CALL THE SUIT play bare the same way.
-        let bare = isZen || p.redOrBlack || p.standoff || p.callTheSuit
+        let bare = isZen || p.redOrBlack || p.standoff || p.callTheSuit || p.blackjack || p.insideOutside
         let equippedPillars = bare
             ? [String?](repeating: nil, count: CampaignLayout.columnSlots) : campaign.columnPillars
-        let layout = CampaignLayout.layoutForPiles(p.piles, pillars: equippedPillars)
+        // v7.25: the table games bring their OWN layouts (blackjack's two
+        // rows of hand slots; the gap's three piles) — never the balanced split.
+        let layout = p.blackjack ? Blackjack.layout()
+            : p.insideOutside ? InsideOutside.layout()
+            : CampaignLayout.layoutForPiles(p.piles, pillars: equippedPillars)
         let pillars = Array(equippedPillars.prefix(layout.cols.count))
         let bases = bare
             ? [String?](repeating: nil, count: layout.cols.count)
@@ -346,6 +367,10 @@ public final class DealController {
         let samePower = bare ? nil : campaign.getSamePower()
         let config = p.redOrBlack
             ? RedOrBlack.runConfig(cols: layout.cols, noStickers: campaign.rules().noStickers)
+            : p.blackjack
+            ? Blackjack.runConfig(cols: layout.cols, noStickers: campaign.rules().noStickers)
+            : p.insideOutside
+            ? InsideOutside.runConfig(cols: layout.cols, noStickers: campaign.rules().noStickers)
             : p.standoff
             ? Standoff.runConfig(cols: layout.cols, noStickers: campaign.rules().noStickers)
             : p.callTheSuit
@@ -401,7 +426,7 @@ public final class DealController {
             && campaign.saveStore.pref("eventFeed") != "0"
         EventFeedLog.shared.reset()
         scene.clearNotices()   // v7.12: nothing queued from the last deal lingers into this one
-        if isCampaign, !p.redOrBlack, !p.standoff, !p.callTheSuit {
+        if isCampaign, !p.redOrBlack, !p.standoff, !p.callTheSuit, !p.blackjack, !p.insideOutside {
             // TELEMETRY (v7.00): deal_start — the deal's shape + the full
             // loadout (replaces the bare v6.92 `loadout`). The core dedupes
             // the redeal/resume re-boots of the same deal number. (The
@@ -445,11 +470,16 @@ public final class DealController {
         // Zen collapses the artifact slot rows; so do the Kowboy's games
         // (v7.18 RED OR BLACK, v7.19 THE STANDOFF, v7.19 CALL THE SUIT) — no
         // Pillar or Base can ever sit there.
-        scene.slotsVisible = !(isZen || p.redOrBlack || p.standoff || p.callTheSuit)
+        scene.slotsVisible = !(isZen || p.redOrBlack || p.standoff || p.callTheSuit || p.blackjack || p.insideOutside)
         scene.isZen = isZen
         scene.colorCall = p.redOrBlack   // v7.18: the RED / BLACK rail
         scene.sameHidden = false         // v7.22: Same is a legal call in the duel too
         scene.suitCall = p.callTheSuit   // v7.19: the four-suit rail
+        // v7.25: HIT/STAY or INSIDE/OUTSIDE on the rail; the hole card and
+        // the gap's middle slot drawn by the scene from these sets.
+        scene.tableMode = p.blackjack ? .blackjack : p.insideOutside ? .insideOutside : .none
+        scene.slotPiles = p.insideOutside ? [InsideOutside.midPile] : []
+        scene.faceDownPiles = p.blackjack ? [Blackjack.dealerSlot(1)] : []
         // Every boot deals out (first deal AND reshuffle re-deals route
         // here): hold the assist glow until the cascade lands.
         assistGate.dealOutStarted()
@@ -469,6 +499,22 @@ public final class DealController {
             assistGate.dealOutFinished()
             refreshBoard()
             drainPrompts()
+            // v7.25: a table hand resumes mid-beat — his draws continue, or
+            // the between-hands clear runs and the next hand deals.
+            if isKowboyTable, engine.status == "playing" {
+                if isBlackjack, engine.run.tablePhase == "dealer" {
+                    tableBusy = true
+                    dealerBeat()
+                } else if engine.run.tablePhase == "between" {
+                    tableBusy = true
+                    scene.sweepTable { [weak self] in
+                        guard let self else { return }
+                        self.engine.tableNextHand()
+                        self.tableBusy = false
+                        if self.engine.status == "playing" { self.startCascade() } else { self.refreshAll() }
+                    }
+                }
+            }
             return
         }
         // DEAL REVEAL: the anonymous composition count, shown before EVERY
@@ -502,7 +548,13 @@ public final class DealController {
         scene.charReset()
         if !reduceMotion { Sound.shared.deal() }
         let n = engine.board.size
-        let tops: [CardArt.Face?] = (0..<n).map { engine.board.top($0).map(CardArt.Face.init) }
+        let tops: [CardArt.Face?] = (0..<n).map { i in
+            // v7.25: his hole card flies face-DOWN in the cascade.
+            if isBlackjack, i == engine.blackjackHolePile, engine.run.bjHoleHidden, engine.board.top(i) != nil {
+                return CardArt.Face(label: "", suit: "", kind: .back(deckId: campaign.deckId))
+            }
+            return engine.board.top(i).map(CardArt.Face.init)
+        }
         scene.dealCascade(tops: tops) { [weak self] in
             guard let self else { return }
             self.interactionLocked = false
@@ -542,8 +594,127 @@ public final class DealController {
             // or base-fired handler that carries the context. The Kowboy's
             // turn-based games (v7.19 STANDOFF, v7.19 CALL THE SUIT) make no
             // stat bumps.
-            if isCampaign, !campaign.isExhibition(), !isStandoff, !isCallTheSuit {
+            if isCampaign, !campaign.isExhibition(), !isKowboyGame {
                 campaign.stats.bump("pilesLost")
+            }
+
+        case .tableDealt(let index, let faceDown):
+            // v7.25: a card flies deck → slot (the hole card face-down); the
+            // slot's face waits on the landing. Priority 0: dealt cards keep
+            // their order, and every later beat (a bust, his next draw)
+            // queues behind the landing.
+            guard let card = engine.board.top(index) else { break }
+            var face = faceDown ? CardArt.Face(label: "", suit: "", kind: .back(deckId: campaign.deckId))
+                                : CardArt.Face(card)
+            face.standardColors = false
+            scene.beginHold(index)
+            tableDealsInFlight += 1
+            animQueue.add(priority: 0) { [weak self] done in
+                guard let self else { done(); return }
+                if !self.reduceMotion { Sound.shared.deal() }
+                self.scene.flyDraw(face: face, to: index, stickers: faceDown ? [] : card.stickers) { [weak self] in
+                    guard let self else { done(); return }
+                    self.scene.endHold(index)
+                    self.scene.pileLandPop(index)
+                    self.tableDealsInFlight = max(0, self.tableDealsInFlight - 1)
+                    self.refreshAll()
+                    done()
+                }
+            }
+
+        case .tableHoleRevealed(let index):
+            // His hole card turns: the face swaps in on the next refresh.
+            scene.faceDownPiles = []
+            animQueue.add(priority: 1) { [weak self] done in
+                guard let self else { done(); return }
+                Sound.shared.tap()
+                self.refreshAll()
+                self.scene.pileLandPop(index)
+                done()
+            }
+
+        case .tableHandOver(let result, let wins, let reason):
+            // The per-hand popup (item 6 / 10): a clear WIN / PUSH / LOSS, the
+            // tally beside it — never a bare "+0".
+            let per = isBlackjack ? Blackjack.payoutPerWin() : InsideOutside.payoutPerWin()
+            let coinWord = "coin" + (per == 1 ? "" : "s")
+            let handWord = "hand" + (wins == 1 ? "" : "s")
+            let title: String
+            let line: String
+            switch result {
+            case .win:
+                title = isBlackjack ? "YOU WIN THE HAND" : "RIGHT CALL"
+                line = isBlackjack
+                    ? "+\(per) \(coinWord) · \(wins) \(handWord) won"
+                    : "It fell \(reason) · +\(per) \(coinWord) · \(wins) right"
+            case .push:
+                title = "PUSH"
+                line = "A tie — nothing changes hands. Dealing again."
+            case .lose:
+                title = isBlackjack ? (reason == "bust" ? "BUST" : "THE HOUSE WINS") : "WRONG CALL"
+                let tally = wins > 0 ? "\(wins) \(handWord) won pays out." : "No hands won."
+                line = isBlackjack
+                    ? (reason == "bust" ? "Over 21 — the house takes it. " : "He's closer to 21. ") + tally
+                    : "It fell \(reason). The chain ends at \(wins)."
+            }
+            if result == .lose { awaitingTableFinish = true }
+            animQueue.add(priority: 1) { [weak self] done in
+                guard let self else { done(); return }
+                switch result {
+                case .win: Sound.shared.good(); self.scene.charReact(.glad)
+                case .push: Sound.shared.tap()
+                case .lose: Sound.shared.bad(); self.scene.charReact(.sad)
+                }
+                self.scene.showNotice(DealNotice(title: title, lines: [line]))
+                self.refreshAll()
+                done()
+            }
+            if result == .lose {
+                // The end card follows the popup's beat (the flow presents
+                // it over the board; the popup would otherwise never show).
+                animQueue.add(priority: 2) { [weak self] done in
+                    guard let self else { done(); return }
+                    self.scene.run(.sequence([.wait(forDuration: 1.6), .run { [weak self] in
+                        guard let self else { return }
+                        self.awaitingTableFinish = false
+                        self.flushPendingFinish()
+                        done()
+                    }]))
+                }
+            } else {
+                // The next hand follows a beat: the cards sweep off, then the
+                // engine deals again (tableNextHand clears AND deals; the
+                // cascade shows the new hand).
+                tableBusy = true
+                animQueue.add(priority: 2) { [weak self] done in
+                    guard let self else { done(); return }
+                    self.scene.run(.sequence([.wait(forDuration: 1.5), .run { [weak self] in
+                        guard let self else { return }
+                        self.scene.dismissNotice()
+                        self.scene.sweepTable { [weak self] in
+                            guard let self else { return }
+                            self.engine.tableNextHand()
+                            self.scene.faceDownPiles = self.isBlackjack ? [Blackjack.dealerSlot(1)] : []
+                            self.tableBusy = false
+                            if self.engine.status == "playing" { self.startCascade() }
+                            else { self.refreshAll() }
+                            done()
+                        }
+                    }]))
+                }
+            }
+
+        case .tableHandCleared:
+            break   // the controller drives the sweep + redeal itself
+
+        case .tableReshuffled(let count):
+            animQueue.add(priority: 1) { [weak self] done in
+                guard let self else { done(); return }
+                Sound.shared.shuffleDeck()
+                self.scene.showNotice(DealNotice(title: "DECK RESHUFFLED",
+                                                 lines: ["\(count) played card\(count == 1 ? "" : "s") back in the deck"]))
+                self.refreshAll()
+                done()
             }
 
         case .standoffKill(let index, let side):
@@ -591,7 +762,7 @@ public final class DealController {
             // v6.85: a conditional sticker's failed bet — durable on the
             // campaign card (the sticker leaves, the curse arrives). Zen and
             // debug boards live on the LiveCard alone.
-            if isCampaign, !isRedOrBlack, !isStandoff, !isCallTheSuit {
+            if isCampaign, !isKowboyGame {
                 _ = campaign.convertStickerOnCard(cardId, from: from, to: to)
             }
             // v6.89: the card LANDS still wearing the OLD sticker — the
@@ -711,7 +882,7 @@ public final class DealController {
             // v7.18 RED OR BLACK / v7.19 STANDOFF / v7.19 CALL THE SUIT: the
             // strip stays on the live card only — the Kowboy's games make no
             // durable deck change.
-            if isCampaign, !isRedOrBlack, !isStandoff, !isCallTheSuit {
+            if isCampaign, !isKowboyGame {
                 var counts: [String: Int] = [:]
                 for t in types { counts[t, default: 0] += 1 }
                 for (t, n) in counts { _ = campaign.removeStickerInstances(cardId, t, n) }
@@ -1030,8 +1201,9 @@ public final class DealController {
         case .won:
             // RED OR BLACK (v7.18): the game's END arrives as a win right
             // after the last pile's fatal landing — let that death play out
-            // before the celebration, the way a loss waits.
-            if awaitingDeathFinish {
+            // before the celebration, the way a loss waits. v7.25: the table
+            // games' end waits for the losing hand's popup the same way.
+            if awaitingDeathFinish || awaitingTableFinish {
                 pendingFinish = { [weak self] in self?.finish(win: true) }
             } else {
                 finish(win: true)
@@ -1397,12 +1569,18 @@ public final class DealController {
         scene.setSelected(nil)
         scene.charReact(win ? .celebrate : .sad)
         Haptics2.dealEnd(won: win)
+        // v7.25: a table game ends on a LOSS (the house took a hand / the
+        // call missed) through the completion seam — cue the loss, not a win.
+        let tableLoss = isKowboyTable && engine.run.result == "loss"
+        if tableLoss { scene.charReact(.sad) }
         // WIN MUSIC timed to the dance; a run clear gets the grand tune.
         if !reduceMotion {
-            if win {
+            if tableLoss {
+                Sound.shared.dealLost()
+            } else if win {
                 // (v7.18: the Kowboy's games can be jumped into from any node —
                 // they are never the run's boss win, whatever node they sit on.)
-                let isRunBossWin = isCampaign && !isRedOrBlack && !isStandoff && !isCallTheSuit && campaign.currentNode().map {
+                let isRunBossWin = isCampaign && !isKowboyGame && campaign.currentNode().map {
                     $0.type == "boss" && campaign.isRunBoss($0.id)
                 } == true
                 if isRunBossWin { Sound.shared.runClear() } else { Sound.shared.dealWon() }
@@ -1440,7 +1618,9 @@ public final class DealController {
             suitsLanded: suitsLanded,
             pileCardCounts: engine.pileCardCounts(),
             standoffPlayerKills: engine.run.standoffPlayerKills,
-            standoffKowboyKills: engine.run.standoffKowboyKills)
+            standoffKowboyKills: engine.run.standoffKowboyKills,
+            tableWins: engine.run.tableWins,
+            tableEndReason: engine.run.tableEndReason)
     }
 
     /// Debug path result: (won, coins, score).
@@ -2201,6 +2381,77 @@ public final class DealController {
     public func aliveCount() -> Int { engine?.board.aliveCount() ?? 0 }
     public func minAliveCards() -> Int { engine?.board.minAliveCards() ?? 0 }
     /// Whether a guess would be accepted right now (the cascade lock included).
+    // MARK: - THE KOWBOY's table games (v7.25)
+
+    /// May the player act on the table right now?
+    public var canTableAct: Bool {
+        isKowboyTable && engine != nil && !interactionLocked && !isOver && !promptActive
+            && !tableBusy && engine.run.tablePhase == "player"
+    }
+
+    /// The rail's two slabs: `primary` is HIT / INSIDE, otherwise STAY /
+    /// OUTSIDE. Blackjack's STAY turns the hole card and walks his draws one
+    /// beat apart (item 5).
+    public func tableAction(primary: Bool) {
+        guard canTableAct else { return }
+        if isBlackjack {
+            if primary {
+                Sound.shared.guessHigher()
+                engine.blackjackHit()
+            } else {
+                Sound.shared.guessLower()
+                engine.blackjackStand()
+                tableBusy = true
+                dealerBeat()
+            }
+        } else if isInsideOutside {
+            primary ? Sound.shared.guessHigher() : Sound.shared.guessLower()
+            engine.insideOutsideCall(inside: primary)
+        }
+        refreshAll()
+    }
+
+    /// His draws, one card per beat (0.8s between each), until he stands and
+    /// the hand settles. Each step's flight rides the queue at priority 0, so
+    /// the next beat starts once the previous card has landed.
+    private func dealerBeat() {
+        animQueue.add(priority: 1) { [weak self] done in
+            guard let self else { done(); return }
+            self.scene.run(.sequence([.wait(forDuration: 0.8), .run { [weak self] in
+                guard let self else { return }
+                if self.engine.blackjackDealerStep() != nil {
+                    self.refreshAll()
+                    self.dealerBeat()
+                } else {
+                    self.tableBusy = false   // settled: .tableHandOver drove the rest
+                    self.refreshAll()
+                }
+                done()
+            }]))
+        }
+    }
+
+    /// The "?" chip: the game's rules in the help panel (item 8 / 11).
+    public func showTableRules() {
+        guard isKowboyTable else { return }
+        scene.showHelp(title: isBlackjack ? "BLACKJACK" : "INSIDE OR OUTSIDE",
+                       body: isBlackjack ? MysteryCast.blackjackRules : MysteryCast.insideOutsideRules)
+    }
+
+    /// The autopilot's table move (the `-autoCampaign` odds player): hit under
+    /// 17 / stand; inside on a wide gap, outside on a narrow one.
+    @discardableResult
+    public func tableAutoAct() -> Bool {
+        guard canTableAct else { return false }
+        if isBlackjack {
+            tableAction(primary: engine.blackjackPlayerValue < 17)
+        } else if let gap = engine.insideOutsideGap {
+            let width = InsideOutside.rankKey(gap.hi) - InsideOutside.rankKey(gap.lo) + 1
+            tableAction(primary: width >= 7)
+        } else { return false }
+        return true
+    }
+
     /// v7.18 RED OR BLACK's autopilot move: any alive pile, the colour the
     /// player-visible census favours (ties → red). nil outside his game.
     public func redOrBlackAutoMove() -> (pile: Int, call: Guess)? {
@@ -2425,6 +2676,11 @@ public final class DealController {
     }
 
     public func refreshBoard() {
+        // v7.25: the hole card is face-down exactly while the engine says so
+        // (a restore mid-hand, the STAY turn, the next hand's fresh hole).
+        if isBlackjack, engine != nil {
+            scene.faceDownPiles = engine.run.bjHoleHidden ? [engine.blackjackHolePile] : []
+        }
         guard let engine, engine.board != nil else { return }
         let n = engine.board.size
         let snap = DealScene.BoardSnapshot(
@@ -2691,7 +2947,20 @@ public final class DealController {
         let reveal = engine.revealedDeckCards()
         scene.syncDeckPeek(!reveal.isEmpty ? reveal : engine.peekedCards())
         // Zen hides #dealStatus — no reward line at all.
-        if isRedOrBlack {
+        if isKowboyTable {
+            // v7.25: the running tally IS the scoreboard.
+            let wins = engine.run.tableWins
+            let coins = isBlackjack ? Blackjack.payout(wins: wins) : InsideOutside.payout(wins: wins)
+            scene.syncRewardTable(wins: wins, unit: isBlackjack ? "HANDS WON" : "RIGHT CALLS", coins: coins)
+            // The hand totals wait for every dealt card to LAND — a total
+            // that jumps before the card arrives would read it early.
+            if isBlackjack, tableDealsInFlight == 0 {
+                let him = engine.run.bjHoleHidden
+                    ? "KOWBOY SHOWS \(engine.blackjackDealerShownValue)"
+                    : "KOWBOY \(engine.blackjackDealerValue)"
+                scene.syncTableTotals(top: him, bottom: "YOU \(engine.blackjackPlayerValue)")
+            }
+        } else if isRedOrBlack {
             // RED OR BLACK (v7.18): the one number the game pays — the largest
             // pile so far. No bonus term, no score product.
             scene.syncRewardRedOrBlack(largest: engine.largestPileCount())
@@ -2717,8 +2986,10 @@ public final class DealController {
     }
 
     private func refreshControls() {
-        let canGuess = !interactionLocked && !isOver
-            && scene.currentSelection != nil && !engine.deck.isEmpty
+        // v7.25: the table's slabs need no pile pick — they light whenever a
+        // table action is legal.
+        let canGuess = isKowboyTable ? canTableAct
+            : (!interactionLocked && !isOver && scene.currentSelection != nil && !engine.deck.isEmpty)
         let canAffordReshuffle = !isCampaign || Double(campaign.getCoins()) >= redealCost
         // CALL BLOCKS (Mute / Higher Block / Lower Block, v7.14): the calls
         // the selected pile refuses (the engine refuses them too — the chip
@@ -2736,8 +3007,8 @@ public final class DealController {
         // guess is made; an UNAFFORDABLE price shows the button disabled, not
         // hidden.
         scene.syncControls(canGuess: canGuess,
-                           showReshuffle: !isZen && !isStandoff && !isOver && engine.run.totalGuesses == 0
-                               && !interactionLocked,
+                           showReshuffle: !isZen && !isStandoff && !isKowboyTable && !isOver
+                               && engine.run.totalGuesses == 0 && !interactionLocked,
                            reshuffleEnabled: canAffordReshuffle,
                            blocked: blocked)
         scene.syncSpentBases(spentBaseColumns())
@@ -2766,6 +3037,9 @@ public final class DealController {
     private func currentPayout() -> Double {
         // RED OR BLACK (v7.18): exactly the largest pile's card count.
         if isRedOrBlack { return Double(engine.largestPileCount()) }
+        // v7.25 THE KOWBOY's TABLE GAMES: the tally × the per-win coin.
+        if isBlackjack { return Double(Blackjack.payout(wins: engine.run.tableWins)) }
+        if isInsideOutside { return Double(InsideOutside.payout(wins: engine.run.tableWins)) }
         // CALL THE SUIT (v7.19): the multiplier × the largest pile.
         if isCallTheSuit { return Double(CallTheSuit.payout(pileCardCounts: engine.pileCardCounts())) }
         var s = PayoutStats()

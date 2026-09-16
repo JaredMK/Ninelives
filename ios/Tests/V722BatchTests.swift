@@ -21,16 +21,16 @@ final class V722BatchTests: XCTestCase {
     // MARK: - 3. Ward
 
     func testWardProtectsOtherStickersFromConversion() {
-        // The carrier kills its pile: with a Ward worn, ONLY the Ward
-        // converts — the Quick Bury survives.
+        // The carrier kills its pile: with a Ward worn, NOTHING converts —
+        // the Quick Bury survives, and (v7.25) so does the Ward itself.
         let e = IV.engine(tops: [IV.spec(1, 9), IV.spec(2, 6), IV.spec(3, 5)],
                           deckOrder: [spec(50, 10, "♥", ["stickerWard", "quickBury"]), spec(51, 2)])
         e.guess(0, .lower)   // wrong — pile dies
         let types = e.board.piles[0].cards.last!.stickers.map(\.type)
         XCTAssertTrue(types.contains("quickBury"), "the Ward's card keeps its other sticker")
-        XCTAssertFalse(types.contains("stickerWard"), "the Ward itself converted")
+        XCTAssertTrue(types.contains("stickerWard"), "the Ward is not cursable (v7.25)")
         XCTAssertEqual(e.board.piles[0].cards.last!.stickers.filter {
-            data.stickerTypes.get($0.type)?.cursed == true }.count, 1, "exactly one curse (the Ward's)")
+            data.stickerTypes.get($0.type)?.cursed == true }.count, 0, "no curse at all")
     }
 
     func testWardlessCardConvertsNormally() {
@@ -223,11 +223,13 @@ final class V722BatchTests: XCTestCase {
     private func testCopierPurchaseApplies(_ c: CampaignState) {
         let before = c.getRunDeck().count
         let coins = c.getCoins()
-        let src = c.getRunDeck().first { !$0.joker && !$0.blank }!
-        XCTAssertTrue(c.buyService(slot: 0, cardId: src.id))
-        XCTAssertEqual(c.getRunDeck().count, before + 1)
+        let plain = c.getRunDeck().filter { !$0.joker && !$0.blank }
+        let src = plain[0], victim = plain[1]
+        // v7.25: the copy REPLACES a chosen card — the second picker's pick.
+        XCTAssertTrue(c.buyService(slot: 0, cardId: src.id, replacing: victim.id))
+        XCTAssertEqual(c.getRunDeck().count, before, "a copy in, the replaced card out")
         XCTAssertLessThan(c.getCoins(), coins, "the confirm charged the purse")
         XCTAssertNil(c.getStoreOffer()?.slots[safe: 0] ?? nil, "the slot depleted")
-        XCTAssertFalse(c.buyService(slot: 0, cardId: src.id), "a spent slot refuses")
+        XCTAssertFalse(c.buyService(slot: 0, cardId: src.id, replacing: plain[2].id), "a spent slot refuses")
     }
 }

@@ -576,6 +576,8 @@ public final class DealViewController: UIViewController {
         Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] t in
             guard let self, let c = self.controller else { t.invalidate(); return }
             if c.isOver { t.invalidate(); return }
+            // v7.25: the table games act through their own slabs.
+            if c.isKowboyTable { _ = c.tableAutoAct(); return }
             // Idle (don't invalidate) through the cascade, prompts and offers —
             // a transient block is not the end of the deal.
             guard c.canAcceptGuess else { return }
@@ -771,6 +773,12 @@ public final class DealViewController: UIViewController {
                 showPileFanOverlay(pile)
                 return
             }
+            // v7.25: the table games have nothing to select — a tap on a
+            // hand slot just reads the card (the hold-help's tap twin).
+            if controller.isKowboyTable {
+                if let (title, rich) = controller.richHelp(forPile: pile) { scene.showHelp(title: title, rich: rich) }
+                return
+            }
             controller.select(pile: pile)
             // v6.88: a tap surfaces the SAME info a hold does (the fan
             // overlay's tap/hold parity, brought to the board) — while the
@@ -844,6 +852,19 @@ public final class DealViewController: UIViewController {
         case "higher", "same", "lower", "clubs": break
         default: Sound.shared.button()
         }
+        // v7.25 THE KOWBOY's TABLE GAMES: the ▲ slab is HIT / INSIDE, the ▼
+        // slab STAY / OUTSIDE; "?" opens the rules.
+        if controller.isKowboyTable {
+            switch b.id {
+            case "higher": controller.tableAction(primary: true)
+            case "lower":  controller.tableAction(primary: false)
+            case "rules":  controller.showTableRules()
+            case "fan":    scene.toggleFanHint()
+            case "menu":   scene.onMenuTapped?()
+            default: break
+            }
+            return
+        }
         switch b.id {
         case "fan":       scene.toggleFanHint()
         // RED OR BLACK (v7.18): the ▲ slab IS the RED button and ▼ the BLACK
@@ -909,7 +930,18 @@ public final class DealViewController: UIViewController {
             dragPile = scene.pileIndex(at: p)
             dragArmed = nil
             dragMoved = false
-            if let dp = dragPile {
+            if controller.isKowboyTable {
+                // v7.25: a swipe on the board arms HIT/INSIDE (up) or
+                // STAY/OUTSIDE (down) — no pile to pick, no selection. The
+                // histogram scrub and the deck panel keep their own gestures.
+                if let r = scene.histogramRank(at: p) {
+                    dragPile = nil
+                    scrubbing = true
+                    scene.showScrub(value: r.value, label: r.label)
+                } else {
+                    dragPile = scene.isDeckPanel(p) ? nil : 0
+                }
+            } else if let dp = dragPile {
                 controller.select(pile: dp)
             } else if let r = scene.histogramRank(at: p) {
                 // The histogram drag-scrub: show the odds line for the rank
@@ -934,8 +966,10 @@ public final class DealViewController: UIViewController {
             let dx = t.x, dy = -t.y
             if max(abs(dx), abs(dy)) > Self.tapSlop { dragMoved = true }
             // Press feedback tracks the finger: the card nudges toward the drag.
-            scene.dragNudge(pile: dp, dx: dx, dy: dy)
-            let armed = controller.isRedOrBlack
+            if !controller.isKowboyTable { scene.dragNudge(pile: dp, dx: dx, dy: dy) }
+            let armed = controller.isKowboyTable
+                ? Self.standoffDirection(dx: dx, dy: dy)   // v7.25: up = HIT/INSIDE, down = STAY/OUTSIDE
+                : controller.isRedOrBlack
                 ? Self.colorDirection(dx: dx, dy: dy)
                 : controller.isCallTheSuit
                 ? Self.suitCallDirection(dx: dx, dy: dy)
@@ -957,6 +991,10 @@ public final class DealViewController: UIViewController {
             if scrubbing { scrubbing = false; scene.hideScrub(); onTutorialEvent?(.readout(false)) }
             defer { dragPile = nil; dragArmed = nil; scene.clearSwipeDirection(); scene.clearDragNudge() }
             guard let pile = dragPile else { return }
+            if controller.isKowboyTable {
+                if let armed = dragArmed { controller.tableAction(primary: armed == .higher) }
+                return
+            }
             if let armed = dragArmed {
                 onTutorialEvent?(.swipeGuess)
                 controller.guess(armed, pile: pile)

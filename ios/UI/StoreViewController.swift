@@ -641,14 +641,49 @@ public final class StoreViewController: UIViewController {
             guard GameData.shared.items.store.service(s.id) != nil else { return }
             let price = Int(campaign.priceOfMixed(slot))
             guard price > 0, campaign.getCoins() >= price else { return }
+            if s.id == "copier" {
+                // THE COPIER (v7.25): TWO picks — the card to copy, then the
+                // card the copy REPLACES (the Old Joker's Duplicate idiom).
+                // Nothing is charged or changed until the second confirm, so
+                // backing out of either pick leaves deck and purse alone.
+                let copyPicker = CardPickerViewController(
+                    campaign: campaign,
+                    mode: .choose(title: "Copier: copy a card", verb: "Copy",
+                                  prompt: "", allowJokers: false)) { [weak self] sourceId in
+                    guard let self, let sourceId else { self?.render(); return }
+                    let copied = self.campaign.getRunDeck().first { $0.id == sourceId }
+                    let copyName = copied.map { c -> String in
+                        let rank = DeckManager.ranks.first { $0.value == c.currentRank }?.label ?? "\(c.currentRank)"
+                        let extra = c.stickers.isEmpty ? ""
+                            : " + \(c.stickers.count) sticker\(c.stickers.count == 1 ? "" : "s")"
+                        return "\(rank)\(c.suit)\(extra)"
+                    } ?? "the copy"
+                    let replacePicker = CardPickerViewController(
+                        campaign: self.campaign,
+                        mode: .choose(title: "Replace with \(copyName)", verb: "Replace",
+                                      prompt: "", allowJokers: true,
+                                      subjectCardId: sourceId)) { [weak self] replaceId in
+                        guard let self else { return }
+                        if let replaceId, replaceId != sourceId,
+                           self.campaign.buyService(slot: slot, cardId: sourceId, replacing: replaceId) {
+                            Haptics.purchase()
+                            Sound.shared.swapCard()
+                            PersistenceHolder.shared?.checkpoint(self.campaign)
+                            self.setMessage("The copy took its place.")
+                        }
+                        self.render()
+                    }
+                    self.present(replacePicker, animated: false)
+                }
+                present(copyPicker, animated: false)
+                return
+            }
             let picker = CardPickerViewController(campaign: campaign,
                                                   mode: .service(slot: slot, serviceId: s.id)) { [weak self] picked in
                 guard let self else { return }
                 if picked != nil {
                     Haptics.purchase()
-                    self.setMessage(s.id == "copier"
-                        ? "A copy joins the deck."
-                        : "The card is scrubbed clean.")
+                    self.setMessage("The card is scrubbed clean.")
                 }
                 self.render()
             }

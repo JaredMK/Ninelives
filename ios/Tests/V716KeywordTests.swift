@@ -76,7 +76,7 @@ final class V716KeywordTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(uses("safe"), 7)
         XCTAssertGreaterThanOrEqual(uses("purge"), 6)
         XCTAssertGreaterThanOrEqual(uses("curse"), 20)   // the 15 curses + the curse-handling items
-        XCTAssertEqual(uses("cursable"), 17, "every active kill→curse sticker (v7.22: + Ward, Revealer, the un-retired Heavy)")
+        XCTAssertEqual(uses("cursable"), 18, "every active kill→curse sticker (v7.25: Ward is out, the Commons pair is in)")
         // …and no active description spells a keyworded concept out in prose.
         for def in active {
             let prose = Keywords.parse(def.descriptionMarkup)

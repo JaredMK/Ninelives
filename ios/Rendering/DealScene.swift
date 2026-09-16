@@ -44,9 +44,22 @@ public final class DealScene: SKScene {
     private var fanCaption: SKSpriteNode?
     private var buttons: [PixelButton] {
         var b = [fanButton!, higherButton!, sameButton!, lowerButton!, clubsButton!, reshuffleButton!]
+        if tableMode != .none { b.append(rulesButton) }   // v7.25: the table's "?" chip
         if showsMenuButton { b.append(menuButton) }
         return b
     }
+    /// v7.25 THE KOWBOY's TABLE GAMES: the rail is HIT/STAY (blackjack) or
+    /// INSIDE/OUTSIDE — two slabs on the ▲/▼ ids, the Same slab hidden — and
+    /// a small "?" chip under FAN opens the game's rules in the help panel.
+    public enum TableMode { case none, blackjack, insideOutside }
+    public var tableMode: TableMode = .none {
+        didSet { if tableMode != oldValue { layoutRail() } }
+    }
+    private var rulesButton: PixelButton!
+    /// Piles drawn FACE-DOWN (the blackjack hole card) and piles that draw an
+    /// EMPTY-SLOT outline while empty (Inside or Outside's middle pile).
+    public var faceDownPiles: Set<Int> = []
+    public var slotPiles: Set<Int> = []
 
     /// The corner pause-menu button (campaign/zen deals only).
     public var showsMenuButton = false { didSet { menuButton?.isHidden = !showsMenuButton } }
@@ -169,6 +182,9 @@ public final class DealScene: SKScene {
         clubsButton = PixelButton(id: "clubs", title: "♣", size: CGSize(width: railW, height: 118), role: .plain, fontSize: 22)
         clubsButton.isHidden = true
         clubsButton.alpha = 0
+        rulesButton = PixelButton(id: "rules", title: "?", size: CGSize(width: railW, height: 30), role: .gold, fontSize: 16)
+        rulesButton.isHidden = true
+        addChild(rulesButton)
         reshuffleButton = PixelButton(id: "reshuffle", title: "↺ RESHUFFLE", size: CGSize(width: 210, height: 38), role: .plain, fontSize: 16)
         menuButton = PixelButton(id: "menu", title: "≡", size: CGSize(width: 34, height: 28), role: .plain, fontSize: 16)
         menuButton.isHidden = !showsMenuButton
@@ -289,16 +305,24 @@ public final class DealScene: SKScene {
         // RED OR BLACK (v7.18): two slabs share the rail; the Same slab hides.
         // THE STANDOFF (v7.19) does the same — the duel has no Same.
         // CALL THE SUIT (v7.19): FOUR suit slabs share the rail.
-        let slabs: CGFloat = suitCall ? 4 : (colorCall || sameHidden) ? 2 : 3
-        let slabH = max(88, (railSpan - fanButton.frameSize.height - 26) / slabs)
+        let table = tableMode != .none
+        let slabs: CGFloat = suitCall ? 4 : (colorCall || sameHidden || table) ? 2 : 3
+        // v7.25: the table's "?" chip takes a row under FAN.
+        let rulesH: CGFloat = table ? rulesButton.frameSize.height + 6 : 0
+        let slabH = max(88, (railSpan - fanButton.frameSize.height - 26 - rulesH) / slabs)
         higherButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         sameButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         lowerButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         clubsButton.resize(CGSize(width: fanButton.frameSize.width, height: slabH))
         var ry = railTop - 6
         fanButton.position = CGPoint(x: railX, y: ry); ry -= fanButton.frameSize.height + 8
+        rulesButton.isHidden = !table
+        if table {
+            rulesButton.resize(CGSize(width: fanButton.frameSize.width, height: 30))
+            rulesButton.position = CGPoint(x: railX, y: ry); ry -= rulesButton.frameSize.height + 6
+        }
         higherButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6
-        if suitCall || (!colorCall && !sameHidden) { sameButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6 }
+        if suitCall || (!colorCall && !sameHidden && !table) { sameButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6 }
         if suitCall { clubsButton.position = CGPoint(x: railX, y: ry); ry -= slabH + 6 }
         lowerButton.position = CGPoint(x: railX, y: ry)
         styleRail()
@@ -494,6 +518,7 @@ public final class DealScene: SKScene {
         for i in 0..<pileCount {
             let p = PileNode(index: i, scale: cardScale)
             p.standardSuits = colorCall   // v7.19: colorCall was set before these piles existed
+            p.hidesPlaque = tableMode != .none   // v7.25: one card per slot, no count chips
             boardLayer.addChild(p)
             piles.append(p)
         }
@@ -664,6 +689,8 @@ public final class DealScene: SKScene {
         // A board change invalidates any open pile fan (stale card faces).
         hidePileFan()
         for (i, p) in piles.enumerated() where i < snap.tops.count {
+            p.faceDown = faceDownPiles.contains(i)          // v7.25: the hole card
+            p.showsEmptySlot = slotPiles.contains(i)         // v7.25: the gap's middle
             p.sync(top: snap.tops[i], count: snap.counts[i], dead: snap.dead[i],
                    deckId: snap.deckId, weighted: snap.weighted[i], anchored: snap.anchored[i],
                    minState: snap.minStates[i])
@@ -810,6 +837,18 @@ public final class DealScene: SKScene {
             lowerButton.setTitle("BLACK"); lowerButton.setRole(.ink)
             sameButton.isHidden = true; sameButton.alpha = 0
             clubsButton.isHidden = true; clubsButton.alpha = 0
+        } else if tableMode == .blackjack {
+            // v7.25: HIT on the top slab, STAY on the bottom — the deal's
+            // up/down grammar, no pile to pick.
+            higherButton.setTitle("HIT"); higherButton.setRole(.cta)
+            lowerButton.setTitle("STAY"); lowerButton.setRole(.plain)
+            sameButton.isHidden = true; sameButton.alpha = 0
+            clubsButton.isHidden = true; clubsButton.alpha = 0
+        } else if tableMode == .insideOutside {
+            higherButton.setTitle("INSIDE"); higherButton.setRole(.cta)
+            lowerButton.setTitle("OUTSIDE"); lowerButton.setRole(.plain)
+            sameButton.isHidden = true; sameButton.alpha = 0
+            clubsButton.isHidden = true; clubsButton.alpha = 0
         } else {
             higherButton.setTitle("▲"); higherButton.setRole(.plain)
             lowerButton.setTitle("▼"); lowerButton.setRole(.plain)
@@ -822,6 +861,56 @@ public final class DealScene: SKScene {
             [higherButton, sameButton, lowerButton, clubsButton].forEach { $0.titleColorOverride = nil }
         }
         railSwipeRoles = nil
+    }
+
+    /// THE KOWBOY's TABLE GAMES (v7.25): the running tally in the reward band.
+    public func syncRewardTable(wins: Int, unit: String, coins: Int) {
+        rewardLine.syncTable(wins: wins, unit: unit, coins: coins, width: size.width)
+    }
+
+    /// BLACKJACK's hand totals (v7.25): his above his row ("KOWBOY SHOWS 10"
+    /// while the hole card is down), yours below yours ("YOU 19"). Baked
+    /// pixel labels, rebuilt only when the text changes.
+    private var tableTopLabel: SKSpriteNode?
+    private var tableBottomLabel: SKSpriteNode?
+    private var tableTotalsKey = ""
+    public func syncTableTotals(top: String?, bottom: String?) {
+        let key = "\(top ?? "")|\(bottom ?? "")|\(pileBasePos.first?.y ?? 0)"
+        guard key != tableTotalsKey else { return }
+        tableTotalsKey = key
+        tableTopLabel?.removeFromParent(); tableTopLabel = nil
+        tableBottomLabel?.removeFromParent(); tableBottomLabel = nil
+        guard tableMode == .blackjack, pileBasePos.count >= 2 else { return }
+        let box = cardScale.size
+        let midX = CRT.snap(boardRect.midX)
+        if let top {
+            let n = PixelTexture.label(top, size: 16, color: CRT.gold, glow: false)
+            n.position = CGPoint(x: midX, y: CRT.snap(pileBasePos[0].y + 16))
+            n.zPosition = Layer.card
+            boardLayer.addChild(n)
+            tableTopLabel = n
+        }
+        if let bottom {
+            let n = PixelTexture.label(bottom, size: 16, color: CRT.phosphor, glow: true)
+            n.position = CGPoint(x: midX, y: CRT.snap(pileBasePos[1].y - box.height - 16))
+            n.zPosition = Layer.card
+            boardLayer.addChild(n)
+            tableBottomLabel = n
+        }
+    }
+
+    /// v7.25: the cards sweep off the table between hands — a consumed
+    /// card never flies back to the deck (that is `gatherToDeck`'s story).
+    public func sweepTable(completion: @escaping () -> Void) {
+        let live = piles.enumerated().filter { $0.element.cardCount > 0 }
+        guard !live.isEmpty, !reduceMotion else { completion(); return }
+        var left = live.count
+        for (k, (_, p)) in live.enumerated() {
+            p.sweepAway(delay: 0.05 * Double(k)) {
+                left -= 1
+                if left == 0 { completion() }
+            }
+        }
     }
 
     /// RED OR BLACK (v7.18): the reward band shows the game's one figure.
@@ -888,15 +977,15 @@ public final class DealScene: SKScene {
             ? [(.hearts, higherButton), (.spades, sameButton), (.clubs, clubsButton), (.diamonds, lowerButton)]
             : colorCall
             ? [(.red, higherButton), (.black, lowerButton)]
-            : sameHidden
-            ? [(.higher, higherButton), (.lower, lowerButton)]   // v7.19: the duel
+            : (sameHidden || tableMode != .none)
+            ? [(.higher, higherButton), (.lower, lowerButton)]   // v7.19: the duel; v7.25: the tables
             : [(.higher, higherButton), (.same, sameButton), (.lower, lowerButton)]
         for rail in rails {
             let off = blocked.contains(rail.call)
             rail.button.setEnabled(canGuess && !off)
             setBlockChip(rail.call, on: off, button: rail.button)
         }
-        if colorCall || sameHidden { sameButton.setEnabled(false) }
+        if colorCall || sameHidden || tableMode != .none { sameButton.setEnabled(false) }
         if !suitCall { clubsButton.setEnabled(false) }   // hidden outside his suit game
         // Web parity (renderReshuffleBtn): an unaffordable reshuffle stays
         // VISIBLE with its price, disabled — it never hides for poverty.
@@ -1439,7 +1528,7 @@ public final class DealScene: SKScene {
                (clubsButton!, .clubs, .cta), (lowerButton!, .diamonds, .cta)]
             : colorCall
             ? [(higherButton!, .red, .cta), (lowerButton!, .black, .cta)]
-            : sameHidden
+            : (sameHidden || tableMode != .none)
             ? [(higherButton!, .higher, .cta), (lowerButton!, .lower, .cta)]
             : [(higherButton!, .higher, .cta),
                (sameButton!, .same, .gold),
@@ -1457,7 +1546,7 @@ public final class DealScene: SKScene {
 
     public func clearSwipeDirection() {
         buttons.forEach { $0.alpha = 1 }
-        if colorCall || sameHidden { sameButton?.alpha = 0 }
+        if colorCall || sameHidden || tableMode != .none { sameButton?.alpha = 0 }
         if !suitCall { clubsButton?.alpha = 0 }
         if let saved = railSwipeRoles {
             for b in [higherButton!, sameButton!, lowerButton!, clubsButton!] {

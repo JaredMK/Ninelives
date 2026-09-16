@@ -83,7 +83,14 @@ public final class PixelButton: SKNode {
         bg.size = tex.size()
 
         label?.removeFromParent()
-        let l = PixelTexture.label(title, size: fontSize, color: text, glow: glow)
+        // v7.25: a title wider than the face steps down (INSIDE / OUTSIDE on
+        // the narrow rail slabs) — never below the 14pt type floor.
+        var fs = fontSize
+        var l = PixelTexture.label(title, size: fs, color: text, glow: glow)
+        while l.size.width > boxSize.width - 6, fs > 14 {
+            fs = max(14, fs - 2)
+            l = PixelTexture.label(title, size: fs, color: text, glow: glow)
+        }
         l.position = CGPoint(x: boxSize.width / 2, y: -boxSize.height / 2)
         l.zPosition = 1
         addChild(l)
@@ -151,6 +158,26 @@ public final class RewardLine: SKNode {
             ("PAYOUT ", CRT.muted, false),
             ("\(largest)", CRT.phosphor, true),
             ("  ·  LARGEST PILE", CRT.muted, false),
+        ]
+        var total: CGFloat = 0
+        var nodes: [SKSpriteNode] = []
+        for (t, c, glow) in parts {
+            let n = PixelTexture.label(t, size: 18, color: c, glow: glow)
+            n.anchorPoint = CGPoint(x: 0, y: 0.5)
+            nodes.append(n); total += n.size.width
+        }
+        var x = (width - total) / 2
+        for n in nodes { n.position = CGPoint(x: x, y: 0); content.addChild(n); x += n.size.width }
+    }
+
+    /// THE KOWBOY's TABLE GAMES (v7.25): `WON N · +N COINS` — the running
+    /// tally is the whole scoreboard (hands won / right calls).
+    public func syncTable(wins: Int, unit: String, coins: Int, width: CGFloat) {
+        content.removeAllChildren()
+        let parts: [(String, UIColor, Bool)] = [
+            ("\(unit) ", CRT.muted, false),
+            ("\(wins)", CRT.phosphor, true),
+            ("  ·  +\(coins) COINS", coins > 0 ? CRT.gold : CRT.muted, coins > 0),
         ]
         var total: CGFloat = 0
         var nodes: [SKSpriteNode] = []

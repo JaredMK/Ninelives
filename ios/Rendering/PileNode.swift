@@ -225,9 +225,22 @@ public final class PileNode: SKNode {
     /// `endHold()` — the web repaints counts/HUD immediately on a resolve but
     /// swaps the visible card only when the traveling card lands. Counts,
     /// slivers and the plaque always apply now.
+    /// v7.25 THE KOWBOY's TABLE GAMES: a FACE-DOWN top (the blackjack hole
+    /// card) and an EMPTY-SLOT outline (Inside or Outside's middle pile
+    /// before the draw lands). Set by the scene from the controller's
+    /// snapshot before `sync`.
+    public var faceDown = false
+    public var showsEmptySlot = false
+    /// v7.25: the table games hide the pile-count plaque — every slot holds
+    /// one card, so a "1" chip on each is noise.
+    public var hidesPlaque = false
+    private var slotOutline: SKShapeNode?
+    private var lastDeckId = "pink"
+
     public func sync(top: LiveCard?, count: Int, dead: Bool, deckId: String,
                      weighted: Int, anchored: Bool, minState: BoardState.MinState) {
         cardCount = count
+        lastDeckId = deckId
         // Depth slivers: one per buried card, capped at 3.
         let buried = max(0, count - 1)
         for (i, s) in depthSlivers.enumerated() {
@@ -249,15 +262,65 @@ public final class PileNode: SKNode {
     private func applyFace(top: LiveCard?, dead: Bool, animateDeath: Bool = false) {
         // Top card face (a dead pile keeps showing the card that killed it).
         if let top {
-            var face = CardArt.Face(top)
+            // v7.25: the blackjack hole card shows the deck's back until it turns.
+            var face = faceDown
+                ? CardArt.Face(label: "", suit: "", kind: .back(deckId: lastDeckId))
+                : CardArt.Face(top)
             face.standardColors = standardSuits
             card.setFace(face)
             card.isHidden = false
         } else {
             card.isHidden = true
         }
+        syncSlotOutline(empty: top == nil)
         setDead(dead, animated: animateDeath)
-        syncStickerBadges(top)
+        syncStickerBadges(faceDown ? nil : top)
+    }
+
+    /// The EMPTY SLOT (v7.25): a dashed gold frame at the card's footprint
+    /// while the pile is empty and `showsEmptySlot` — "the draw lands here".
+    /// A static shape node (one dashed path, no per-frame work).
+    private func syncSlotOutline(empty: Bool) {
+        let want = empty && showsEmptySlot
+        if !want { slotOutline?.removeFromParent(); slotOutline = nil; return }
+        guard slotOutline == nil else { return }
+        let s = cardScale.size
+        let rect = CGRect(x: 2, y: -s.height + 2, width: s.width - 4, height: s.height - 4)
+        let path = CGPath(rect: rect, transform: nil).copy(dashingWithPhase: 0, lengths: [4, 4])
+        let n = SKShapeNode(path: path)
+        n.strokeColor = CRT.gold.withAlphaComponent(0.6)
+        n.lineWidth = 2
+        n.fillColor = .clear
+        n.zPosition = Layer.card
+        addChild(n)
+        slotOutline = n
+    }
+
+    /// v7.25: the cards SWEEP off the table between hands (Inside or Outside
+    /// consumes its cards — nothing returns to the deck, so nothing flies
+    /// there): the face slides down and fades, then the pile reads empty.
+    public func sweepAway(delay: TimeInterval, completion: @escaping () -> Void) {
+        guard !card.isHidden else { completion(); return }
+        let dy = -cardScale.size.height * 0.6
+        // The chips ride along: the count plaque and the sticker badges fade
+        // with the card (they'd otherwise hang at the empty slot until the
+        // next sync).
+        for n in [plaque, badgeRow] {
+            n.run(.sequence([.wait(forDuration: delay), .fadeOut(withDuration: 0.28)]))
+        }
+        card.run(.sequence([
+            .wait(forDuration: delay),
+            .group([.moveBy(x: 0, y: dy, duration: 0.28), .fadeOut(withDuration: 0.28)]),
+            .run { [weak self] in
+                guard let self else { return }
+                self.card.isHidden = true
+                self.card.position = .zero
+                self.card.alpha = 1
+                self.plaque.isHidden = true; self.plaque.alpha = 1
+                self.badgeRow.removeAllChildren(); self.badgeRow.alpha = 1
+                completion()
+            },
+        ]))
     }
 
     // MARK: - Odds Assist edge glow (v6.71, edge-directional v6.72, inset v6.78)
@@ -269,11 +332,12 @@ public final class PileNode: SKNode {
     /// The one baked glow-strip texture every assist edge reuses: a
     /// horizontal phosphor bar with a soft stepped falloff (bright core,
     /// tapered ends — a CG bake, a static asset, never a live filter).
-    /// Stepped fills COMPOSITE, so the core reaches ~0.9 opacity while the
+    /// Stepped fills COMPOSITE, so the core reaches ~0.8 opacity while the
     /// outermost fringe stays a whisper — clearly visible at a glance,
-    /// still soft. v7.21 raised the per-step alpha (0.16 + 0.16t, was
-    /// 0.10 + 0.11t, core ~0.7): the old bake read as a faint tint under
-    /// the CRT overlay, not a recommendation. Sides reuse it rotated 90°.
+    /// still soft. v7.25: the bake carries ALL of the prominence
+    /// (0.14 + 0.14t per step, up from the original 0.10 + 0.11t); the v7.21
+    /// ADD blend is gone — it summed the phosphor to a hot core that made the
+    /// rest of the screen read dim by contrast. Sides reuse it rotated 90°.
     private static func assistBar() -> SKTexture {
         if let cached = assistBarTexture { return cached }
         let w = 128.0, h = 16.0
@@ -282,7 +346,7 @@ public final class PileNode: SKNode {
                 let t = CGFloat(step) / 8
                 let iy = (h / 2 - 2) * t          // squeeze toward the core line
                 let ix = 10 * t                   // taper the ends
-                cg.setFillColor(CRT.phosphor.withAlphaComponent(0.16 + 0.16 * t).cgColor)
+                cg.setFillColor(CRT.phosphor.withAlphaComponent(0.14 + 0.14 * t).cgColor)
                 cg.fill(CGRect(x: ix, y: iy, width: w - ix * 2, height: h - iy * 2))
             }
         }
@@ -348,14 +412,13 @@ public final class PileNode: SKNode {
             ])
         }
         for g in assistGlows {
-            // v7.21: ADD blend (the peek halo's trick) + a tighter, brighter
-            // pulse — over the cream face the phosphor sums toward a hot
-            // core the eye actually catches. Alpha/blend only: no filters.
-            g.blendMode = .add
-            g.alpha = 0.8
+            // v7.25: NORMAL blending — the strip is a stronger bake, not a
+            // light source. The pulse rides 0.85→1.0 so the glow never drops
+            // back to the old faint tint. Alpha only: no filters.
+            g.alpha = 0.85
             g.run(.repeatForever(.sequence([
                 .fadeAlpha(to: 1.0, duration: 0.9),
-                .fadeAlpha(to: 0.8, duration: 0.9),
+                .fadeAlpha(to: 0.85, duration: 0.9),
             ])), withKey: "assistPulse")
             addChild(g)
         }
@@ -556,6 +619,7 @@ public final class PileNode: SKNode {
     /// that is the true lowest but excluded from the payout wears ink with a
     /// gold frame (`.min-anchored`). A change POPS.
     private func syncPlaque(weighted: Int, anchored: Bool, minState: BoardState.MinState) {
+        if hidesPlaque { plaque.isHidden = true; return }
         let text = anchored ? "\(weighted)⚓" : "\(weighted)"
         let key = "\(text)|\(minState.rawValue)"
         let changed = key != plaqueKey && !plaqueKey.isEmpty

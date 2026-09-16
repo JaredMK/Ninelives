@@ -188,6 +188,20 @@ public final class RunState {
     public var standoffPlayerKills = 0
     public var standoffKowboyKills = 0
 
+    /// v7.25 THE KOWBOY's TABLE GAMES: the running tally (hands won / right
+    /// calls), the hand count, the hand phase ("player" / "dealer" /
+    /// "between" / "over"), the blackjack hole card's face-down state, and
+    /// blackjack's spent cards awaiting the reshuffle. All round-trip the
+    /// mid-deal snapshot.
+    public var tableWins = 0
+    public var tableHands = 0
+    public var tablePhase = "player"
+    public var bjHoleHidden = false
+    public var tableDiscard: [LiveCard] = []
+    /// Why the table game ended ("bust" / "closest to 21" / "outside" / "the
+    /// deck ran out" …) — the result card's wording. nil while it plays.
+    public var tableEndReason: String?
+
     /// Display-only: the next deck card(s) are revealed — `peekNextCount`
     /// upcoming draws run face-up (v7.22: Twin Spark's X-peek made it a
     /// count; the bool API stays for every arming site).
@@ -280,11 +294,20 @@ public struct RunConfig {
     /// The flow keeps Pillars/Bases/Same-Power out of the config and skips
     /// every durable write-back; the engine only owns the three rules above.
     public var callTheSuit = false
+    /// v7.25 THE KOWBOY's TABLE GAMES on the deal board: BLACKJACK (hands as
+    /// piles, HIT/STAY, continuous +1 per hand won) and INSIDE OR OUTSIDE
+    /// (the gap on the outer piles, the draw on the middle one). Every
+    /// Higher/Lower/Same/colour/suit call is refused; the table methods in
+    /// KowboyTables.swift drive every draw; the game ends itself (never a
+    /// climb death); no kill→curse conversion; no Odds Assist.
+    public var blackjack = false
+    public var insideOutside = false
     public init(cols: [Int]? = nil, sameCharge: Bool = false, samePower: String? = nil,
                 samePowerVariant: String? = nil, pillarRankVariants: [String: Int] = [:],
                 shopRolls: [String: ShopRoll] = [:],
                 noStickers: Bool = false, isAmbush: Bool = false, isBoss: Bool = false,
-                redOrBlack: Bool = false, standoff: Bool = false, callTheSuit: Bool = false) {
+                redOrBlack: Bool = false, standoff: Bool = false, callTheSuit: Bool = false,
+                blackjack: Bool = false, insideOutside: Bool = false) {
         self.cols = cols; self.sameCharge = sameCharge
         self.samePower = samePower; self.samePowerVariant = samePowerVariant
         self.pillarRankVariants = pillarRankVariants
@@ -295,6 +318,8 @@ public struct RunConfig {
         self.redOrBlack = redOrBlack
         self.standoff = standoff
         self.callTheSuit = callTheSuit
+        self.blackjack = blackjack
+        self.insideOutside = insideOutside
     }
 }
 
@@ -341,6 +366,15 @@ public enum EngineEvent {
     /// alongside `.pileKilled`, only in a standoff deal, so the UI can say
     /// WHOSE call did it (and mark the dead pile lastingly).
     case standoffKill(index: Int, by: Standoff.Side)
+    /// v7.25 THE KOWBOY's TABLE GAMES: a card landed on a slot (deck → pile
+    /// flight; `faceDown` for the blackjack hole card), the hole card turned,
+    /// one hand settled (the UI's per-hand popup), the table cleared for the
+    /// next hand, and the spent cards shuffled back into the deck.
+    case tableDealt(index: Int, faceDown: Bool)
+    case tableHoleRevealed(index: Int)
+    case tableHandOver(result: TableResult, wins: Int, reason: String)
+    case tableHandCleared
+    case tableReshuffled(count: Int)
     case buried(index: Int, count: Int, source: String)
     case stickerCoins(index: Int, label: String, amount: Double)
     case pillarFired(col: Int, effect: String, label: String, amount: Double, moves: [(from: Int, to: Int)])

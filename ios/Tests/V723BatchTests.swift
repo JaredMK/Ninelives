@@ -1,7 +1,8 @@
 import XCTest
 @testable import GameCore
 
-/// v7.23 — the Kowboy's TABLE games (Blackjack, Inside or Outside), the
+/// v7.23 — the Kowboy's TABLE games (Blackjack, Inside or Outside — since
+/// v7.25 deal-board modes; the game-flow tests live in V725BatchTests), the
 /// COMMONS pair of stickers, the SAME POWER MAGNET pillar, and the five new
 /// Bases. (The four new Old Joker offers pin in OldJokerTests.)
 final class V723BatchTests: XCTestCase {
@@ -16,25 +17,16 @@ final class V723BatchTests: XCTestCase {
     private func spec(_ id: Int, _ rank: Int, _ suit: String = "♠",
                       _ stickers: [String] = []) -> CardSpec { IV.spec(id, rank, suit, stickers) }
 
-    // MARK: - 1. Blackjack
+    // MARK: - 1. Blackjack (v7.25: the board mode — the v7.23 bet/table are gone)
 
-    func testBlackjackBetLimitsAndPurseGate() {
-        let g = KowboyBlackjack(deck: deck(), seed: 7)
-        XCTAssertFalse(g.placeBet(0, purse: 10), "no free hands")
-        XCTAssertFalse(g.placeBet(11, purse: 10), "never above the purse")
-        XCTAssertTrue(g.placeBet(10, purse: 10), "the whole purse is legal")
-        // The purse gate on the GAME ROLL: at 0 coins blackjack never rolls.
-        let kc = CampaignState(store: MemoryStore())
-        kc.setDeck("pink"); kc.setTier("regular"); kc.setSeedOverride(4242); kc.reset()
-        // coins start at 0: blackjack must be out of the pool.
-        for node in 0..<50 {
-            XCTAssertNotEqual(kc.rollKowboyGame(node), "blackjack",
-                              "node \(node): no stake, no blackjack")
-        }
-        _ = kc.addCoins(5)
+    func testBlackjackHasNoPurseGateAnyMore() {
+        // v7.25: no bet, so no stake — blackjack is always in his pool.
+        let kc = campaign()
+        XCTAssertEqual(kc.getCoins(), 0)
         var saw = false
         for node in 0..<200 where kc.rollKowboyGame(node) == "blackjack" { saw = true; break }
-        XCTAssertTrue(saw, "with coins it rolls again")
+        XCTAssertTrue(saw, "at a 0 purse blackjack still rolls")
+        XCTAssertEqual(Set(MysteryConfig.kowboyKeys), ["redOrBlack", "standoff", "callTheSuit", "blackjack", "insideOutside"])
     }
 
     func testBlackjackHandValues() {
@@ -43,69 +35,39 @@ final class V723BatchTests: XCTestCase {
             var hand = ranks.map { spec($0 + 100, $0) }
             for i in 0..<jokers { hand.append(CardSpec.joker(id: 900 + i)) }
             for i in 0..<blanks { hand.append(CardSpec.blank(id: 950 + i)) }
-            return KowboyBlackjack.handValue(hand)
+            return Blackjack.handValue(hand.map { DeckManager.toCard($0, data: data) })
         }
         XCTAssertEqual(v([14, 13]), 21, "A + K = 21")
         XCTAssertEqual(v([14, 14]), 12, "A + A = 12 (soft)")
         XCTAssertEqual(v([14, 14, 13]), 12, "A + A + K = 12 (both soften)")
         XCTAssertEqual(v([12, 12]), 20, "Q + Q = 20")
         XCTAssertEqual(v([14], jokers: 1), 12, "A + ★: both soft, 22 drops to 12")
+        XCTAssertEqual(v([9], blanks: 1), 9, "a ∅ counts nothing")
+        XCTAssertEqual(Blackjack.payoutPerWin(), data.items.mystery.int("blackjack", "payout", 1))
     }
 
-    func testBlackjackPlaysAPushedAndNoDeckChange() throws {
-        // A full round never touches the deck contents.
-        let before = deck()
-        var sawWin = false, sawPush = false
-        for seed: UInt32 in 1...60 {
-            let g = KowboyBlackjack(deck: before, seed: seed)
-            XCTAssertTrue(g.placeBet(5, purse: 20))
-            while g.phase == .player {
-                if g.playerValue < 17 { g.hit() } else { g.stay() }
-            }
-            XCTAssertEqual(g.phase, .done)
-            switch g.result {
-            case .win: sawWin = true; XCTAssertEqual(g.payout(), 10, "1:1 — bet 5, win 5 back on top")
-            case .push: sawPush = true; XCTAssertEqual(g.payout(), 5, "a push returns the bet")
-            case .lose: XCTAssertEqual(g.payout(), 0)
-            case nil: XCTFail("unsettled")
-            }
-        }
-        XCTAssertTrue(sawWin && sawPush, "both soft outcomes showed over 60 shoes")
-        XCTAssertEqual(deck().map(\.id), before.map(\.id), "the deck is the same shoe in, shoe out")
+    func testBlackjackSlotsInterleaveHisRowAndYours() {
+        let l = Blackjack.layout()
+        XCTAssertEqual(l.cols, [2, 2, 2, 2, 2])
+        XCTAssertEqual(l.piles, 10)
+        XCTAssertEqual(Blackjack.dealerSlots, [0, 2, 4, 6, 8], "his row: the top pile of every column")
+        XCTAssertEqual(Blackjack.playerSlots, [1, 3, 5, 7, 9], "yours: the bottom pile")
+        XCTAssertEqual(Blackjack.playerSlot(7), 9, "a 6th+ card stacks on the last slot")
     }
 
-    // MARK: - 2. Inside or Outside
+    // MARK: - 2. Inside or Outside (v7.25: the board mode)
 
-    func testInsideOutsideResolutionAndChain() {
-        // Controlled shoe: gap 5/9, next 7 (inside), then gap 2/13, next 13
-        // (tie → INSIDE), then gap 5/9, next 1→ none… use real ranks: gap
-        // 5/9 then a 2 (outside) ends it.
-        let cards = [spec(1, 5, "♠"), spec(2, 9, "♥"), spec(3, 7, "♦"),   // gap 5·9, call 7
-                     spec(4, 2, "♣"), spec(5, 13, "♠"), spec(6, 13, "♥"), // gap 2·K, call K (tie → in)
-                     spec(7, 5, "♦"), spec(8, 9, "♣"), spec(9, 2, "♥")]   // gap 5·9, call 2 → OUT
-        let g = KowboyInOut(deck: cards, seed: 1, shuffle: false)
-        XCTAssertEqual([g.gap!.lo.id, g.gap!.hi.id], [1, 2], "the gap opens low/high")
-        XCTAssertTrue(g.call(.inside), "7 sits between 5 and 9")
-        XCTAssertEqual(g.streak, 1)
-        XCTAssertFalse(g.over, "a right call continues the chain")
-        XCTAssertEqual([g.gap!.lo.id, g.gap!.hi.id], [4, 5], "a fresh gap deals")
-        XCTAssertTrue(g.call(.inside), "ties count as inside — the K matches the hi end")
-        XCTAssertEqual(g.streak, 2)
-        XCTAssertFalse(g.call(.inside), "a 2 falls outside 5·9 — the chain ends")
-        XCTAssertTrue(g.over)
-        XCTAssertEqual(g.earned, 2 * KowboyInOut.payout())
-        XCTAssertEqual(cards.map(\.id), [1, 2, 3, 4, 5, 6, 7, 8, 9], "the deck never changed")
-    }
-
-    func testInsideOutsideAdjacentAndIdenticalEdges() {
-        // Adjacent (5·6): inside = the two end ranks (ties) only — a 5 lands
-        // inside; a 7 lands outside. Identical (8·8): inside = an 8.
-        let adj = [spec(1, 5, "♠"), spec(2, 6, "♥"), spec(3, 5, "♦")]
-        let g1 = KowboyInOut(deck: adj, seed: 1, shuffle: false)
-        XCTAssertTrue(g1.call(.inside), "adjacent gap: the end-rank tie lands inside")
-        let ident = [spec(1, 8, "♠"), spec(2, 8, "♥"), spec(3, 8, "♦"), spec(4, 2, "♣"), spec(5, 3, "♠")]
-        let g2 = KowboyInOut(deck: ident, seed: 1, shuffle: false)
-        XCTAssertTrue(g2.call(.inside), "identical ends: the one rank is inside")
+    func testInsideOutsideTiesCountInsideAndAdjacentOrIdenticalEdges() {
+        func c(_ id: Int, _ r: Int, _ s: String = "♠") -> LiveCard { DeckManager.toCard(spec(id, r, s), data: data) }
+        XCTAssertTrue(InsideOutside.isInside(c(3, 7), lo: c(1, 5), hi: c(2, 9)), "7 sits between 5 and 9")
+        XCTAssertTrue(InsideOutside.isInside(c(6, 13), lo: c(4, 2), hi: c(5, 13)), "ties count as inside")
+        XCTAssertFalse(InsideOutside.isInside(c(9, 2), lo: c(7, 5), hi: c(8, 9)), "a 2 falls outside 5·9")
+        // Adjacent (5·6): inside = the two end ranks only. Identical (8·8): the one rank.
+        XCTAssertTrue(InsideOutside.isInside(c(3, 5), lo: c(1, 5), hi: c(2, 6)))
+        XCTAssertFalse(InsideOutside.isInside(c(3, 7), lo: c(1, 5), hi: c(2, 6)))
+        XCTAssertTrue(InsideOutside.isInside(c(3, 8), lo: c(1, 8), hi: c(2, 8)))
+        XCTAssertEqual(InsideOutside.layout().cols, [1, 1, 1], "lo · middle · hi")
+        XCTAssertEqual([InsideOutside.loPile, InsideOutside.midPile, InsideOutside.hiPile], [0, 1, 2])
     }
 
     // MARK: - 7/8. The Commons pair

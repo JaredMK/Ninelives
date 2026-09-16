@@ -39,6 +39,11 @@ public struct DealPlan {
     /// suit calls, a bare loadout, `payoutMult` × the largest pile pays
     /// (CallTheSuit in GameCore). Never more than one Kowboy flag at once.
     public var callTheSuit = false
+    /// v7.25 THE KOWBOY's TABLE GAMES on the deal board.
+    public var blackjack = false
+    public var blackjackNodeId: Int?
+    public var insideOutside = false
+    public var insideOutsideNodeId: Int?
     /// The mystery node his game came from (-1 for the debug jump).
     public var callTheSuitNodeId: Int?
 }
@@ -81,6 +86,57 @@ public enum DealPlanner {
     /// game's pile count, no subset, no flat reward — its seed rides its own
     /// keyed substream so the ordinary deal streams never shift. A reshuffle
     /// re-mints with the stepped index like any deal.
+    /// v7.25: his TABLE games' plan inputs — only the node they clear.
+    public struct BlackjackSpec {
+        public var nodeId: Int
+        public init(nodeId: Int) { self.nodeId = nodeId }
+    }
+    public struct InsideOutsideSpec {
+        public var nodeId: Int
+        public init(nodeId: Int) { self.nodeId = nodeId }
+    }
+
+    /// BLACKJACK's plan (v7.25): the whole current deck as the shoe on the
+    /// hand layout (5 columns × his row / yours), no subset, no flat reward;
+    /// its own seed stream.
+    public static func blackjackPlan(campaign: CampaignState, spec: BlackjackSpec,
+                                     reshuffleIndex: Int, redealCost: Double = redealBaseCost,
+                                     resumeSeed: UInt32? = nil) -> DealPlan {
+        let deck = campaign.getRunDeck()
+        let layout = Blackjack.layout()
+        let seed = resumeSeed ?? {
+            let rng = runRng(seed: campaign.runSeed,
+                             [.s("blackjack"), .n(spec.nodeId), .n(reshuffleIndex)])
+            return UInt32(rng.next() * 4294967296.0)
+        }()
+        return DealPlan(deckForDeal: deck, piles: layout.piles, seed: seed,
+                        nodeId: spec.nodeId, isBoss: false, stage: 0, rating: 0,
+                        flatReward: 0, isAmbush: false, ambushBounty: 0, ambushNodeId: nil,
+                        subsetIds: nil, fullDeckCount: deck.count,
+                        reshuffleIndex: reshuffleIndex, redealCost: redealCost,
+                        blackjack: true, blackjackNodeId: spec.nodeId)
+    }
+
+    /// INSIDE OR OUTSIDE's plan (v7.25): three piles — the gap's ends and
+    /// the empty middle — on the whole current deck.
+    public static func insideOutsidePlan(campaign: CampaignState, spec: InsideOutsideSpec,
+                                         reshuffleIndex: Int, redealCost: Double = redealBaseCost,
+                                         resumeSeed: UInt32? = nil) -> DealPlan {
+        let deck = campaign.getRunDeck()
+        let layout = InsideOutside.layout()
+        let seed = resumeSeed ?? {
+            let rng = runRng(seed: campaign.runSeed,
+                             [.s("insideoutside"), .n(spec.nodeId), .n(reshuffleIndex)])
+            return UInt32(rng.next() * 4294967296.0)
+        }()
+        return DealPlan(deckForDeal: deck, piles: layout.piles, seed: seed,
+                        nodeId: spec.nodeId, isBoss: false, stage: 0, rating: 0,
+                        flatReward: 0, isAmbush: false, ambushBounty: 0, ambushNodeId: nil,
+                        subsetIds: nil, fullDeckCount: deck.count,
+                        reshuffleIndex: reshuffleIndex, redealCost: redealCost,
+                        insideOutside: true, insideOutsideNodeId: spec.nodeId)
+    }
+
     public static func callTheSuitPlan(campaign: CampaignState, spec: CallTheSuitSpec,
                                        reshuffleIndex: Int, redealCost: Double = redealBaseCost,
                                        resumeSeed: UInt32? = nil) -> DealPlan {
@@ -152,8 +208,18 @@ public enum DealPlanner {
                             redOrBlack: RedOrBlackSpec? = nil,
                             standoff: StandoffSpec? = nil,
                             callTheSuit: CallTheSuitSpec? = nil,
+                            blackjack: BlackjackSpec? = nil,
+                            insideOutside: InsideOutsideSpec? = nil,
                             resumeSeed: UInt32? = nil, resumeSubsetIds: [Int]? = nil,
                             resumePiles: Int? = nil) -> DealPlan {
+        if let spec = blackjack {
+            return blackjackPlan(campaign: campaign, spec: spec, reshuffleIndex: reshuffleIndex,
+                                 redealCost: redealCost, resumeSeed: resumeSeed)
+        }
+        if let spec = insideOutside {
+            return insideOutsidePlan(campaign: campaign, spec: spec, reshuffleIndex: reshuffleIndex,
+                                     redealCost: redealCost, resumeSeed: resumeSeed)
+        }
         if let spec = redOrBlack {
             return redOrBlackPlan(campaign: campaign, spec: spec, reshuffleIndex: reshuffleIndex,
                                   redealCost: redealCost, resumeSeed: resumeSeed)

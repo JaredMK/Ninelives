@@ -963,9 +963,10 @@ public final class CardPickerViewController: UIViewController {
             // exact wrong story for a Cleanse.
             peelStickerThenClose(cardBtn, cardId: id)
         case .service(_, let serviceId):
-            // v7.22: the Scrub is the Cleanse's peel; the Copier's pick is
-            // NAMED, not changed (the copy joins the deck) — the choose idiom.
-            if serviceId == "scrub" { peelStickerThenClose(cardBtn, cardId: id) }
+            // v7.25: the Scrub flings the card's OWN chips off it, one by one
+            // (the stickers and curses visibly leave); the Copier's pick is
+            // NAMED, not changed — the choose idiom.
+            if serviceId == "scrub" { flingChipsThenClose(cardBtn, cardId: id) }
             else { close(after: 0.12, cardId: id) }
         case .choose:
             // Nothing happened TO the card — it was named, not changed. The
@@ -1072,6 +1073,48 @@ public final class CardPickerViewController: UIViewController {
             }
         }
         close(after: 0.6, cardId: id)
+    }
+
+    /// SCRUB (v7.25): every sticker chip on the chosen card lifts off it in
+    /// turn — up and away, spinning, fading — then the card gives a small
+    /// shake and the picker closes on a bare card. The chips animated are the
+    /// card's REAL chip overlay (tag 909), so what leaves is exactly what was
+    /// on it; the underlying image is the bare face already (the scrub ran at
+    /// confirm), so nothing snaps back.
+    private func flingChipsThenClose(_ btn: UIButton?, cardId id: Int) {
+        guard let btn, let row = btn.viewWithTag(909) else { peelStickerThenClose(btn, cardId: id); return }
+        let chips = row.subviews
+        guard !chips.isEmpty else { peelStickerThenClose(btn, cardId: id); return }
+        // Lift each chip into the picker's own coordinate space so the flight
+        // isn't clipped by the card button.
+        for (i, chip) in chips.enumerated() {
+            let frame = chip.convert(chip.bounds, to: view)
+            guard let snap = chip.snapshotView(afterScreenUpdates: false) else { continue }
+            snap.frame = frame
+            view.addSubview(snap)
+            chip.isHidden = true
+            let dx: CGFloat = i % 2 == 0 ? 26 : -22
+            UIView.animate(withDuration: 0.5, delay: 0.09 * Double(i), options: [.curveEaseIn]) {
+                snap.center = CGPoint(x: frame.midX + dx, y: frame.midY - 64 - CGFloat(i) * 6)
+                snap.transform = CGAffineTransform(rotationAngle: i % 2 == 0 ? .pi / 3 : -.pi / 3)
+                    .scaledBy(x: 0.5, y: 0.5)
+                snap.alpha = 0
+            } completion: { _ in snap.removeFromSuperview() }
+        }
+        Sound.shared.stripSticker()
+        let shakeDelay = 0.09 * Double(chips.count)
+        UIView.animateKeyframes(withDuration: 0.4, delay: shakeDelay, options: [.calculationModeCubic]) {
+            UIView.addKeyframe(withRelativeStartTime: 0, relativeDuration: 0.34) {
+                btn.transform = CGAffineTransform(rotationAngle: -.pi / 90).scaledBy(x: 1.06, y: 1.06)
+            }
+            UIView.addKeyframe(withRelativeStartTime: 0.34, relativeDuration: 0.33) {
+                btn.transform = CGAffineTransform(rotationAngle: .pi / 90)
+            }
+            UIView.addKeyframe(withRelativeStartTime: 0.67, relativeDuration: 0.33) {
+                btn.transform = .identity
+            }
+        }
+        close(after: shakeDelay + 0.7, cardId: id)
     }
 
     private func crumpleThenClose(_ btn: UIButton?, cardId id: Int) {

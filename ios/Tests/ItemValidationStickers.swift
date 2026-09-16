@@ -587,11 +587,11 @@ enum IVStickers {
             ]
 
         case "stickerWard":
-            // WARD (v7.22): no landing effect of its own — its moment is the
-            // KILL: the card's OTHER killCurse stickers are curse-proof; only
-            // the Ward itself converts.
+            // WARD (v7.22; v7.25 not cursable): no landing effect of its own —
+            // its moment is the KILL: the card's OTHER killCurse stickers are
+            // curse-proof, and the Ward itself never converts either.
             return [
-                IV.Scenario("trigger-killConvertsOnlyTheWard", allowed: [.guesses, .board, .deck, .deaths],
+                IV.Scenario("trigger-killConvertsNothingOnAWardedCard", allowed: [.guesses, .board, .deck, .deaths],
                     build: { IV.engine(tops: [IV.spec(1, 9), IV.spec(2, 6), IV.spec(3, 5)],
                                        deckOrder: [IV.spec(50, 10, "♥", [def.id, "quickBury"]),
                                                    IV.spec(51, 2)]) },
@@ -600,19 +600,19 @@ enum IVStickers {
                         let types = e.board.piles[0].cards.last!.stickers.map(\.type)
                         XCTAssertFalse(e.board.isActive(0), "\(c): the pile died")
                         XCTAssertTrue(types.contains("quickBury"), "\(c): the other sticker is curse-proof")
-                        XCTAssertFalse(types.contains(def.id), "\(c): the Ward itself converted")
+                        XCTAssertTrue(types.contains(def.id), "\(c): the Ward is not cursable (v7.25)")
                         XCTAssertEqual(types.filter { GameData.shared.stickerTypes.get($0)?.cursed == true }.count,
-                                       1, "\(c): exactly one curse (the Ward's)")
+                                       0, "\(c): no curse at all")
                     }),
-                IV.Scenario("edge-wardAloneStillConverts", allowed: [.guesses, .board, .deck, .deaths],
+                IV.Scenario("edge-wardAloneNeverConverts", allowed: [.guesses, .board, .deck, .deaths],
                     build: { IV.engine(tops: [IV.spec(1, 9), IV.spec(2, 6), IV.spec(3, 5)],
                                        deckOrder: [IV.spec(50, 10, "♥", [def.id]), IV.spec(51, 2)]) },
                     fire: { $0.guess(0, .lower) },
                     expect: { e, _, c in
                         let types = e.board.piles[0].cards.last!.stickers.map(\.type)
-                        XCTAssertFalse(types.contains(def.id), "\(c): the Ward converts like any flagged sticker")
+                        XCTAssertTrue(types.contains(def.id), "\(c): the Ward stays — it is not a flagged sticker")
                         XCTAssertEqual(types.filter { GameData.shared.stickerTypes.get($0)?.cursed == true }.count,
-                                       1, "\(c)")
+                                       0, "\(c)")
                     }),
                 IV.Scenario("edge-noWardNormalConversion", allowed: [.guesses, .board, .deck, .deaths],
                     build: { IV.engine(tops: [IV.spec(1, 9), IV.spec(2, 6), IV.spec(3, 5)],

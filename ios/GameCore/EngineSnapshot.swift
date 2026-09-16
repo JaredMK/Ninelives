@@ -100,6 +100,15 @@ extension GameEngine {
             // v7.19 THE STANDOFF's kill ledger (0/0 in every other deal).
             "standoffPlayerKills": .number(Double(r.standoffPlayerKills)),
             "standoffKowboyKills": .number(Double(r.standoffKowboyKills)),
+            // v7.25 THE KOWBOY's TABLE GAMES: the tally, the hand state, the
+            // hole card and the spent cards (0 / "player" / false / [] in
+            // every other deal).
+            "tableWins": .number(Double(r.tableWins)),
+            "tableHands": .number(Double(r.tableHands)),
+            "tablePhase": .string(r.tablePhase),
+            "bjHoleHidden": .bool(r.bjHoleHidden),
+            "tableDiscard": .array(r.tableDiscard.map(card)),
+            "tableEndReason": r.tableEndReason.map { .string($0) } ?? .null,
             "bonusCoins": .number(r.bonusCoins),
             "bonusEvents": .array(r.bonusEvents.pairs.map {
                 .object(["k": .string($0.label), "v": .number($0.amount)])
@@ -283,6 +292,13 @@ extension GameEngine {
         // v7.19: absent in pre-Standoff blobs — the ledger restarts at 0.
         r.standoffPlayerKills = Int(rd["standoffPlayerKills"]?.asNumber ?? 0)
         r.standoffKowboyKills = Int(rd["standoffKowboyKills"]?.asNumber ?? 0)
+        // v7.25: absent in pre-table blobs — a fresh tally.
+        r.tableWins = Int(rd["tableWins"]?.asNumber ?? 0)
+        r.tableHands = Int(rd["tableHands"]?.asNumber ?? 0)
+        r.tablePhase = rd["tablePhase"]?.asString ?? "player"
+        r.bjHoleHidden = rd["bjHoleHidden"]?.asBool ?? false
+        r.tableDiscard = (rd["tableDiscard"]?.asArray ?? []).compactMap(card)
+        r.tableEndReason = rd["tableEndReason"]?.asString
         r.bonusCoins = rd["bonusCoins"]?.asNumber ?? 0
         r.bonusEvents = OrderedTally()
         for e in rd["bonusEvents"]?.asArray ?? [] {

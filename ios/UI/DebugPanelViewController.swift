@@ -699,18 +699,19 @@ final class DebugPanelViewController: UIViewController, UIGestureRecognizerDeleg
                 }
             },
         ], height: 32)
-        // v7.23 — his TABLE games, same jump: Blackjack (his table, a bet
-        // from the purse) and Inside or Outside; nodeId −1 clears nothing.
+        // v7.25 — his TABLE games on the deal board, same jump: Blackjack
+        // (continuous, +1 per hand won) and Inside or Outside; nodeId −1
+        // clears nothing.
         buttonRow([
             Btn("▶ blackjack now", role: .gold) { [weak self] in
                 guard let self else { return }
-                if !self.flow.debugStartKowboyTable("blackjack") {
+                if !self.flow.debugStartBlackjack() {
                     self.note("needs a live climb, and not mid-deal")
                 }
             },
             Btn("▶ in/out now", role: .gold) { [weak self] in
                 guard let self else { return }
-                if !self.flow.debugStartKowboyTable("insideOutside") {
+                if !self.flow.debugStartInsideOutside() {
                     self.note("needs a live climb, and not mid-deal")
                 }
             },
