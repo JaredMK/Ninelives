@@ -892,7 +892,7 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
             return "Deal · reward \(reward) coins"
         case "store": return "Shop"
         case "home": return "Home · mama ♥ is waiting"
-        case "kowboy": return "Usually fun — one of his five games, never a deal"
+        case "kowboy": return "Usually fun"
         case "pack":
             // A revealed +2 pack names its two exact cards (a Blank slot is a
             // Removal); sealed packs keep the hidden count.

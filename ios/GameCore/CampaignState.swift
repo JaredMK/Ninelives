@@ -1190,7 +1190,10 @@ public final class CampaignState {
                 .filter { itemUnlocks.isUnlocked($0) && $0.effect != "randomSticker" && $0.effect != "stickerHarvest" }
                 .map(\.id))
             // ROCKO (v6.67): the full loadout includes a random Same-Power.
-            let powers = data.samePowerTypes.grantableBase().filter(itemUnlocks.isUnlocked).map(\.id)
+            // v7.24: never one his deck rule makes dead (Sticker Spray under
+            // noStickers) — the sticker-centric Bases' rule, on the power.
+            let powers = data.samePowerTypes.grantableBase()
+                .filter { itemUnlocks.isUnlocked($0) && samePowerUsable($0) }.map(\.id)
             if !powers.isEmpty { equippedSamePower = powers[startRng.index(powers.count)] }
         }
     }
@@ -1681,6 +1684,15 @@ public final class CampaignState {
 
     public func getSameCharge() -> Bool { sameCharge }
     public func setSameCharge(_ v: Bool) { sameCharge = v }
+
+    /// v7.24: can this Same-Power ever DO anything on this deck? Sticker
+    /// Spray (`linkSticker`) stickers cards, and Rocko's rule (noStickers)
+    /// forbids every sticker — a dead power never rolls into his loadout or
+    /// out of the Mystery Same-Power slot (the sticker-centric Bases' rule,
+    /// randomSticker / stickerHarvest, applied to the power side).
+    public func samePowerUsable(_ def: ItemDef) -> Bool {
+        !(rules().noStickers && def.effect == "linkSticker")
+    }
 
     /// SAME POWER MAGNET (v7.23): the deal-start charged shield and the
     /// always-on-shelf Mystery Same-Power both read this.
@@ -2631,7 +2643,7 @@ public final class CampaignState {
                 guard Double(coins) >= price else { return BuyResult(ok: false) }
                 coins -= Int(price)
                 let pool = data.samePowerTypes.grantableBase().filter {
-                    itemUnlocks.isUnlocked($0) && equippedSamePower != $0.id
+                    itemUnlocks.isUnlocked($0) && equippedSamePower != $0.id && samePowerUsable($0)
                 }
                 guard let rng = mysteryRng, !pool.isEmpty else {
                     coins += Int(price)

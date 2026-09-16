@@ -72,7 +72,13 @@ extension GameEngine {
         // Recharge Cell: only when a charge can actually be banked.
         case "rechargeSameShield": return !sameCharge
         // Power Surge: needs a Same-Power equipped AND an alive pile to fire on.
-        case "activateSamePower":  return run.samePower != nil && !alive.isEmpty
+        // v7.24: …AND a power that can do something right now — a Sticker
+        // Spray with no top able to take a sticker (Rocko's no-stickers
+        // deck, every top at the cap) used to fire, spend the charge and
+        // change nothing, which read as "the base doesn't work".
+        case "activateSamePower":
+            guard run.samePower != nil, !alive.isEmpty else { return false }
+            return samePowerCanFire()
         // ── v6.76 archetype batch ─────────────────────────────────────────
         // PURGE COUPON (v6.93): the cut is per ♦-topped pile in the column —
         // with none showing there is nothing to cut, so it stays amber.
@@ -286,6 +292,8 @@ extension GameEngine {
             return "The Same Shield is already banked."   // v6.96 rename
         case "activateSamePower":
             if run.samePower == nil { return "No Same-Power equipped." }
+            if alive.isEmpty { return "No alive pile in this column to fire on." }
+            if let why = samePowerBlockedReason() { return why }
         case "lonePeek":
             return "The deck is empty — nothing to peek."
         // ── v6.76 archetype batch ─────────────────────────────────────────
@@ -913,6 +921,20 @@ extension GameEngine {
     /// TEST HOOK: fire the equipped Same-Power on `hub` directly, without
     /// staging a correct Same call first.
     public func debugFireSamePower(_ hub: Int) { fireSamePower(hub) }
+
+    /// v7.24: would the equipped Same-Power DO anything if fired now? Only
+    /// Sticker Spray can be a no-op (nothing on the board can take a
+    /// sticker); every other power has an effect whenever a pile is alive.
+    func samePowerCanFire() -> Bool { samePowerBlockedReason() == nil }
+
+    /// The amber reason Power Surge shows when the power would be a no-op.
+    func samePowerBlockedReason() -> String? {
+        guard let run, let id = run.samePower, let def = samePowerTypes.get(id),
+              def.effect == "linkSticker" else { return nil }
+        if runConfig.noStickers { return "This deck takes no stickers — \(def.label) has nothing to do." }
+        let anyTaker = powerPiles("alive").contains { !wildStickerPoolFor(board.top($0)).isEmpty }
+        return anyTaker ? nil : "No top card can take a sticker right now."
+    }
 
     func fireSamePower(_ hub: Int) {
         guard let run, let id = run.samePower, let def = samePowerTypes.get(id) else { return }

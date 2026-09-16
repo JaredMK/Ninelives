@@ -940,8 +940,12 @@ public final class DealController {
         case .samePower(let res):
             Sound.shared.samePower()
             // Any sticker the power put on a board card is written through to
-            // the CAMPAIGN card, so it survives the deal (Sticker Spray).
-            for s in res.stickersApplied { _ = campaign.applySticker(s.cardId, s.typeId) }
+            // the CAMPAIGN card, so it survives the deal (Sticker Spray). The
+            // spray is ENGINE-granted — it never passed through the sticker
+            // inventory, so the write must not consume one (applyStickerDirect,
+            // the Flypaper contract): through applySticker an empty inventory
+            // refused every write and the spray silently lasted one deal.
+            for s in res.stickersApplied { _ = campaign.applyStickerDirect(s.cardId, s.typeId) }
             // RANK FLOOD (v6.76): the permanent rank rewrites ride the same
             // durable-write contract as a Base's valueApplied (Chorus, Rank
             // Setter) — without this they vanished when the deal ended.

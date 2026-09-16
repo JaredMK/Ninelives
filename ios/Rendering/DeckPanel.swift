@@ -1000,12 +1000,14 @@ public enum DeckCharacter {
             default:       drawClassic(px, deckId: deckId, mood: mood, gaze: gaze, tier: tier)
             }
         }
-        // POINT-SIZE INVARIANT: every caller passes `scale` as px per CLASSIC
-        // (16-grid) cell, so the canvas stays 16×scale whatever the grid — a
-        // fine cell is exactly half a classic cell. Even scales land pixel-
-        // perfect (scale 2 → the 32px master verbatim); odd scales nearest-
-        // neighbour to ±1px cells, which the CRT look absorbs.
-        let side = CGFloat(16 * scale)
+        // POINT-SIZE INVARIANT (v7.24 fix): the canvas is 32×scale — the SAME
+        // footprint the sheet path above gives Pinky, Mamma and Garden (their
+        // 32px sheets × scale). Slyrex and Rocko used to draw into 16×scale,
+        // half the size of everyone else on every surface (the deal band,
+        // the map avatar, deck select, the victory card). A fine cell is now
+        // exactly one point × scale (scale 2 → the 32px master at 2×); the
+        // classic 16-grid fallback draws its cells at 2× to match.
+        let side = CGFloat(32 * scale)
         return PixelTexture.image(size: CGSize(width: side, height: side)) { cg in
             UIGraphicsPushContext(cg)
             defer { UIGraphicsPopContext() }
