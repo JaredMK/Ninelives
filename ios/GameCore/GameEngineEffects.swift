@@ -895,14 +895,15 @@ extension GameEngine {
             recT("sticker", "quickBury", qdef.label, ["buried": Double(qbBuried)])
         }
         // THE NETWORK PAIR (v7.19) — the multi-pile twins of Quick Bury /
-        // Bonus Coin. On the carrier's landing they hit EVERY alive pile
-        // whose top matches the CARRIER's suit — the carrier's OWN pile
-        // counts (post-landing its top IS the carrier), so they always hit
-        // at least once. A Joker/Blank carrier has no suit and fires nothing.
+        // Bonus Coin. On the carrier's landing they hit every OTHER alive
+        // pile whose top matches the CARRIER's suit — v7.27: the carrier's
+        // own pile never counts toward its own total (post-landing its top
+        // IS the carrier, which used to guarantee one hit), so a lone match
+        // fires nothing. A Joker/Blank carrier has no suit and fires nothing.
         let nbu = n("networkBury"), nco = n("networkCoins")
         if (nbu > 0 || nco > 0), !drawn.joker, !drawn.blank {
             var networkPiles: [Int] = []
-            for i in 0..<board.size where board.isActive(i) && matchesSuit(board.top(i), drawn.suit) {
+            for i in 0..<board.size where i != index && board.isActive(i) && matchesSuit(board.top(i), drawn.suit) {
                 networkPiles.append(i)
             }
             if nbu > 0, let nbdef = stickerTypes.get("networkBury") {

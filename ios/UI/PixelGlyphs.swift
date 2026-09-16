@@ -237,6 +237,19 @@ enum PixelGlyph {
         return img
     }
 
+    /// v7.27: the Anchor sticker's plaque mark — a 5×7 pixel anchor (the
+    /// "⚓" it replaces fell out of the pixel font and drew as an emoji).
+    static let anchor = [
+        "..X..",
+        ".X.X.",
+        "..X..",
+        "XXXXX",
+        "..X..",
+        "X.X.X",
+        ".XXX.",
+    ]
+    static func anchorImage(color: UIColor, scale: CGFloat = 2) -> UIImage { image(anchor, color: color, scale: scale, shadow: false) }
+
     static func checkImage(scale: CGFloat = 3) -> UIImage { image(check, color: CRT.gold, scale: scale) }
     static func ringImage(scale: CGFloat = 3) -> UIImage { image(ring, color: CRT.disabledText, scale: scale, shadow: false) }
     static func lockImage(scale: CGFloat = 3) -> UIImage { image(lock, color: CRT.muted, scale: scale) }

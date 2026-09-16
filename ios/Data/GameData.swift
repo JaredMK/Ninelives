@@ -59,9 +59,9 @@ public struct GameMeta: Sendable {
     public func rules(_ id: String) -> DeckRules { deckRules[id] ?? deckRules["pink"]! }
     /// Deck ids in their canonical unlock-chain order (v6.67: Slyrex joins
     /// after Mamma; Mr. Smith is Mr. Garden now, Lammy is Rocko, Rocko last).
-    /// v7.26: Blubbery joins at the END (the placeholder slot — see
-    /// GameFlowController.decks for the unlock chain).
-    public static let deckOrder = ["pink", "mamma", "slyrex", "garden", "rocko", "blubbery"]
+    /// v7.27: Blubbery forks off Mamma (third in the carousel); Slyrex keeps
+    /// its Mamma gate — see GameFlowController.decks for the unlock chain.
+    public static let deckOrder = ["pink", "mamma", "blubbery", "slyrex", "garden", "rocko"]
 }
 
 /// The loaded + validated data layer: the three data files plus the registries

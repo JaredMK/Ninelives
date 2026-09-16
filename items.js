@@ -195,7 +195,7 @@ const NINELIVES_ITEMS = {
     { id: "dealEnd",   term: "Deal end",   definition: "Scored when the deal is over, from the piles still alive" },
     { id: "broke",     term: "Broke",      definition: "Your purse holds fewer than 10 coins" },
     { id: "flatBroke", term: "Flat broke", definition: "Your purse holds exactly 0 coins" },
-    { id: "topCard",   term: "Top card",   definition: "While this card is the top card of its pile" },
+    { id: "topCard",   term: "Top card",   definition: "The card showing on a pile — every on-card effect reads from there" },
     { id: "curse",     term: "Curse",      definition: "A sticker that hurts the card carrying it, rolled at random from the curse pool. A curse stays until it is cleansed or the card is purged" },
     { id: "reveal",    term: "Reveal",     definition: "Show 3 cards from the draw pile. One is the next card, the other two are random" },
   ],
@@ -263,11 +263,11 @@ const NINELIVES_ITEMS = {
     // × cards in that pile; Economy multiplies units by this value).
     // v6.95: the cover punish is GONE — Payout is a pure deal-end sticker.
     { id: "extraCoin",  unlock: { type: "behavior", stat: "perfectDeals", count: 1 }, label: "Payout",      icon: "💰", kind: "behavior", behavior: "extraCoin", value: 1, tier: "uncommon", price: 3,
-      description: "[[dealEnd|At deal end]] if [[topCard|top card]] → earn coins equal to pile size" },
+      description: "[[dealEnd|At deal end]] → earn coins equal to the size of the pile this card tops" },
     { id: "gainCoin",   label: "Bonus Coin",  icon: "🍀", kind: "behavior", behavior: "gainCoin", value: 1, tier: "uncommon", price: 3, killCurse: true,
       description: "+1 coin\n[[cursable]]" },
     { id: "anchor",     label: "Anchor",      icon: "⚓", kind: "behavior", behavior: "anchor", tier: "common", price: 1,
-      description: "[[dealEnd|At deal end]] if [[topCard|top card]] → exclude from smallest-pile size" },
+      description: "[[dealEnd|At deal end]] → the pile this card tops is left out of the smallest-pile size" },
     { id: "deathBounty", inactive: true, label: "Last Coin",  icon: "💀", kind: "behavior", behavior: "deathBounty", value: 3, tier: "common", price: 2,
       description: "+3 coins if it kills a pile", suits: ["♥"] },
     // v6.94: the flat pile-size family is RETIRED (inactive) — Heavy, Streak
@@ -324,12 +324,14 @@ const NINELIVES_ITEMS = {
     { id: "becomeCommonSuit", label: "Common Thread", icon: "🧵", kind: "behavior", behavior: "becomeCommonSuit", tier: "uncommon", price: 4, killCurse: true,
       description: "This card becomes your most common suit. Updates each deal.\n[[cursable]]" },
     // THE NETWORK PAIR (v7.19): the multi-pile twins of Quick Bury / Bonus
-    // Coin — they hit EVERY pile whose top matches the carrier's suit.
+    // Coin — they hit every OTHER pile whose top matches the carrier's suit
+    // (v7.27: the pile the carrier lands on never counts toward its own
+    // total — a lone match on the board fires nothing).
     // Deliberately NOT killCurse (the supplied texts carry no cursable row).
     { id: "networkBury", label: "Network Bury", icon: "🕸️", kind: "behavior", behavior: "networkBury", tier: "uncommon", price: 4,
-      description: "[[bury|Bury]] 1 card under each pile whose top card matches this card's suit" },
+      description: "[[bury|Bury]] 1 card under each other pile whose top card matches this card's suit" },
     { id: "networkCoins", label: "Network Coins", icon: "📡", kind: "behavior", behavior: "networkCoins", tier: "uncommon", price: 4,
-      description: "+1 coin per pile whose top card matches this card's suit" },
+      description: "+1 coin per other pile whose top card matches this card's suit" },
     // max = the top of the random 0–max coin roll.
     { id: "looseChange", inactive: true, unlock: { type: "milestone", stat: "bestCoinsInClimb", count: 60 }, label: "Loose Change", icon: "🪙", kind: "behavior", behavior: "looseChange", max: 3, tier: "uncommon", price: 2,
       description: "+0–3 coins (random)", suits: ["♥"] },
@@ -413,7 +415,7 @@ const NINELIVES_ITEMS = {
     { id: "shrink",     label: "Shrink",      icon: "🪆", kind: "behavior", behavior: "shrink", value: 1, tier: "common", price: 0, cursed: true, curseWeight: 1,
       description: "[[curse|Cursed]]. Counts −1 toward pile size" },
     { id: "mute",       label: "Mute",        icon: "🤐", kind: "behavior", behavior: "mute", tier: "common", price: 0, cursed: true, curseWeight: 1,
-      description: "[[curse|Cursed]]. While [[topCard|top card]] → Same cannot be called on this pile" },
+      description: "[[curse|Cursed]]. Cannot call Same on this card" },
     // HIGHER / LOWER BLOCK (v7.14): Mute's directional siblings (v7.15: the
     // flat pool — every curse rolls at the same weight).
     // CALL-BLOCK CAP: at most TWO of {Mute, Higher Block, Lower Block}
@@ -421,9 +423,9 @@ const NINELIVES_ITEMS = {
     // every application path; a hand-built third is ignored in sticker
     // order) — one call always stays callable, a pile is never dead by curse.
     { id: "blockHigher", label: "Higher Block", icon: "⛔", kind: "behavior", behavior: "blockHigher", tier: "common", price: 0, cursed: true, curseWeight: 1,
-      description: "[[curse|Cursed]]. While [[topCard|top card]] → Higher cannot be called on this pile" },
+      description: "[[curse|Cursed]]. Cannot call Higher on this card" },
     { id: "blockLower",  label: "Lower Block",  icon: "⛔", kind: "behavior", behavior: "blockLower", tier: "common", price: 0, cursed: true, curseWeight: 1,
-      description: "[[curse|Cursed]]. While [[topCard|top card]] → Lower cannot be called on this pile" },
+      description: "[[curse|Cursed]]. Cannot call Lower on this card" },
     { id: "trapdoor",   label: "Trapdoor",    icon: "🕳", kind: "behavior", behavior: "trapdoor", tier: "common", price: 0, cursed: true, curseWeight: 1,
       description: "[[curse|Cursed]]. On landing → the pile's bottom card returns to the deck" },
     { id: "spoiler",    label: "Spoiler",     icon: "🍂", kind: "behavior", behavior: "spoiler", tier: "common", price: 0, cursed: true, curseWeight: 1,
@@ -432,11 +434,11 @@ const NINELIVES_ITEMS = {
       description: "[[curse|Cursed]]. Drain the Same Shield" },
     // ---- excluded from DUPLICATE by curseExclude (the copy's curse stays gentle) ----
     { id: "flatline",   label: "Flatline",    icon: "📉", kind: "behavior", behavior: "flatline", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
-      description: "[[curse|Cursed]]. While [[topCard|top card]] → this pile's size is 1" },
+      description: "[[curse|Cursed]]. This card's pile counts as size 1" },
     { id: "magnet",     label: "Magnet",      icon: "🧲", kind: "behavior", behavior: "magnet", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
-      description: "[[curse|Cursed]]. While [[topCard|top card]] → your next guess must be played here" },
+      description: "[[curse|Cursed]]. Your next guess must be played on this card" },
     { id: "jammer",     label: "Jammer",      icon: "🔇", kind: "behavior", behavior: "jammer", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
-      description: "[[curse|Cursed]]. While [[topCard|top card]] → the column's Pillar does not work" },
+      description: "[[curse|Cursed]]. Switches off this column's Pillar" },
     { id: "peeler",     label: "Peeler",      icon: "🥔", kind: "behavior", behavior: "peeler", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
       description: "[[curse|Cursed]]. A card landing on this card loses its stickers" },
     { id: "drainBase",  label: "Base Drain",  icon: "🪫", kind: "behavior", behavior: "drainBase", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
@@ -1248,6 +1250,18 @@ const NINELIVES_ITEMS = {
   decks: {
     blubbery: { suitCountWeights: { 2: 1, 3: 1, 4: 1 } },
   },
+
+  /* --------------------------------------------------------------------
+     MAP CARDS (v7.27 — a DELIBERATE reversal of the v6.73/v6.89 "map cards
+     ride bare" rule): every card shown face-up on the map (+1 pickups and
+     revealed pack pairs) rolls ONE random eligible sticker at this chance
+     when the node locks its card, on its own seeded stream — so the node
+     always advertises exactly what it hands over. Never a curse, never an
+     identity-changing sticker. Character rules outrank it: Mr. Garden's
+     coat dresses every card regardless (skipped here), Rocko takes none.
+     A sealed pack's contents roll the same chance as they are granted.
+  -------------------------------------------------------------------- */
+  mapCards: { stickerChance: 0.05 },
 
   /* --------------------------------------------------------------------
      MYSTERY ("?") NODE EVENTS — arriving at a hidden map node rolls ONE of

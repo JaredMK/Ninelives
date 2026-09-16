@@ -2231,7 +2231,9 @@ public final class DealScene: SKScene {
     /// staggered — the web's `.bury-tuck` flourish (capped at 3 ghosts).
     public func buryTuck(at pile: Int, count: Int) {
         guard pile < piles.count else { return }
-        if count >= 2 { floatCue("⤵\(count)", at: pile, color: CRT.muted) }
+        // v7.27: the count rides the pixel font like every other cue — the
+        // old "⤵" arrow fell out of the font and drew as a system emoji.
+        if count >= 2 { floatCue("BURY ×\(count)", at: pile, color: CRT.muted) }
         guard !reduceMotion, let c = pileCenters[pile] else { return }
         let n = max(1, min(count, 3))
         for k in 0..<n {

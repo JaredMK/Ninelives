@@ -212,7 +212,7 @@ final class V714BatchTests: XCTestCase {
             XCTAssertTrue(def.curseExclude.isEmpty, "\(id): no pathway exclusion")
             XCTAssertTrue(data.stickerTypes.cursePool(path: "sticker").contains { $0.id == id })
             XCTAssertTrue(data.stickerTypes.cursePool(path: "mystery").contains { $0.id == id })
-            XCTAssertTrue(def.description.hasPrefix("Cursed. While top card →"), def.description)
+            XCTAssertTrue(def.description.hasPrefix("Cursed. Cannot call"), def.description)   // v7.27 wording
         }
         XCTAssertEqual(data.stickerTypes.get("mute")?.curseWeight, 1, "Mute weighs the same")
     }

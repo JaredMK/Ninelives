@@ -132,6 +132,14 @@ public struct OldJokerConfig: Sendable {
     }
 }
 
+/// v7.27: face-up MAP CARDS' sticker roll (items.js `mapCards`): the chance a
+/// +1 pickup or a revealed pack card carries ONE random sticker, rolled when
+/// the node locks its card. 0 = the old bare rule.
+public struct MapCardsConfig: Sendable {
+    public let stickerChance: Double
+    public init(stickerChance: Double) { self.stickerChance = stickerChance }
+}
+
 /// v7.26: per-deck knobs that live in items.js (`decks.<id>`) — the one
 /// hand-editable data file. The deck RULES (start deck, stickers, pre-equip,
 /// the suit-subset flag itself) stay in meta.json.
@@ -244,6 +252,8 @@ public struct ItemData: Sendable {
     public let economy: EconomyConfig
     /// v7.26: per-deck knobs (items.js `decks.<id>`).
     public let decks: DecksConfig
+    /// v7.27: face-up map cards' sticker chance (items.js `mapCards`).
+    public let mapCards: MapCardsConfig
     /// The hard ceiling on stickers per card (items.js `maxStickersPerCard`).
     /// Every grant path checks it; the pickers grey out a full card.
     public let maxStickersPerCard: Int
@@ -705,10 +715,14 @@ public struct ItemData: Sendable {
                 }
             }
         }
+        // ── map cards (v7.27) ────────────────────────────────────────────────
+        let mapChance = root["mapCards"]?.asObject?["stickerChance"]?.asNumber ?? 0
+        if !(mapChance >= 0 && mapChance <= 1) { problems.append("mapCards.stickerChance: must be 0…1") }
+        let mapCards = MapCardsConfig(stickerChance: max(0, min(1, mapChance)))
         return ItemData(stickers: stickers, pillars: pillars, bases: bases,
                         samePowers: samePowers, packs: packs, store: store,
                         packStickerOdds: packStickerOdds, mystery: mystery,
-                        oldJoker: oldJoker, economy: economy, decks: decks,
+                        oldJoker: oldJoker, economy: economy, decks: decks, mapCards: mapCards,
                         maxStickersPerCard: Int(root["maxStickersPerCard"]?.asNumber ?? 4),
                         keywords: keywordDefs)
     }

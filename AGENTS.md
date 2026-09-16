@@ -481,6 +481,23 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   inside the stage band nearest the node's target (nearest the band if
   none fits). The only floor: a deal never seats more piles than cards − 1.
 
+### Map cards carry a sticker (v7.27 — a deliberate reversal)
+
+- v6.73/v6.89 made face-up map cards ride BARE; v7.27 reverses that on
+  purpose: `CampaignState.rollMapCardSticker` rolls ONE random eligible,
+  non-mutating, never-cursed sticker at `items.js mapCards.stickerChance`
+  (5%) when a +1 pickup (`commitNodeCard`) or a revealed pack card
+  (`commitPackCards`) LOCKS, on its own keyed substream
+  (`mapsticker`, nodeId[, slot]) — so the node shows exactly what it hands
+  over and a reload agrees; a sealed pack's contents roll the same chance
+  as they are granted (`resolvePack`).
+  Character rules outrank it: Rocko (`noStickers`) takes none, Mr. Garden
+  (`stickerEverything`) is skipped — his coat already dressed the pool.
+- NETWORK BURY / NETWORK COINS (v7.27): OTHER piles only — the carrier's
+  own pile never counts (`maybeExpansionStickers`, `i != index`).
+- SNOWBALL BURY's ×N never draws on the card face (PileNode's badge
+  counter is Compound's only); the value reads in the sticker's help.
+
 ### Map generation & mystery nodes
 
 - `RunMap.makeRunStepper` builds one stage per `step()`. Deck-select pregen

@@ -148,7 +148,7 @@
     {
       "id": "topCard",
       "term": "Top card",
-      "definition": "While this card is the top card of its pile"
+      "definition": "The card showing on a pile — every on-card effect reads from there"
     },
     {
       "id": "curse",
@@ -390,7 +390,7 @@
       "value": 1,
       "tier": "uncommon",
       "price": 3,
-      "description": "[[dealEnd|At deal end]] if [[topCard|top card]] → earn coins equal to pile size"
+      "description": "[[dealEnd|At deal end]] → earn coins equal to the size of the pile this card tops"
     },
     {
       "id": "gainCoin",
@@ -412,7 +412,7 @@
       "behavior": "anchor",
       "tier": "common",
       "price": 1,
-      "description": "[[dealEnd|At deal end]] if [[topCard|top card]] → exclude from smallest-pile size"
+      "description": "[[dealEnd|At deal end]] → the pile this card tops is left out of the smallest-pile size"
     },
     {
       "id": "deathBounty",
@@ -638,7 +638,7 @@
       "behavior": "networkBury",
       "tier": "uncommon",
       "price": 4,
-      "description": "[[bury|Bury]] 1 card under each pile whose top card matches this card's suit"
+      "description": "[[bury|Bury]] 1 card under each other pile whose top card matches this card's suit"
     },
     {
       "id": "networkCoins",
@@ -648,7 +648,7 @@
       "behavior": "networkCoins",
       "tier": "uncommon",
       "price": 4,
-      "description": "+1 coin per pile whose top card matches this card's suit"
+      "description": "+1 coin per other pile whose top card matches this card's suit"
     },
     {
       "id": "looseChange",
@@ -988,7 +988,7 @@
       "price": 0,
       "cursed": true,
       "curseWeight": 1,
-      "description": "[[curse|Cursed]]. While [[topCard|top card]] → Same cannot be called on this pile"
+      "description": "[[curse|Cursed]]. Cannot call Same on this card"
     },
     {
       "id": "blockHigher",
@@ -1000,7 +1000,7 @@
       "price": 0,
       "cursed": true,
       "curseWeight": 1,
-      "description": "[[curse|Cursed]]. While [[topCard|top card]] → Higher cannot be called on this pile"
+      "description": "[[curse|Cursed]]. Cannot call Higher on this card"
     },
     {
       "id": "blockLower",
@@ -1012,7 +1012,7 @@
       "price": 0,
       "cursed": true,
       "curseWeight": 1,
-      "description": "[[curse|Cursed]]. While [[topCard|top card]] → Lower cannot be called on this pile"
+      "description": "[[curse|Cursed]]. Cannot call Lower on this card"
     },
     {
       "id": "trapdoor",
@@ -1063,7 +1063,7 @@
       "curseExclude": [
         "duplicate"
       ],
-      "description": "[[curse|Cursed]]. While [[topCard|top card]] → this pile's size is 1"
+      "description": "[[curse|Cursed]]. This card's pile counts as size 1"
     },
     {
       "id": "magnet",
@@ -1078,7 +1078,7 @@
       "curseExclude": [
         "duplicate"
       ],
-      "description": "[[curse|Cursed]]. While [[topCard|top card]] → your next guess must be played here"
+      "description": "[[curse|Cursed]]. Your next guess must be played on this card"
     },
     {
       "id": "jammer",
@@ -1093,7 +1093,7 @@
       "curseExclude": [
         "duplicate"
       ],
-      "description": "[[curse|Cursed]]. While [[topCard|top card]] → the column's Pillar does not work"
+      "description": "[[curse|Cursed]]. Switches off this column's Pillar"
     },
     {
       "id": "peeler",
@@ -2888,6 +2888,9 @@
         "4": 1
       }
     }
+  },
+  "mapCards": {
+    "stickerChance": 0.05
   },
   "mystery": {
     "characterWeights": {

@@ -115,10 +115,11 @@ public enum StickerChipLayout {
             node.zRotation = -deg * .pi / 180
             node.zPosition = -CGFloat(idx)   // first sticker outermost/on top
             row.addChild(node)
-            // The counter: live value for Snowball/Compound, ×stack otherwise.
-            let shownCount: Int? = def.id == "snowball" ? counters?.snowball
-                : def.id == "compound" ? counters.map { max(0, $0.compoundHits - 1) }
-                : (n > 1 ? n : nil)
+            // The counter: Compound's live value, ×stack otherwise. v7.27:
+            // Snowball Bury's running value left the card face — it reads in
+            // the sticker's help (CardInfo's landing preview) on a tap.
+            let shownCount: Int? = def.id == "compound" ? counters.map { max(0, $0.compoundHits - 1) }
+                : (def.id != "snowball" && n > 1 ? n : nil)
             if let shownCount {
                 let c = PixelTexture.label("×\(shownCount)", size: 14,
                                            color: def.cursed ? CRT.suitRed : CRT.phosphor)
@@ -620,8 +621,10 @@ public final class PileNode: SKNode {
     /// gold frame (`.min-anchored`). A change POPS.
     private func syncPlaque(weighted: Int, anchored: Bool, minState: BoardState.MinState) {
         if hidesPlaque { plaque.isHidden = true; return }
-        let text = anchored ? "\(weighted)⚓" : "\(weighted)"
-        let key = "\(text)|\(minState.rawValue)"
+        // v7.27: the anchored mark is a PIXEL glyph beside the number (the
+        // "⚓" suffix drew as a system emoji).
+        let text = "\(weighted)"
+        let key = "\(text)|\(anchored)|\(minState.rawValue)"
         let changed = key != plaqueKey && !plaqueKey.isEmpty
         plaqueKey = key
         plaqueBg?.removeFromParent()
@@ -634,7 +637,9 @@ public final class PileNode: SKNode {
         let font = CRT.Font.of(max(17, (cardScale.size.width * 0.19).rounded()))
         let tsz = ns.size(withAttributes: [.font: font])
         let h = max(21, (tsz.height + 4).rounded())
-        let w = max(h + 4, tsz.width + 10)
+        let anchorGlyph: UIImage? = anchored ? PixelGlyph.anchorImage(color: CRT.ink, scale: 2) : nil
+        let glyphW: CGFloat = anchorGlyph.map { $0.size.width + 3 } ?? 0
+        let w = max(h + 4, tsz.width + 10 + glyphW)
         // Web palette: .min = gold chip, ink text+frame; .min-anchored = ink
         // chip, gold text+frame; otherwise cream chip, gold frame (phosphor
         // frame while anchored).
@@ -656,8 +661,13 @@ public final class PileNode: SKNode {
             for r in [CGRect(x: 0, y: 0, width: w, height: 2), CGRect(x: 0, y: h - 2, width: w, height: 2),
                       CGRect(x: 0, y: 0, width: 2, height: h), CGRect(x: w - 2, y: 0, width: 2, height: h)] { cg.fill(r) }
             UIGraphicsPushContext(cg)
-            ns.draw(at: CGPoint(x: (w - tsz.width) / 2, y: (h - tsz.height) / 2),
+            let tx = (w - tsz.width - glyphW) / 2
+            ns.draw(at: CGPoint(x: tx, y: (h - tsz.height) / 2),
                     withAttributes: [.font: font, .foregroundColor: ink])
+            if let g = anchorGlyph {
+                let gi = g.withRenderingMode(.alwaysOriginal)
+                gi.draw(at: CGPoint(x: (tx + tsz.width + 3).rounded(), y: ((h - g.size.height) / 2).rounded()))
+            }
             UIGraphicsPopContext()
         }
         let chip = SKSpriteNode(texture: PixelTexture.texture(from: img))

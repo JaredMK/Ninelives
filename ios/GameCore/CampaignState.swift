@@ -832,12 +832,37 @@ public final class CampaignState {
             let id: Int? = node.jokerNode ? Self.specialJoker : (forcedCardId(node) ?? draftIdForNode(node))
             guard let id else { return nil }
             nodeCards[node.id] = id
-            // v6.73: MAP cards carry NO stickers or curses — the v6.71
-            // distribution roll here was reverted by request. PACK contents
-            // keep theirs (commitPackCards); Mr. Garden's coat still dresses
-            // every card everywhere (it lives on the baseDeck, not here).
+            // v7.27 (a DELIBERATE reversal of v6.73's bare rule): the locked
+            // card rolls the items.js `mapCards.stickerChance` for ONE
+            // sticker, so the node shows exactly what it hands over.
+            rollMapCardSticker(cardId: id, keys: [.s("mapsticker"), .n(node.id)])
         }
         return nodeCards[node.id]
+    }
+
+    /// v7.27 MAP CARD STICKERS: a face-up map card (a +1 pickup, a revealed
+    /// pack card) carries ONE random sticker at `items.js mapCards.
+    /// stickerChance`, rolled ONCE on its own keyed substream when the node
+    /// locks the card — a reload shows the same face and no other seeded
+    /// draw moves. Never a curse, never an identity-changing sticker
+    /// (suit changers, ±rank), and only where the card can take it.
+    /// CHARACTER RULES OUTRANK IT: Rocko (noStickers) takes none; Mr.
+    /// Garden (stickerEverything) is skipped whole — his coat already
+    /// dressed the card on the pool. Jokers and Blanks never take stickers.
+    /// Idempotent: a card already wearing a sticker is left alone.
+    func rollMapCardSticker(cardId: Int, keys: [RunKey]) {
+        guard !rules().noStickers, !rules().stickerEverything else { return }
+        let chance = data.items.mapCards.stickerChance
+        guard chance > 0, let i = index(of: cardId) else { return }
+        let card = baseDeck[i]
+        guard !card.joker, !card.blank, card.stickers.isEmpty else { return }
+        let rng = runRng(seed: runSeed, keys)
+        guard rng.next() < chance else { return }
+        let elig = grantableStickers().filter { t in
+            !t.mutatesCardIdentity && CardRules.stickerEligible(card, t.id, data: data)
+        }
+        guard !elig.isEmpty else { return }
+        applyStickerToCard(&baseDeck[i], elig[rng.index(elig.count)].id, rng: rng)
     }
 
     /// PACK CARD STICKERS (v6.73 — pack CONTENTS only). Nothing shown on the
@@ -1034,12 +1059,12 @@ public final class CampaignState {
             for slot in 0..<slots {
                 let id = packSlotIdFor(node, slot: slot)
                 packCards[node.id]!.append(id)
-                // v6.73: a revealed +2 pair is FACE-UP ON THE MAP — what the
-                // node advertises is what you get, and map cards carry no
-                // stickers. (The roll here also leaked into the draft pool at
-                // generation time, so a fresh Pinky climb opened with
-                // stickered pool cards.) Sealed pack CONTENTS still roll —
-                // see resolvePack.
+                // v7.27: a revealed pair is FACE-UP ON THE MAP — what the
+                // node advertises is what you get — and (the deliberate
+                // v7.27 reversal) each card rolls the map-card sticker
+                // chance once, here, when it locks. Sealed pack CONTENTS keep
+                // their own table — see resolvePack.
+                rollMapCardSticker(cardId: id, keys: [.s("mapsticker"), .n(node.id), .n(slot)])
             }
         }
         return packCards[node.id]
@@ -1417,21 +1442,20 @@ public final class CampaignState {
             granted = pair
         } else {
             let rng = rrng(.s("pack"), .n(node.id))
-            for _ in 0..<count {
+            for slot in 0..<count {
                 let suit = packSlotSuit(node, rng: rng)
                 let id = pickSuitDraftId(suit, rng: rng)
                 granted.append(id)
-                // v6.89: SEALED PACK CONTENTS ride BARE — the v6.73 "dress as
-                // granted" rule is retired with its whole pathway. EVERY card
-                // the map hands over (pickups, revealed pairs, sealed packs)
-                // carries zero stickers and zero curses; pre-attached
-                // stickers exist ONLY on store-purchased cards (the store
-                // card slot + bought card packs). Mr. Garden's coat is
-                // untouched — it dresses the baseDeck itself, not grants.
+                // v7.27: a sealed pack's contents are map cards too — each
+                // rolls the SAME one-sticker chance as it is granted (its
+                // own keyed stream; the pack's draw stream above is
+                // untouched). The v6.89 bare rule is the one reversed here;
+                // Mr. Garden's coat and Rocko's refusal still outrank it.
                 // Reserve IN THE LOOP (the web pushes ownedIds per slot) —
                 // without this the next slot's pickSuitDraftId re-rolls the
                 // same unowned card and a +N pack grants N identical cards.
                 if !ownedIds.contains(id) { ownedIds.append(id) }
+                rollMapCardSticker(cardId: id, keys: [.s("mapsticker"), .n(node.id), .n(slot)])
             }
         }
         var out: [CardSpec] = []

@@ -116,8 +116,8 @@ final class CharacterOverhaulTests: XCTestCase {
     // MARK: - Unlock chain + roster order
 
     func testDeckOrderIsTheNewChain() {
-        // v7.26: Blubbery joins at the end (the placeholder unlock slot).
-        XCTAssertEqual(GameMeta.deckOrder, ["pink", "mamma", "slyrex", "garden", "rocko", "blubbery"])
+        // v7.27: Blubbery forks off Mamma, third in the carousel.
+        XCTAssertEqual(GameMeta.deckOrder, ["pink", "mamma", "blubbery", "slyrex", "garden", "rocko"])
         for id in GameMeta.deckOrder {
             XCTAssertNotNil(data.meta.deckRules[id], "\(id) has rules")
         }

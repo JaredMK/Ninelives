@@ -1,6 +1,6 @@
 {
- "version": "v7.26",
- "generatedAt": "2026-09-16 11:17",
+ "version": "v7.27",
+ "generatedAt": "2026-09-16 12:00",
  "rows": [
   {
    "cls": "Stickers",
@@ -297,7 +297,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "At deal end if top card → earn coins equal to pile size",
+   "description": "At deal end → earn coins equal to the size of the pile this card tops",
    "flags": "",
    "flagNotes": ""
   },
@@ -343,7 +343,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "At deal end if top card → exclude from smallest-pile size",
+   "description": "At deal end → the pile this card tops is left out of the smallest-pile size",
    "flags": "",
    "flagNotes": ""
   },
@@ -573,7 +573,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Bury 1 card under each pile whose top card matches this card's suit",
+   "description": "Bury 1 card under each other pile whose top card matches this card's suit",
    "flags": "",
    "flagNotes": ""
   },
@@ -596,7 +596,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "+1 coin per pile whose top card matches this card's suit",
+   "description": "+1 coin per other pile whose top card matches this card's suit",
    "flags": "",
    "flagNotes": ""
   },
@@ -3179,7 +3179,7 @@
    "cursed": true,
    "packSize": null,
    "packKeep": null,
-   "description": "Cursed. While top card → Same cannot be called on this pile",
+   "description": "Cursed. Cannot call Same on this card",
    "flags": "",
    "flagNotes": ""
   },
@@ -3202,7 +3202,7 @@
    "cursed": true,
    "packSize": null,
    "packKeep": null,
-   "description": "Cursed. While top card → Higher cannot be called on this pile",
+   "description": "Cursed. Cannot call Higher on this card",
    "flags": "",
    "flagNotes": ""
   },
@@ -3225,7 +3225,7 @@
    "cursed": true,
    "packSize": null,
    "packKeep": null,
-   "description": "Cursed. While top card → Lower cannot be called on this pile",
+   "description": "Cursed. Cannot call Lower on this card",
    "flags": "",
    "flagNotes": ""
   },
@@ -3319,7 +3319,7 @@
    "cursed": true,
    "packSize": null,
    "packKeep": null,
-   "description": "Cursed. While top card → this pile's size is 1",
+   "description": "Cursed. This card's pile counts as size 1",
    "flags": "",
    "flagNotes": ""
   },
@@ -3342,7 +3342,7 @@
    "cursed": true,
    "packSize": null,
    "packKeep": null,
-   "description": "Cursed. While top card → your next guess must be played here",
+   "description": "Cursed. Your next guess must be played on this card",
    "flags": "",
    "flagNotes": ""
   },
@@ -3365,7 +3365,7 @@
    "cursed": true,
    "packSize": null,
    "packKeep": null,
-   "description": "Cursed. While top card → the column's Pillar does not work",
+   "description": "Cursed. Switches off this column's Pillar",
    "flags": "",
    "flagNotes": ""
   },

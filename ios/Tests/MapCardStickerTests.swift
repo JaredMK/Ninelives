@@ -78,16 +78,22 @@ final class MapCardStickerTests: XCTestCase {
         mapPickupCards(c) + packPairCards(c)
     }
 
-    // MARK: - v6.73 revert: MAP cards ride bare
+    // MARK: - v7.27: MAP cards roll ONE sticker at mapCards.stickerChance
+    // (the deliberate reversal of the v6.73 bare rule — V727BatchTests pins
+    // the rate; here: never a curse, never more than one, never a changer).
 
-    func testMapPickupCardsCarryNoStickersOrCurses() {
+    func testMapPickupCardsCarryAtMostOneHonestSticker() {
         for seed: UInt32 in [11, 4242, 987_654] {
             let c = climb("pink", seed: seed)
             let cards = faceUpMapCards(c)   // +1 faces AND revealed +2 pairs
             XCTAssertFalse(cards.isEmpty, "seed \(seed): face-up map cards exist")
             for (key, card) in cards {
-                XCTAssertTrue(card.stickers.isEmpty,
-                              "seed \(seed) \(key): a MAP card carries stickers (the v6.71 roll was reverted)")
+                XCTAssertLessThanOrEqual(card.stickers.count, 1, "seed \(seed) \(key): at most ONE sticker")
+                for s in card.stickers {
+                    let def = GameData.shared.stickerTypes.get(s.type)!
+                    XCTAssertFalse(def.cursed, "seed \(seed) \(key): never a curse on the map")
+                    XCTAssertFalse(def.mutatesCardIdentity, "seed \(seed) \(key): never a suit/rank changer")
+                }
             }
         }
     }
@@ -98,31 +104,40 @@ final class MapCardStickerTests: XCTestCase {
     /// deleted. EVERY card the map hands over carries ZERO stickers and
     /// zero curses; pre-attached stickers exist only on store-purchased
     /// cards. Swept wide, the mandated test.
-    func testSealedPackCardsCarryZeroStickers() {
-        var grants = 0
+    func testSealedPackCardsRollTheSameMapChance() {
+        // v7.27: a sealed pack's contents are map cards too — each rolls the
+        // same one-sticker chance as it is granted; the owned copy matches.
+        var grants = 0, dressed = 0
         for i in 1...40 {
             let c = climb("pink", seed: UInt32(i * 7919 + 13))
             for (key, card) in sealedPackGrants(c) {
                 grants += 1
-                XCTAssertTrue(card.stickers.isEmpty,
-                              "seed \(i * 7919 + 13) \(key): a map-pack card carries '\(card.stickers.map(\.type))'")
+                XCTAssertLessThanOrEqual(card.stickers.count, 1, "seed \(i * 7919 + 13) \(key): at most one")
+                if !card.stickers.isEmpty { dressed += 1 }
+                for s in card.stickers {
+                    XCTAssertFalse(GameData.shared.stickerTypes.get(s.type)!.cursed, "seed \(i * 7919 + 13) \(key): never a curse")
+                }
                 let owned = c.baseDeck.first { $0.id == card.id }
-                XCTAssertTrue(owned?.stickers.isEmpty ?? true,
-                              "seed \(i * 7919 + 13) \(key): …and the OWNED copy is bare too")
+                XCTAssertEqual(owned?.stickers.map(\.type), card.stickers.map(\.type),
+                               "seed \(i * 7919 + 13) \(key): the OWNED copy wears what was granted")
             }
         }
         XCTAssertGreaterThan(grants, 100, "the sweep saw a real population")
+        XCTAssertEqual(Double(dressed) / Double(grants), GameData.shared.items.mapCards.stickerChance, accuracy: 0.03)
     }
 
     /// …and the draft POOL stays clean at generation: the pre-v6.73 bug rolled
     /// stickers onto unclaimed baseDeck cards while committing +2 pairs, so a
     /// fresh Pinky climb opened with a stickered pool.
-    func testGenerationLeavesTheDraftPoolClean() {
+    func testGenerationLeavesTheUnlockedDraftPoolClean() {
+        // v7.27: only cards LOCKED to a map node may wear the roll — every
+        // other pool card stays bare at generation.
         for seed: UInt32 in [1, 555, 4242] {
             let c = climb("pink", seed: seed)
-            for card in c.baseDeck {
+            let locked = Set(c.nodeCards.values).union(c.packCards.values.flatMap { $0 })
+            for card in c.baseDeck where !locked.contains(card.id) {
                 XCTAssertTrue(card.stickers.isEmpty,
-                              "seed \(seed): pool card \(card.id) dressed at generation")
+                              "seed \(seed): unlocked pool card \(card.id) dressed at generation")
             }
         }
     }
@@ -196,7 +211,11 @@ final class MapCardStickerTests: XCTestCase {
                     // The draft POOL behind the hand stays clean too — the
                     // pre-v6.73 leak dressed unclaimed pool cards at
                     // generation, which is how a stickered start happened.
-                    for card in c.baseDeck {
+                    // v7.27: the ONE exception is a card LOCKED to a map node
+                    // (it wears the map-card roll so the node shows what it
+                    // hands over); every unlocked pool card stays bare.
+                    let locked = Set(c.nodeCards.values).union(c.packCards.values.flatMap { $0 })
+                    for card in c.baseDeck where !locked.contains(card.id) {
                         XCTAssertTrue(card.stickers.isEmpty,
                                       "\(deck)/\(tier) seed \(seed): pool card \(card.id) dressed at generation")
                     }

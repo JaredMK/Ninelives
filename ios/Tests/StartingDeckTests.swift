@@ -74,7 +74,11 @@ final class StartingDeckTests: XCTestCase {
         for deck in ["pink", "mamma", "slyrex"] {
             for seed in seeds {
                 let c = climb(deck, "regular", seed)
-                for card in c.baseDeck {
+                // v7.27: a card LOCKED to a map node may wear the map-card
+                // roll (the node shows what it hands over); every other pool
+                // card opens bare.
+                let locked = Set(c.nodeCards.values).union(c.packCards.values.flatMap { $0 })
+                for card in c.baseDeck where !locked.contains(card.id) {
                     XCTAssertTrue(card.stickers.isEmpty,
                                   "\(deck)/\(seed): pool card \(card.id) carries "
                                   + "\(card.stickers.map(\.type).joined(separator: ",")) at climb start")

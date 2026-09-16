@@ -36,7 +36,7 @@ final class V726BlubberyTests: XCTestCase {
         XCTAssertEqual(Set(c.getRunDeck().map(\.currentRank)).count, 13)
         // The knob reads from items.js (an even third each by default).
         XCTAssertEqual(data.items.decks.suitCountWeights("blubbery"), [2: 1, 3: 1, 4: 1])
-        XCTAssertEqual(GameMeta.deckOrder.last, "blubbery")
+        XCTAssertEqual(GameMeta.deckOrder[2], "blubbery", "v7.27: third in the carousel, behind Mamma")
         XCTAssertNotNil(LeaderboardID.identifier(deck: "blubbery", tier: "regular"))
     }
 

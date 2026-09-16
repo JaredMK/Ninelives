@@ -37,19 +37,25 @@ public final class GameFlowController: UIViewController {
         DeckInfo(id: "pink", name: "Pinky", requires: nil, sub: "Get Pinky home", unlockNote: nil),
         DeckInfo(id: "mamma", name: "Mamma", requires: "pink", sub: "Mamma sets off",
                  unlockNote: "Win a climb with Pinky to unlock"),
+        // v7.27 BLUBBERY forks off Mamma — a Mamma win opens BOTH Blubbery
+        // and Slyrex (Slyrex keeps its Mamma gate; the chain continues
+        // through Slyrex → Garden → Rocko).
+        DeckInfo(id: "blubbery", name: "Blubbery", requires: "mamma", sub: "Deals by suit, two to four at a time",
+                 unlockNote: "Win a climb with Mamma to unlock"),
         DeckInfo(id: "slyrex", name: "Slyrex", requires: "mamma", sub: "Six 2s, six Aces, one 8",
                  unlockNote: "Win a climb with Mamma to unlock"),
         DeckInfo(id: "garden", name: "Mr. Garden", requires: "slyrex", sub: "Every card comes stickered",
                  unlockNote: "Win a climb with Slyrex to unlock"),
         DeckInfo(id: "rocko", name: "Rocko", requires: "garden", sub: "Stickers don't stick",
                  unlockNote: "Win a climb with Mr. Garden to unlock"),
-        // v7.26 BLUBBERY — the blue whale: Pinky's rules, deals by SUIT (2–4
-        // suits a deal, shown on the map). PLACEHOLDER GATE: the end of the
-        // chain, behind Rocko, until the unlock placement is decided (the
-        // proposal is in the v7.26 report) — one line to move.
-        DeckInfo(id: "blubbery", name: "Blubbery", requires: "rocko", sub: "Deals by suit, two to four at a time",
-                 unlockNote: "Win a climb with Rocko to unlock"),
     ]
+
+    /// v7.27: the decks a win with `deckId` newly opens — every roster entry
+    /// that requires it (a Mamma win opens Blubbery AND Slyrex), in roster
+    /// order. The unlock celebrations queue one pop per deck.
+    static func decksUnlockedBy(_ deckId: String) -> [DeckInfo] {
+        decks.filter { $0.requires == deckId }
+    }
 
     // Deal-session state (persisted in the save blob).
     private var reshuffleIndex = 0
@@ -71,7 +77,8 @@ public final class GameFlowController: UIViewController {
     private var currentInsideOutside: DealPlanner.InsideOutsideSpec?
     /// The deck newly unlocked by this run's first win — celebration armed at
     /// the ♠-boss win, consumed at run termination. Session-only by design.
-    private var pendingUnlockCelebration: DeckInfo?
+    /// v7.27: a QUEUE — a Mamma win opens two decks, each gets its pop.
+    private var pendingUnlockCelebration: [DeckInfo] = []
     /// A mystery "store" detour's one-shot continuation.
     private var mysteryStoreContinue: (() -> Void)?
 
@@ -1100,19 +1107,14 @@ public final class GameFlowController: UIViewController {
             campaign.stats.put(st)
             let wonTier = campaign.difficultyTier
             if campaign.deckUnlocks.recordWin(deckId: campaign.deckId, tier: wonTier), wonTier == "regular" {
-                if let idx = Self.decks.firstIndex(where: { $0.id == campaign.deckId }),
-                   idx + 1 < Self.decks.count {
-                    pendingUnlockCelebration = Self.decks[idx + 1]
-                }
+                pendingUnlockCelebration = Self.decksUnlockedBy(campaign.deckId)
             }
             // (The retired Master rung is no longer granted — the chain is
             // Normal → Legendary.)
             if wonTier != "regular",
                campaign.deckUnlocks.recordWin(deckId: campaign.deckId, tier: "regular"),
-               pendingUnlockCelebration == nil,
-               let idx = Self.decks.firstIndex(where: { $0.id == campaign.deckId }),
-               idx + 1 < Self.decks.count {
-                pendingUnlockCelebration = Self.decks[idx + 1]
+               pendingUnlockCelebration.isEmpty {
+                pendingUnlockCelebration = Self.decksUnlockedBy(campaign.deckId)
             }
             // ODDS ASSIST unlock (v6.71): the FIRST Straight win — any deck —
             // opens the setting. One-shot toast; the availability itself
@@ -1343,8 +1345,8 @@ public final class GameFlowController: UIViewController {
 
     /// Run TERMINATION: the deck celebration (if armed), then the item pops.
     private func runUnlockPops(_ done: @escaping () -> Void) {
-        let deckPop = pendingUnlockCelebration
-        pendingUnlockCelebration = nil
+        let deckPops = pendingUnlockCelebration
+        pendingUnlockCelebration = []
         let assistPop = pendingOddsAssistPop
         pendingOddsAssistPop = false
         let items = campaign.itemUnlocks.checkNewUnlocks()
@@ -1364,16 +1366,21 @@ public final class GameFlowController: UIViewController {
                 done()
             })
         }
-        if let deckPop {
-            // "<Prev> made it home" — prev = the ladder deck before the new one
-            // (web DECKS.find(requires)); robust even after campaign.reset().
-            let prevName = Self.decks.firstIndex(where: { $0.id == deckPop.id })
-                .flatMap { $0 > 0 ? Self.decks[$0 - 1].name : nil }
-            let overlay = PhaseOverlayView.deckUnlock(name: deckPop.name, deckId: deckPop.id, prevName: prevName) { [weak self] in
+        // v7.27: one pop per newly opened deck, in roster order, then the
+        // item pops. "<Prev> made it home" names the deck it REQUIRES (web
+        // DECKS.find(requires)); robust even after campaign.reset().
+        func deckPop(_ i: Int) {
+            guard i < deckPops.count else { itemPops(); return }
+            let d = deckPops[i]
+            let prevName = d.requires.flatMap { r in Self.decks.first { $0.id == r }?.name }
+            let overlay = PhaseOverlayView.deckUnlock(name: d.name, deckId: d.id, prevName: prevName) { [weak self] in
                 self?.dismissOverlay()
-                itemPops()
+                deckPop(i + 1)
             }
             presentOverlay(overlay)
+        }
+        if !deckPops.isEmpty {
+            deckPop(0)
         } else {
             itemPops()
         }

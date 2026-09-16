@@ -154,24 +154,26 @@ final class V719BatchTests: XCTestCase {
 
     // MARK: - 3. The Network pair
 
-    func testNetworkBuryBuriesUnderEachMatchingPileIncludingItsOwn() {
+    // v7.27: the pair counts OTHER piles only — the carrier's own pile never
+    // counts toward its own total.
+    func testNetworkBuryBuriesUnderEachOtherMatchingPile() {
         let e = IV.engine(tops: [spec(1, 5, "♠"), spec(2, 6, "♠"), spec(3, 6, "♥")],
                           deckOrder: [spec(50, 9, "♠", ["networkBury"]), spec(51, 2),
                                       spec(52, 3), spec(53, 4)])
         let deckBefore = e.deck.remaining()
         e.guess(0, .higher)   // 9♠ on 5♠ — correct
-        XCTAssertEqual(e.board.piles[0].cards.count, 3, "the landing + 1 buried under its OWN pile")
+        XCTAssertEqual(e.board.piles[0].cards.count, 2, "the landing only — its OWN pile never counts")
         XCTAssertEqual(e.board.piles[1].cards.count, 2, "the other ♠-topped pile got its burial")
         XCTAssertEqual(e.board.piles[2].cards.count, 1, "the ♥ top does not match")
-        XCTAssertEqual(e.deck.remaining(), deckBefore - 3, "the draw + 2 burials left the deck")
+        XCTAssertEqual(e.deck.remaining(), deckBefore - 2, "the draw + 1 burial left the deck")
     }
 
-    func testNetworkCoinsPaysPerMatchingPileIncludingItsOwn() {
+    func testNetworkCoinsPaysPerOtherMatchingPile() {
         let e = IV.engine(tops: [spec(1, 5, "♠"), spec(2, 6, "♠"), spec(3, 6, "♥")],
                           deckOrder: [spec(50, 9, "♠", ["networkCoins"]), spec(51, 2)])
         e.guess(0, .higher)
-        XCTAssertEqual(e.run.bonusCoins, 2, "+1 for its own pile (top is now the carrier) + 1 for the other ♠ top")
-        XCTAssertTrue(logLines(e).contains { $0.contains("⚡ Network Coins [sticker] — +2 coins") },
+        XCTAssertEqual(e.run.bonusCoins, 1, "+1 for the other ♠ top — its own pile never counts")
+        XCTAssertTrue(logLines(e).contains { $0.contains("⚡ Network Coins [sticker] — +1 coins") },
                       "the pay is recT'd")
     }
 
@@ -185,18 +187,18 @@ final class V719BatchTests: XCTestCase {
         let deckBefore = e.deck.remaining()
         e.guess(0, .higher)   // 2♠ on 9♠ — WRONG, saved by the Same Shield: the card lands
         XCTAssertTrue(e.board.isActive(0), "the charge saved the pile")
-        XCTAssertEqual(e.run.bonusCoins, 2, "Network Coins paid on the saved landing")
-        XCTAssertEqual(e.board.piles[0].cards.count, 3, "Network Bury buried under its own pile")
-        XCTAssertEqual(e.board.piles[1].cards.count, 2, "…and under the other ♠ top")
-        XCTAssertEqual(e.deck.remaining(), deckBefore - 3)
+        XCTAssertEqual(e.run.bonusCoins, 1, "Network Coins paid on the saved landing — the other ♠ top")
+        XCTAssertEqual(e.board.piles[0].cards.count, 2, "Network Bury never buries under its own pile")
+        XCTAssertEqual(e.board.piles[1].cards.count, 2, "…the other ♠ top got its burial")
+        XCTAssertEqual(e.deck.remaining(), deckBefore - 2)
     }
 
     func testNetworkPairSkipsNonMatchingAndDeadPiles() {
         let e = IV.engine(tops: [spec(1, 5, "♠"), nil, spec(3, 6, "♥")],
                           deckOrder: [spec(50, 9, "♠", ["networkBury", "networkCoins"]), spec(51, 2)])
         e.guess(0, .higher)
-        XCTAssertEqual(e.run.bonusCoins, 1, "only the carrier's own pile matches (pile 1 is dead)")
-        XCTAssertEqual(e.board.piles[0].cards.count, 3)
+        XCTAssertEqual(e.run.bonusCoins, 0, "no OTHER pile matches (pile 1 is dead) — nothing fires")
+        XCTAssertEqual(e.board.piles[0].cards.count, 2, "the landing only")
         XCTAssertEqual(e.board.piles[2].cards.count, 1, "the ♥ top gets nothing")
     }
 }
