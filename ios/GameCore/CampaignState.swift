@@ -1137,8 +1137,22 @@ public final class CampaignState {
     }
 
     /// Extend the map by one endless stage above the current top.
+    ///
+    /// v7.28: the new stage's entry deck is the NEXT TERM OF THE SAME SERIES
+    /// stages 1–3 were generated from — `entry0 + N × predictedRouteCards`
+    /// (N = the 0-based index of the stage being appended) — never the live
+    /// deck size. Endless therefore continues exactly as if the whole
+    /// infinite ladder had been generated at climb start: a player who
+    /// purges heavily keeps the same easier-than-target deals in endless
+    /// that stages 1–3 already gave them — consistent, not corrected. (The
+    /// web's grow-as-you-go rule, index.html:15861-15867, reads the real
+    /// deck here; the native build deliberately diverges.) `entry0` is the
+    /// persisted series' first term, falling back to the deck's run start
+    /// size like the climb-start projection does.
     func extendEndless() {
-        stageEntryDecks.append(ownedIds.count)
+        let entry0 = stageEntryDecks.first.flatMap { $0 } ?? runStartSize(deckId, difficultyTier)
+        let n = stageEntryDecks.count
+        stageEntryDecks.append(entry0 + n * map.config.predictedRouteCards)
         map.setDifficultyTier(difficultyTier)
         applyPackConfig(small: smallPacksRun)   // v7.10: the run's captured flag, every regeneration
         runMap = map.generateRun(seed: runSeed, entryDecks: stageEntryDecks, opts: runGenOpts())
@@ -1342,9 +1356,12 @@ public final class CampaignState {
             twoEncounterNodeId = nil
         }
         // ENDLESS: the TOP endless stage's boss falling generates the next
-        // stage — lazily, from the REAL deck size at that moment (the web's
-        // grow-as-you-go rule above home, index.html:15861-15867). Without
-        // this the climb dead-ends after the first endless stage.
+        // stage — lazily, from the PREDICTED entry-deck series (v7.28:
+        // `entry0 + N × predictedRouteCards`, the same series stages 1–3
+        // were generated from — never the real deck size; the web's
+        // grow-as-you-go rule above home, index.html:15861-15867, is the
+        // one place the native build deliberately diverges). Without this
+        // the climb dead-ends after the first endless stage.
         if endless, let m = runMap, m.phases.count > phaseSuits.count,
            let top = m.phases.last, top.phase >= phaseSuits.count,
            (top.bossIds.isEmpty ? [top.bossId] : top.bossIds).contains(id) {
