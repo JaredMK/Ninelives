@@ -232,7 +232,8 @@ public final class PhaseOverlayView: UIView {
             rows: cell.curses.map { def in
                 CardInfo.Row(name: def.label, color: CRT.suitRed,
                              desc: def.descriptionMarkup
-                                + CardInfo.provenance(onType: def.id, of: cell.card.stickers))
+                                + CardInfo.provenance(onType: def.id, of: cell.card.stickers),
+                             icon: ItemArt.sticker(def, size: 32))
             })
         // TOP, over the panel — the same place every other screen puts
         // hold-help. Framed at show time: the overlay is in the hierarchy by
@@ -1268,7 +1269,8 @@ public final class PhaseOverlayView: UIView {
                             let cap = NSMutableAttributedString()
                             cap.append(CRTKit.attributed(CurseCardCell.cardName(pair.card) + " · ",
                                                          size: CardInfo.nameSize, color: CRT.gold, display: true))
-                            cap.append(CRTKit.attributed(def.label + " · ",
+                            cap.append(CardInfo.iconAttachment(ItemArt.sticker(def, size: 32)))   // v7.30
+                            cap.append(CRTKit.attributed(" " + def.label + " · ",
                                                          size: CardInfo.nameSize, color: CRT.suitRed, display: true))
                             cap.append(KeywordText.attributed(
                                 Keywords.stripCursedPrefix(def.descriptionMarkup)
@@ -1281,7 +1283,8 @@ public final class PhaseOverlayView: UIView {
                     var seen = Set<String>()
                     for def in pairs.flatMap({ $0.curses }) where seen.insert(def.id).inserted {
                         let cap = NSMutableAttributedString()
-                        cap.append(CRTKit.attributed(def.label.uppercased() + " — ",
+                        cap.append(CardInfo.iconAttachment(ItemArt.sticker(def, size: 32)))   // v7.30
+                        cap.append(CRTKit.attributed(" " + def.label.uppercased() + " — ",
                                                      size: CardInfo.nameSize, color: CRT.suitRed, display: true))
                         cap.append(KeywordText.attributed(
                             Keywords.stripCursedPrefix(def.descriptionMarkup),

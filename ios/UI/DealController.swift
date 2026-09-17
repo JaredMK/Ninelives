@@ -2978,10 +2978,11 @@ public final class DealController {
                             rankTotals: dealRankTotals,
                             showJoker: !isZen)   // Zen never holds a ★
         // v6.94: the engine's peek read carries the REAL card — the peek chip
-        // shows its stickers/curses, not just the face. v7.22: the REVEAL-3
-        // (Revealer / Diamond Reveal) outranks the plain/X peek strip.
-        let reveal = engine.revealedDeckCards()
-        scene.syncDeckPeek(!reveal.isEmpty ? reveal : engine.peekedCards())
+        // shows its stickers/curses, not just the face. v7.30: PEEK OUTRANKS
+        // the REVEAL-3 (Revealer / Diamond Reveal) — the engine already drops
+        // a reveal under a peek; the read order here says the same thing.
+        let peek = engine.peekedCards()
+        scene.syncDeckPeek(!peek.isEmpty ? peek : engine.revealedDeckCards())
         // Zen hides #dealStatus — no reward line at all.
         if isKowboyTable {
             // v7.25: the running tally IS the scoreboard.

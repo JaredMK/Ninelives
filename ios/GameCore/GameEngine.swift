@@ -457,16 +457,32 @@ public final class GameEngine {
     /// information (v7.14 bug).
     public func visibleRankCounts() -> [Int: Int] {
         var counts = deck.remainingCounts()
-        for (v, n) in sittingOutRankCounts() { counts[v, default: 0] += n }
+        if foldsSittingOutCards {
+            for (v, n) in sittingOutRankCounts() { counts[v, default: 0] += n }
+        }
         return counts
     }
 
     /// The suit half of the same census (the band's suit tallies).
     public func visibleSuitCounts() -> [String: Int] {
         var counts = deck.remainingSuitCounts()
-        for (s, n) in sittingOutSuitCounts() { counts[s, default: 0] += n }
+        if foldsSittingOutCards {
+            for (s, n) in sittingOutSuitCounts() { counts[s, default: 0] += n }
+        }
         return counts
     }
+
+    /// v7.30 THE SUIT-SUBSET RULE: a suit-subset deal (Blubbery) holds EVERY
+    /// in-play card — the excluded suits sit out as "already played", and
+    /// nothing else does — so its census IS the draw pile. The fold below is
+    /// for RANDOM subset deals and ambushes, where the run-deck cards left
+    /// out are genuinely unknowns. Folding on a suit-subset deal was a no-op
+    /// in play but a trap: a card that leaves the deal without a durable
+    /// write (a debug drain or trim, Escape Hatch's `ambushWin` drain)
+    /// re-entered the census as "still to come" — the histogram and the Odds
+    /// Assist then showed cards the draw pile no longer held, and a deck that
+    /// read 0 sat under bars that did not.
+    var foldsSittingOutCards: Bool { runConfig.inPlaySuits == nil }
 
     /// The run-deck cards NOT in this deal, by rank (★ = 0; Blanks skipped).
     /// Empty without a full-deck hook. Clamped at zero per rank — a durable
@@ -1154,6 +1170,9 @@ public final class GameEngine {
 
         let net = run.bonusCoins - bonusBefore
         logLine("Coins this turn: \(net >= 0 ? "+" : "")\(jsNum(net)) → bonus tally \(jsNum(run.bonusCoins))")
+        // v7.30: Peek outranks Reveal — settled once every branch has run
+        // (a pillar's reveal may fire before the card's own peek arms).
+        reconcilePeekAndReveal()
         currentEntry = nil
         fireContext = nil
         // A PARKED Second Wind defers end-of-deal evaluation to the answer:
@@ -1584,7 +1603,8 @@ public final class GameEngine {
     /// next draw — which one is the player's to guess), resolved live with
     /// stickers. Read-only.
     public func revealedDeckCards() -> [LiveCard] {
-        guard let run, let deck, !run.revealCards.isEmpty else { return [] }
+        // v7.30: never alongside a peek — Peek takes precedence.
+        guard let run, let deck, !run.revealCards.isEmpty, !isPeekShowing else { return [] }
         let all = deck.peekAll()
         return run.revealCards.compactMap { id in all.first { $0.id == id } }
     }

@@ -132,8 +132,17 @@ extension GameEngine {
     /// one's slot stays secret. Display-only state (`run.revealCards`); the
     /// next draw spends it, like a peek. Picks and the shuffle ride the
     /// action stream, like every in-deal random.
+    /// v7.30 PEEK OUTRANKS REVEAL: with a peek showing (armed this landing
+    /// or still running from an earlier one) the reveal does not fire — the
+    /// player sees the peek, never the three-card row over it. The landing's
+    /// end re-checks the other order (a reveal that fired BEFORE the peek
+    /// armed) in `reconcilePeekAndReveal`.
     func fireReveal3(klass: String, sourceId: String, label: String) {
         guard let run, let deck else { return }
+        if isPeekShowing {
+            logLine("\(label): a peek is showing — Peek takes precedence, no reveal")
+            return
+        }
         let all = deck.peekAll()
         guard let next = all.first else { return }
         var picks = [next]
@@ -150,6 +159,22 @@ extension GameEngine {
         run.revealCards = picks.map(\.id)
         recT(klass, sourceId, label, ["revealed": Double(picks.count)])
         logLine("\(label): \(picks.count) cards revealed — one of them is next")
+    }
+
+    /// A peek is up: a plain / X-peek (`peekNextCount`) or a base's
+    /// running reveal-next window (`kamikazeRevealLeft`).
+    var isPeekShowing: Bool {
+        guard let run else { return false }
+        return run.peekNextCount > 0 || run.kamikazeRevealLeft > 0
+    }
+
+    /// v7.30 THE PRECEDENCE, settled at the landing's end: if both a peek
+    /// and a reveal are live, the reveal is dropped. The reveal's recT
+    /// already counted its fire; only the display state goes.
+    func reconcilePeekAndReveal() {
+        guard let run, isPeekShowing, !run.revealCards.isEmpty else { return }
+        run.revealCards = []
+        logLine("Peek takes precedence over Reveal — the reveal is dropped")
     }
 
     /// THE CONVERSION — a conditional sticker's failed bet: remove ONE

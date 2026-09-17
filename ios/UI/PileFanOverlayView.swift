@@ -203,7 +203,12 @@ public final class PileFanOverlayView: UIView {
         let info = CardInfoText.make(card)
         // v6.74: the shared CardInfo scale (title one display step up).
         infoTitle.attributedText = CRTKit.attributed(info.title, size: 20, color: CRT.phosphor, display: true)
-        infoBody.attributedText = CRTKit.attributed(info.body, size: 16, color: CRT.cardFace)
+        // v7.30: the body is the shared row renderer — each sticker's icon
+        // leads its name, keywords render gold — never the flat string.
+        let rows = card.joker ? [] : CardInfo.rows(for: card)
+        infoBody.attributedText = rows.isEmpty
+            ? CRTKit.attributed(info.body, size: 16, color: CRT.cardFace)
+            : CardInfo.attributed(rows: rows, alignment: .left)
         infoPanel.isHidden = false
         setNeedsLayout()
     }

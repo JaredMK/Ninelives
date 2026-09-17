@@ -21,11 +21,28 @@ import GameCore
 enum CardInfo {
 
     /// One sticker line: bold colored name, then its description — keyword
-    /// MARKUP (v7.16), rendered through KeywordText.
+    /// MARKUP (v7.16), rendered through KeywordText. v7.30: `icon` is the
+    /// sticker's baked chip, drawn BEFORE the name wherever a card's
+    /// stickers are listed; `prefix` is any lead-in text that sits before
+    /// the icon (the map's pack help names the card first: "7♥ — ").
     struct Row {
         let name: String
         let color: UIColor
         let desc: String
+        var icon: UIImage? = nil
+        var prefix: String = ""
+    }
+
+    /// The icon's side in the row: the name's point size plus a little, so
+    /// the chip reads at the text's own scale and sits on its baseline.
+    static let iconSide: CGFloat = nameSize + 4
+
+    /// v7.30: the sticker's baked chip as an inline text attachment.
+    static func iconAttachment(_ image: UIImage) -> NSAttributedString {
+        let a = NSTextAttachment()
+        a.image = image
+        a.bounds = CGRect(x: 0, y: -(iconSide - nameSize) / 2 - 2, width: iconSide, height: iconSide)
+        return NSAttributedString(attachment: a)
     }
 
     // The standard card-info steps on the house type scale (CRT.Font §3b).
@@ -70,7 +87,8 @@ enum CardInfo {
             let preview = CampaignState.stickerLandingPreview(def, snowball: c.snowball).map { "\n" + $0 } ?? ""
             return Row(name: def.label,
                        color: def.cursed ? CRT.suitRed : CRT.phosphor,
-                       desc: def.descriptionMarkup + preview + provenance(rec))
+                       desc: def.descriptionMarkup + preview + provenance(rec),
+                       icon: ItemArt.sticker(def, size: 32))
         }
     }
 
@@ -95,7 +113,8 @@ enum CardInfo {
             }
             rows.append(Row(name: t.label + (n > 1 ? " ×\(n)" : ""),
                             color: t.cursed ? CRT.suitRed : CRT.phosphor,
-                            desc: desc + provenance(onType: t.id, of: card.stickers)))
+                            desc: desc + provenance(onType: t.id, of: card.stickers),
+                            icon: ItemArt.sticker(t, size: 32)))
         }
         return rows
     }
@@ -139,6 +158,14 @@ enum CardInfo {
         for (i, r) in rows.enumerated() {
             if needsNewline || i > 0 { out.append(NSAttributedString(string: "\n")) }
             let row = NSMutableAttributedString()
+            if !r.prefix.isEmpty {
+                row.append(CRTKit.attributed(r.prefix, size: nameSize, color: r.color, bold: true))
+            }
+            // v7.30: the sticker's icon leads its name.
+            if let icon = r.icon {
+                row.append(iconAttachment(icon))
+                row.append(CRTKit.attributed(" ", size: nameSize, color: r.color))
+            }
             row.append(CRTKit.attributed(r.name, size: nameSize, color: r.color,
                                          bold: true))
             row.append(KeywordText.attributed("  \(r.desc)", size: descSize,

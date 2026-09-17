@@ -944,8 +944,9 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         var rows: [CardInfo.Row] = []
         for c in cards {
             for r in CardInfo.rows(for: c) {
-                rows.append(CardInfo.Row(name: "\(nodeCardName(c)) — \(r.name)",
-                                         color: r.color, desc: r.desc))
+                // v7.30: the card leads, then the sticker's icon, then its name.
+                rows.append(CardInfo.Row(name: r.name, color: r.color, desc: r.desc,
+                                         icon: r.icon, prefix: "\(nodeCardName(c)) — "))
             }
         }
         return CardInfo.attributed(body: nodeLabel(n), rows: rows, alignment: .left)

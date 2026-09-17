@@ -857,6 +857,16 @@ Within each branch the branch's OWN terminal event (`.resolved` /
 per-landing batching depends on it; never move an effect past the terminal
 event or the event ahead of the effects.
 
+**Peek outranks Reveal (v7.30).** When a peek (Scout, a peek pillar/base,
+Twin Spark's X-peek, a base's running reveal-next window) and a Reveal-3
+(Revealer, Diamond Reveal, Deep Reveal) would both be live after one
+landing, the player sees the PEEK and never the three-card row:
+`fireReveal3` does not fire while a peek is showing, and the landing's end
+(`reconcilePeekAndReveal`, after every branch) drops a reveal that fired
+before the card's own peek armed. `revealedDeckCards()` is empty under a
+peek, and DealController reads the peek first. The reveal's recT still
+counts the fire — only its display state goes. Pinned in `V730BatchTests`.
+
 ### Debug
 
 - The 🐞 entry is hidden unless debug access is on (`?debug`, or 7 quick taps
