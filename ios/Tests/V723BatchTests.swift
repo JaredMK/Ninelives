@@ -150,11 +150,11 @@ final class V723BatchTests: XCTestCase {
         e2.board.kill(1)
         XCTAssertNotNil(e2.baseActivate(col: 0))
         XCTAssertFalse(e2.board.isActive(1), "at 0% nothing rises")
-        // The ♦ bonus reads live. Real knobs: 25 + 5 × 2 ♦-topped alive piles.
+        // The ♦ bonus reads live. Real knobs (v7.31): 10 + 10 × 2 ♦-topped alive piles.
         let e3 = IV.engine(tops: [IV.spec(1, 5, "♦"), IV.spec(2, 6, "♥"), IV.spec(3, 7, "♦")],
                            deckOrder: [spec(50, 9), spec(51, 10)],
                            cols: [1, 1, 1], bases: ["massRevive", nil, nil])
-        XCTAssertEqual(e3.baseLiveCounter(0), 35, "25% + 5% per ♦-topped alive pile")
+        XCTAssertEqual(e3.baseLiveCounter(0), 30, "10% + 10% per ♦-topped alive pile")
         // Patched to 0: the bonus alone drives it (tops placed by hand — the
         // direct engine's deal shuffles).
         let d0 = try patched(0)
@@ -162,7 +162,7 @@ final class V723BatchTests: XCTestCase {
         for (i, c) in [IV.spec(1, 5, "♦"), IV.spec(2, 6, "♥"), IV.spec(3, 7, "♦")].enumerated() {
             e4.board.piles[i].cards = [DeckManager.toCard(c, data: d0)]
         }
-        XCTAssertEqual(e4.baseLiveCounter(0), 10, "0 + 5% × 2 ♦ tops (patched value)")
+        XCTAssertEqual(e4.baseLiveCounter(0), 20, "0 + 10% × 2 ♦ tops (patched value)")
     }
 
     func testDuplicatorCopiesATopOntoAnother() {

@@ -546,7 +546,8 @@ public final class DealController {
                         guard let self else { return }
                         self.engine.tableNextHand()
                         self.tableBusy = false
-                        if self.engine.status == "playing" { self.startCascade() } else { self.refreshAll() }
+                        self.refreshAll()   // v7.31: piles synced before the cascade (see the between-hands path)
+                        if self.engine.status == "playing" { self.startCascade() }
                     }
                 }
             }
@@ -732,8 +733,14 @@ public final class DealController {
                             self.engine.tableNextHand()
                             self.scene.faceDownPiles = self.isBlackjack ? [Blackjack.dealerSlot(1)] : []
                             self.tableBusy = false
+                            // v7.31: SYNC THE PILES BEFORE THE CASCADE. The sweep
+                            // only hides each pile's sprite; the cascade's reveal
+                            // un-hides whatever the pile last synced — so the
+                            // middle slot flashed the previous answer card while
+                            // the new gap flew in. A refresh first empties it
+                            // (and gives the edge piles their new faces).
+                            self.refreshAll()
                             if self.engine.status == "playing" { self.startCascade() }
-                            else { self.refreshAll() }
                             done()
                         }
                     }]))

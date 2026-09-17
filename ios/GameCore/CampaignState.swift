@@ -910,7 +910,54 @@ public final class CampaignState {
             // sticker, so the node shows exactly what it hands over.
             rollMapCardSticker(cardId: id, keys: [.s("mapsticker"), .n(node.id)])
         }
+        // v7.31 ENDLESS: the doubled pickup locks its extra cards beside the
+        // first, so the map shows the pair it hands over.
+        if let id = nodeCards[node.id], id != Self.specialBlank, id != Self.specialJoker {
+            _ = commitPickupExtras(node, mainId: id)
+        }
         return nodeCards[node.id]
+    }
+
+    // MARK: - v7.31 Endless pickups
+
+    /// How many times its normal count a card node hands over: items.js
+    /// `mapCards.endlessPickupMultiplier` on an ENDLESS stage (stage 4+ —
+    /// every phase past the three suits), 1 everywhere else.
+    public func mapCardMultiplier(_ node: MapNode) -> Int {
+        (node.phase ?? 0) >= phaseSuits.count ? max(1, data.items.mapCards.endlessPickupMultiplier) : 1
+    }
+
+    /// The EXTRA cards a doubled +1 node hands over (the multiplier − 1),
+    /// locked beside its card in `packCards` (persisted, reserved against
+    /// every other lock) on their own per-slot seeds, so the node advertises
+    /// exactly what it grants. Ordinary cards only — a Blank or Joker
+    /// pickup keeps its single grant.
+    @discardableResult
+    func commitPickupExtras(_ node: MapNode, mainId: Int) -> [Int] {
+        let mult = mapCardMultiplier(node)
+        guard node.type == "pickup", mult > 1 else { return [] }
+        if let held = packCards[node.id] { return held }
+        var extras: [Int] = []
+        for k in 0..<(mult - 1) {
+            let slot = 1000 + k
+            let rng = RNG(seed: packSlotSeed(seed: runSeed, nodeId: node.id, slot: slot))
+            var taken = reservedSet(except: node.id)
+            taken.insert(mainId)
+            for e in extras { taken.insert(e) }
+            let suit = packSlotSuit(node, rng: rng)
+            let pool = idsOfSuit(suit).filter { !taken.contains($0) }
+            let id = pool.isEmpty ? mintSuitCardId(suit, rank: nil, rng: rng) : pool[rng.index(pool.count)]
+            extras.append(id)
+            rollMapCardSticker(cardId: id, keys: [.s("mapsticker"), .n(node.id), .n(slot)])
+        }
+        packCards[node.id] = extras
+        return extras
+    }
+
+    /// Every card a +1 node hands over: its card, then (endless) its extras.
+    public func pickupNodeCards(_ node: MapNode?) -> [CardSpec] {
+        guard let node, let first = nodeCard(node) ?? previewPickupCard(node) else { return [] }
+        return [first] + packNodeCards(node)
     }
 
     /// v7.27 MAP CARD STICKERS: a face-up map card (a +1 pickup, a revealed
@@ -1088,7 +1135,7 @@ public final class CampaignState {
             }
         } else {
             let rng = rrng(.s("pack"), .n(node.id))
-            suits = (0..<node.addOf).map { _ in
+            suits = (0..<(node.addOf * mapCardMultiplier(node))).map { _ in   // v7.31: the multiplied count
                 let s = packSlotSuit(node, rng: rng)
                 _ = rng.next()              // pickSuitDraftId's one card draw
                 return s
@@ -1128,7 +1175,9 @@ public final class CampaignState {
             packCards[node.id] = []
             // v7.07 DEBUG (small revealed packs): commit EVERY slot, so a +3
             // pack is face-up on the map too. Flag off: the two of a +2.
-            let slots = smallPacksRun ? max(2, node.addOf) : 2
+            // v7.31 ENDLESS: the committed set is the multiplied count — the
+            // face-up cards ARE the grant.
+            let slots = (smallPacksRun ? max(2, node.addOf) : 2) * mapCardMultiplier(node)
             for slot in 0..<slots {
                 let id = packSlotIdFor(node, slot: slot)
                 packCards[node.id]!.append(id)
@@ -1509,14 +1558,26 @@ public final class CampaignState {
     /// Take a +1 pickup node's card into the deck. A Joker sentinel mints a real
     /// Joker; a Blank sentinel grants a removal instead of a card.
     @discardableResult
-    public func resolvePickup(_ node: MapNode?) -> CardSpec? {
-        guard let node, let id = commitNodeCard(node) else { return nil }
-        if id == Self.specialBlank { markNodeCleared(node.id); return CardSpec.blank(id: Self.specialBlank) }
+    public func resolvePickup(_ node: MapNode?) -> CardSpec? { resolvePickupAll(node).first }
+
+    /// v7.31: every card the node hands over — the locked card and, on an
+    /// endless stage, its extras (`mapCardMultiplier`). A Blank grants a
+    /// removal (the single blank spec, never a card).
+    @discardableResult
+    public func resolvePickupAll(_ node: MapNode?) -> [CardSpec] {
+        guard let node, let id = commitNodeCard(node) else { return [] }
+        if id == Self.specialBlank { markNodeCleared(node.id); return [CardSpec.blank(id: Self.specialBlank)] }
         let realId = id == Self.specialJoker ? mintJokerId() : id
         if id == Self.specialJoker { nodeCards[node.id] = realId }
-        if !ownedIds.contains(realId) { ownedIds.append(realId) }
+        var ids = [realId]
+        if id != Self.specialJoker { ids += commitPickupExtras(node, mainId: realId) }
+        var out: [CardSpec] = []
+        for cid in ids {
+            if !ownedIds.contains(cid) { ownedIds.append(cid) }
+            if let c = findById(cid) { out.append(c) }
+        }
         markNodeCleared(node.id)
-        return findById(realId)
+        return out
     }
 
     /// Grant a pack node's cards. A revealed +2 pack grants exactly the pair it
@@ -1524,11 +1585,12 @@ public final class CampaignState {
     @discardableResult
     public func resolvePack(_ node: MapNode?) -> [CardSpec] {
         guard let node else { return [] }
-        let count = node.addOf
+        // v7.31 ENDLESS: the multiplied count (items.js mapCards.endlessPickupMultiplier).
+        let count = node.addOf * mapCardMultiplier(node)
         var granted: [Int] = []
         // v7.07 DEBUG (small revealed packs): a committed pack of ANY count
         // grants exactly what the map showed.
-        if count == 2 || smallPacksRun, let pair = commitPackCards(node) {
+        if node.addOf == 2 || smallPacksRun, let pair = commitPackCards(node) {
             granted = pair
         } else {
             let rng = rrng(.s("pack"), .n(node.id))

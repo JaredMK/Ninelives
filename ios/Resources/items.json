@@ -1809,10 +1809,10 @@
       "icon": "🉐",
       "kind": "live",
       "effect": "heartZeroRanksCoin",
-      "value": 2,
+      "value": 4,
       "tier": "uncommon",
       "price": 6,
-      "description": "When your [[mostHeld|most-held]] rank ({rank}) lands in this column → +2 coins per [[emptyRank|empty rank]]"
+      "description": "When your [[mostHeld|most-held]] rank ({rank}) lands in this column → +4 coins per [[emptyRank|empty rank]]"
     },
     {
       "id": "mostHeldRankBury",
@@ -2280,11 +2280,11 @@
       "icon": "🪦",
       "kind": "active",
       "effect": "massRevive",
-      "value": 25,
-      "perDiamond": 5,
+      "value": 10,
+      "perDiamond": 10,
       "tier": "rare",
       "price": 6,
-      "description": "25% chance → revive every dead pile (+5% per ♦-topped alive pile on the board)"
+      "description": "10% chance → revive every dead pile (+10% per ♦-topped alive pile on the board)"
     },
     {
       "id": "topCardDuplicate",
@@ -2294,7 +2294,7 @@
       "effect": "topCardDuplicate",
       "tier": "uncommon",
       "price": 6,
-      "description": "Choose a top card to copy → choose another top card to take the copy — stickers copy too"
+      "description": "Choose a [[topCard|top card]] to copy, then a different top card → the copy takes its place, stickers and all. The replaced card goes back into the deck"
     },
     {
       "id": "curseCountPeek",
@@ -2890,7 +2890,8 @@
     }
   },
   "mapCards": {
-    "stickerChance": 0.05
+    "stickerChance": 0.05,
+    "endlessPickupMultiplier": 2
   },
   "mystery": {
     "characterWeights": {

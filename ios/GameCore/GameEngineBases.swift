@@ -175,7 +175,7 @@ extension GameEngine {
             // The CURRENT roll's odds, as a percent — ♦-topped alive piles
             // board-wide feed it.
             let diamonds = (0..<board.size).filter { board.isActive($0) && matchesSuit(board.top($0), "♦") }.count
-            return Int(base.num("value", 25) + base.num("perDiamond", 5) * Double(diamonds))
+            return Int(base.num("value", 10) + base.num("perDiamond", 10) * Double(diamonds))
         case "curseCountPeek":
             // X = the column's cursed tops.
             return alive.reduce(0) { $0 + ((board.top($1)?.stickers.contains {
@@ -516,7 +516,9 @@ extension GameEngine {
             // MASS REVIVE: one roll at value% + perDiamond% per ♦-topped
             // ALIVE pile on the BOARD — revives EVERY dead pile.
             let diamonds = (0..<board.size).filter { board.isActive($0) && matchesSuit(board.top($0), "♦") }.count
-            let chance = (base.num("value", 25) + base.num("perDiamond", 5) * Double(diamonds)) / 100
+            // v7.31: 10% base, +10% per ♦-topped alive pile (was 25 / +5) —
+            // items.js `value` / `perDiamond`; these are the fallbacks only.
+            let chance = (base.num("value", 10) + base.num("perDiamond", 10) * Double(diamonds)) / 100
             let dead = (0..<board.size).filter { !board.isActive($0) }
             guard !dead.isEmpty else { break }
             if rollChance("base", base.id, base.label, chance, col: col) {

@@ -549,6 +549,10 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
                 // store and pickers use (v6.52); the transparent ?-card here
                 // read as a different, unexplained object.
                 if card.blank { return ItemArt.removal(width: 48, height: 67) }
+                // v7.31 ENDLESS: a doubled pickup shows every card it hands over.
+                let all = campaign.pickupNodeCards(n)
+                if all.count == 2 { return composePack2(all) }
+                if all.count >= 3 { return composePackFan(all) }
                 return composeCardFace(card)
             }
             return MapArt.packStack(deckId: campaign.deckId)
@@ -609,7 +613,8 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         // which printed all four for every endless/alt pack). v6.68: the
         // badge is two rows (count over suit marks) so it can never grow
         // past the 60pt minimum node gap — see MapArt.lootBadgeMaxWidth.
-        let badge = MapArt.lootBadge(count: n.packCount ?? 3, suits: campaign.packSuits(for: n))
+        let badge = MapArt.lootBadge(count: (n.packCount ?? 3) * campaign.mapCardMultiplier(n),   // v7.31: endless doubles
+                                     suits: campaign.packSuits(for: n))
         let w = max(stack.size.width, badge.size.width)
         // +20 (was +8): the taller two-row badge keeps the SAME stack overlap
         // the old 28pt badge canvas had — only the canvas grows downward.
@@ -913,11 +918,14 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
             if cards.count >= 2 {   // a revealed pair — or, under the v7.07 debug flag, a revealed +3
                 return "\(cards.count) cards: " + cards.map(nodeCardName).joined(separator: " + ")
             }
-            return "Pack · \(n.packCount ?? 3) cards · \(campaign.packSuits(for: n).joined()) (hidden)"
+            return "Pack · \((n.packCount ?? 3) * campaign.mapCardMultiplier(n)) cards · \(campaign.packSuits(for: n).joined()) (hidden)"
         default:
             if let card = campaign.nodeCard(n) ?? campaign.previewPickupCard(n) {
                 if card.joker { return "★ Joker. Never a wrong guess" }
                 if card.blank { return "∅ Purge. Purge a card from your deck" }
+                // v7.31 ENDLESS: the doubled pickup names every card.
+                let all = campaign.pickupNodeCards(n)
+                if all.count >= 2 { return "\(all.count) cards: " + all.map(nodeCardName).joined(separator: " + ") }
             }
             return "A single card"
         }

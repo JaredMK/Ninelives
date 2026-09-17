@@ -1920,17 +1920,18 @@ extension GameFlowController: MapScreenDelegate {
         }
         switch node.type {
         case "card", "pickup":
-            let card = campaign.resolvePickup(node)
+            // v7.31: every card the node hands over (an endless pickup is a pair).
+            let cards = campaign.resolvePickupAll(node)
             persist(phase: "map")
             // BLANK pickup: nothing was added — it grants a REMOVAL. Open the
             // choose-a-card-to-remove flow (web index.html:28430-28434); the
             // Blank never flies into the deck.
-            if let card, card.blank {
+            if let card = cards.first, card.blank {
                 map.render()
                 openMapBlankRemovals(1)
                 return
             }
-            map.collectCards(card.map { [$0] } ?? []) { map.render() }
+            map.collectCards(cards) { map.render() }
         case "pack":
             let cards = campaign.resolvePack(node)
             persist(phase: "map")

@@ -137,7 +137,13 @@ public struct OldJokerConfig: Sendable {
 /// the node locks its card. 0 = the old bare rule.
 public struct MapCardsConfig: Sendable {
     public let stickerChance: Double
-    public init(stickerChance: Double) { self.stickerChance = stickerChance }
+    /// v7.31: how many times its normal count a card node on an ENDLESS
+    /// stage (stage 4+) hands over — 1 = no change.
+    public let endlessPickupMultiplier: Int
+    public init(stickerChance: Double, endlessPickupMultiplier: Int = 1) {
+        self.stickerChance = stickerChance
+        self.endlessPickupMultiplier = endlessPickupMultiplier
+    }
 }
 
 /// v7.26: per-deck knobs that live in items.js (`decks.<id>`) — the one
@@ -718,7 +724,10 @@ public struct ItemData: Sendable {
         // ── map cards (v7.27) ────────────────────────────────────────────────
         let mapChance = root["mapCards"]?.asObject?["stickerChance"]?.asNumber ?? 0
         if !(mapChance >= 0 && mapChance <= 1) { problems.append("mapCards.stickerChance: must be 0…1") }
-        let mapCards = MapCardsConfig(stickerChance: max(0, min(1, mapChance)))
+        let endlessMult = Int(root["mapCards"]?.asObject?["endlessPickupMultiplier"]?.asNumber ?? 1)
+        if endlessMult < 1 { problems.append("mapCards.endlessPickupMultiplier: must be ≥ 1") }
+        let mapCards = MapCardsConfig(stickerChance: max(0, min(1, mapChance)),
+                                      endlessPickupMultiplier: max(1, endlessMult))
         return ItemData(stickers: stickers, pillars: pillars, bases: bases,
                         samePowers: samePowers, packs: packs, store: store,
                         packStickerOdds: packStickerOdds, mystery: mystery,

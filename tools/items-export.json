@@ -1,6 +1,6 @@
 {
- "version": "v7.29",
- "generatedAt": "2026-09-16 16:47",
+ "version": "v7.31",
+ "generatedAt": "2026-09-17 04:23",
  "rows": [
   {
    "cls": "Stickers",
@@ -1582,7 +1582,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "When your most-held rank ({rank}) lands in this column → +2 coins per empty rank",
+   "description": "When your most-held rank ({rank}) lands in this column → +4 coins per empty rank",
    "flags": "TEMPLATE",
    "flagNotes": "TEMPLATE: {rank} substituted live"
   },
@@ -2190,7 +2190,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "25% chance → revive every dead pile (+5% per ♦-topped alive pile on the board)",
+   "description": "10% chance → revive every dead pile (+10% per ♦-topped alive pile on the board)",
    "flags": "",
    "flagNotes": ""
   },
@@ -2213,7 +2213,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Choose a top card to copy → choose another top card to take the copy — stickers copy too",
+   "description": "Choose a top card to copy, then a different top card → the copy takes its place, stickers and all. The replaced card goes back into the deck",
    "flags": "",
    "flagNotes": ""
   },

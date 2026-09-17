@@ -693,8 +693,8 @@ const NINELIVES_ITEMS = {
     // effect key is STABLE (the clubRoots rename precedent); {rank} names
     // the live leader wherever a deck exists.
     { id: "heartZeroRanksCoin", unlock: { type: "behavior", stat: "removalsUsed", count: 50 }, label: "Empty Ranks Coins", icon: "🉐",
-      kind: "live", effect: "heartZeroRanksCoin", value: 2, tier: "uncommon", price: 6,
-      description: "When your [[mostHeld|most-held]] rank ({rank}) lands in this column → +2 coins per [[emptyRank|empty rank]]" },
+      kind: "live", effect: "heartZeroRanksCoin", value: 4, tier: "uncommon", price: 6,
+      description: "When your [[mostHeld|most-held]] rank ({rank}) lands in this column → +4 coins per [[emptyRank|empty rank]]" },
 
     /* ---- RANK FOCUS bench (v6.98) — the most-held-rank trigger family.
        The trigger rank is DERIVED LIVE at every landing (full owned deck,
@@ -966,12 +966,12 @@ const NINELIVES_ITEMS = {
     // alive pile on the BOARD — revives every dead pile. RARE (board-wide) at
     // the flat Base price of 6; the other four v7.23 Bases are uncommon at 6.
     { id: "massRevive", label: "Mass Revive", icon: "🪦",
-      kind: "active", effect: "massRevive", value: 25, perDiamond: 5, tier: "rare", price: 6,
-      description: "25% chance → revive every dead pile (+5% per ♦-topped alive pile on the board)" },
+      kind: "active", effect: "massRevive", value: 10, perDiamond: 10, tier: "rare", price: 6,
+      description: "10% chance → revive every dead pile (+10% per ♦-topped alive pile on the board)" },
     // DUPLICATOR (v7.23): copy one top card onto another (stickers ride).
     { id: "topCardDuplicate", label: "Duplicator", icon: "👥",
       kind: "active", effect: "topCardDuplicate", tier: "uncommon", price: 6,
-      description: "Choose a top card to copy → choose another top card to take the copy — stickers copy too" },
+      description: "Choose a [[topCard|top card]] to copy, then a different top card → the copy takes its place, stickers and all. The replaced card goes back into the deck" },
     // CURSE SIGHT (v7.23): peek X, X = the column's cursed tops.
     { id: "curseCountPeek", label: "Curse Sight", icon: "🧿",
       kind: "active", effect: "curseCountPeek", tier: "uncommon", price: 6,
@@ -1264,8 +1264,14 @@ const NINELIVES_ITEMS = {
      identity-changing sticker. Character rules outrank it: Mr. Garden's
      coat dresses every card regardless (skipped here), Rocko takes none.
      A sealed pack's contents roll the same chance as they are granted.
+     v7.31 ENDLESS PICKUPS: `endlessPickupMultiplier` — every card node on an
+     ENDLESS stage (stage 4+) hands over this many times its normal count
+     (a +1 pickup → 2 cards, a +2 pack → 4, a +3 pack → 6), so the deck
+     grows faster and keeping up gets harder. Stages 1–3 are untouched. The
+     map shows the doubled count (a doubled pickup renders as a pair).
+     1 = no change.
   -------------------------------------------------------------------- */
-  mapCards: { stickerChance: 0.05 },
+  mapCards: { stickerChance: 0.05, endlessPickupMultiplier: 2 },
 
   /* --------------------------------------------------------------------
      MYSTERY ("?") NODE EVENTS — arriving at a hidden map node rolls ONE of
