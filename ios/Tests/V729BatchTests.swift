@@ -52,23 +52,24 @@ final class V729BatchTests: XCTestCase {
         XCTAssertEqual(data.items.maxStickersPerCard, 3, "items.js: three (was four)")
         // THE SHARED RULE — every picker, pack, grant, Wild Sticker, Flypaper,
         // mystery grant and Old Joker path asks CardRules.stickerEligible.
-        let full = spec(1, 9, "♠", ["gainCoin", "tell", "quickBury"])
-        XCTAssertFalse(CardRules.stickerEligible(full, "donate", data: data), "a 3-stack takes no fourth (spec)")
-        XCTAssertFalse(CardRules.stickerEligible(DeckManager.toCard(full, data: data), "donate", data: data),
+        // (v7.32: Quick Bury went ♣-only — Donate stands in as the unrestricted third.)
+        let full = spec(1, 9, "♠", ["gainCoin", "tell", "donate"])
+        XCTAssertFalse(CardRules.stickerEligible(full, "revealer", data: data), "a 3-stack takes no fourth (spec)")
+        XCTAssertFalse(CardRules.stickerEligible(DeckManager.toCard(full, data: data), "revealer", data: data),
                        "a 3-stack takes no fourth (live card)")
-        XCTAssertTrue(CardRules.stickerEligible(spec(2, 9, "♠", ["gainCoin", "tell"]), "quickBury", data: data),
+        XCTAssertTrue(CardRules.stickerEligible(spec(2, 9, "♠", ["gainCoin", "tell"]), "donate", data: data),
                       "a 2-stack still takes its third")
         // The campaign write (store buy, inventory, the Old Joker's stickers,
         // Wild Sticker, mystery grants → applyStickerToCard).
         let c = climb()
         let id = c.getRunDeck().first { !$0.joker && !$0.blank }!.id
-        for t in ["gainCoin", "tell", "quickBury"] { XCTAssertTrue(c.applyStickerDirect(id, t), t) }
-        XCTAssertFalse(c.canApplyStickerById(id, "donate"), "the picker greys the fourth out")
-        XCTAssertFalse(c.applyStickerDirect(id, "donate"), "…and the write refuses it")
+        for t in ["gainCoin", "tell", "donate"] { XCTAssertTrue(c.applyStickerDirect(id, t), t) }
+        XCTAssertFalse(c.canApplyStickerById(id, "revealer"), "the picker greys the fourth out")
+        XCTAssertFalse(c.applyStickerDirect(id, "revealer"), "…and the write refuses it")
         XCTAssertEqual(c.findById(id)!.stickers.count, 3)
         // The in-deal grant (Flypaper / Sticker Spray → projectStickerOntoCard).
         let e = IV.engine(tops: [full, spec(2, 6), spec(3, 7)], deckOrder: [spec(50, 9)])
-        XCTAssertFalse(e.projectStickerOntoCard(e.board.top(0), "donate"))
+        XCTAssertFalse(e.projectStickerOntoCard(e.board.top(0), "revealer"))
         XCTAssertEqual(e.board.top(0)!.stickers.count, 3)
         // A conversion swaps one for one — a full card still converts.
         XCTAssertNotNil(e.rollStickerPathCurse(for: DeckManager.toCard(spec(4, 9, "♠", ["gainCoin", "tell"]), data: data)))

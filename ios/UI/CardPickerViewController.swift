@@ -332,27 +332,34 @@ public final class CardPickerViewController: UIViewController {
             }
             Sound.shared.button()
         case .ended, .cancelled, .failed:
-            hideHoldHelp()
+            // v7.32: a PINNED help (the purge tap's) outlives the gesture —
+            // the tap that opened it also fails this recognizer.
+            if !helpPinned { hideHoldHelp() }
         default: break
         }
     }
+    private var helpPinned = false
 
     /// Hold-help floats in its OWN panel at the top, over the composition
     /// strip — the standard everywhere else. Overwriting the banner meant the
     /// held card's info replaced the instruction telling you what to pick.
-    private func showHoldHelp(title: String, body: String?, rows: [CardInfo.Row]) {
+    private func showHoldHelp(title: String, body: String?, rows: [CardInfo.Row],
+                              region override: CGRect? = nil, bottomAligned: Bool = false) {
         holdHelp.removeFromSuperview()
         holdHelp = PixelPanelView(face: CRT.feltDeep, border: CRT.phosphor)
         let info = CardInfoView(alignment: .center)
         info.show(title: title, titleGlow: true, body: body, rows: rows)
-        let region = stripRect.isEmpty
+        let region = override ?? (stripRect.isEmpty
             ? CGRect(x: 14, y: view.safeAreaInsets.top + 8, width: view.bounds.width - 28, height: 0)
-            : stripRect
+            : stripRect)
         let w = min(region.width, 400)
         let contentH = info.sizeThatFits(CGSize(width: w - 24, height: 600)).height
         let h = contentH + 26
+        // v7.32 PURGE: bottom-aligned in its region, so it sits directly on
+        // top of the confirm below it.
+        let y = bottomAligned ? region.maxY - h : region.minY + max(0, (region.height - h) / 2)
         holdHelp.frame = CGRect(x: region.minX + (region.width - w) / 2,
-                                y: region.minY + max(0, (region.height - h) / 2),
+                                y: y,
                                 width: w, height: h)
         info.frame = CGRect(x: 12, y: 13, width: w - 24, height: contentH)
         holdHelp.addSubview(info)
@@ -848,10 +855,17 @@ public final class CardPickerViewController: UIViewController {
             // map pickup, item-granted) — no sticker-warning follow-on.
             var text = "Permanently purge from your deck?"
             if price > 0 { text += " (◉ \(price))" }
+            // v7.32: the confirm hugs the TOP of the grid and the card's help
+            // sits directly above it — both above the deck view, neither
+            // over the other or a card.
+            let confirmH: CGFloat = 76
+            prompt.anchorRect = CGRect(x: stripRect.minX, y: stripRect.maxY - confirmH,
+                                       width: stripRect.width, height: confirmH)
             prompt.show(text, actions: [
                 .init("Back", role: .plain) { [weak self] in self?.cancelChoice() },
                 .init("Purge", role: .danger) { [weak self] in self?.confirm() },
             ]) { [weak self] in self?.cancelChoice() }
+            showPurgeHelp(for: card, above: stripRect.maxY - confirmH - 6)
         case .service(let slot, let serviceId):
             // v7.22 SERVICES: the confirm is also the PURCHASE (the buySticker
             // idiom) — the charge lands at this tap, at the slot's price.
@@ -900,15 +914,40 @@ public final class CardPickerViewController: UIViewController {
         }
     }
 
+    /// v7.32 PURGE: the tapped card's info (the pile hold's grammar — title,
+    /// then one icon + name + description row per sticker) in the space
+    /// between the sheet's header and the confirm, bottom-aligned onto it.
+    private func showPurgeHelp(for card: CardSpec, above bottom: CGFloat) {
+        let top = sheet.frame.minY + 46
+        guard bottom - top > 40 else { return }
+        helpPinned = true
+        let region = CGRect(x: stripRect.minX, y: top, width: stripRect.width, height: bottom - top)
+        let live = DeckManager.toCard(card)
+        if live.joker {
+            showHoldHelp(title: "★ Joker", body: "Always safe on any guess", rows: [],
+                         region: region, bottomAligned: true)
+        } else {
+            showHoldHelp(title: CardInfo.title(for: card),
+                         body: card.stickers.isEmpty ? "No stickers on this card." : nil,
+                         rows: CardInfo.rows(for: live), region: region, bottomAligned: true)
+        }
+    }
+
     private func cancelChoice() {
         selectedId = nil
         highlight(nil)
         prompt.hide()
+        helpPinned = false
+        hideHoldHelp()
+        prompt.anchorRect = stripRect
     }
 
     private func confirm() {
         guard let id = selectedId, !busy else { return }
         prompt.hide()
+        helpPinned = false
+        hideHoldHelp()
+        prompt.anchorRect = stripRect
         busy = true
         var ok = false
         switch mode {

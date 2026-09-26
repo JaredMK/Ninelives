@@ -141,7 +141,8 @@ enum OldJokerCopy {
             // taken, then the same plus this bargain's stepIncrease.
             let stepNow = Int(GameData.shared.items.store.removal.priceStep) + c.purgeStepBonus
             let stepAfter = stepNow + GameData.shared.items.oldJoker.int("purgeReset", "stepIncrease", 1)
-            return "The cost to purge a card in the shop is cut in half, \(from) down to \(to). But purge cost increases by \(stepAfter)+ each time after instead of \(stepNow)."
+            // v7.32: the live numbers lead — the cut, then the price.
+            return "The cost to purge a card drops from \(from) to \(to). But every purge after that raises it by \(stepAfter) instead of \(stepNow)."
         case .rankToSuit(let rank, let suit, let affected):
             return "Every \(rankWord(rank)) in your deck becomes \(suit). \(affected) card\(affected == 1 ? "" : "s") in all."
         case .rankToRank(let from, let to, let affected):

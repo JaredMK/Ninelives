@@ -72,12 +72,13 @@ text edit follows these rules — no more sweeps:
 - Lead with the condition or timing, then "→", then the effect. No filler
   words; drop articles where the meaning survives ("+1 rank (stops at Ace)",
   not "Adds +1 to the card's rank").
-- KILL→CURSE stickers (v7.07 — every sticker flagged `killCurse: true`) use
-  exactly two rows: `"{effect row}\n[[cursable]]"`. The effect row is either
-  a bare effect ("+1 coin") or a gate + effect ("[[match|Rank match]] →
-  [[safe]]"). The second row is ALWAYS the bare `[[cursable]]` keyword —
-  never prose. (The pre-v7.07 "Otherwise → this becomes a curse" row is
-  retired: failing a board condition no longer converts anything.)
+- KILL→CURSE stickers (v7.07 — every sticker flagged `killCurse: true`)
+  end with the `[[cursable]]` keyword ON THE SAME LINE as the effect, after
+  a period: `"{effect}. [[cursable]]"` (v7.29 — the two-row form is
+  retired). The effect is either a bare effect ("+1 coin") or a gate +
+  effect ("[[match|Rank match]] → [[safe]]"). Never prose for the row. (The
+  pre-v7.07 "Otherwise → this becomes a curse" row is retired: failing a
+  board condition no longer converts anything.)
 - Deal-end effects: "At deal end [if condition] → {effect}".
 - Column-scoped triggers: "When a {X} lands in this column → {effect}".
 - Gates state the condition plainly: "If purse <10 coins →", "If in column

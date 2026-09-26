@@ -35,6 +35,8 @@ final class V707BatchTests: XCTestCase {
             // v7.25: the Ward LEFT the set (not cursable — it shields itself
             // too); the Commons pair joined (cursable).
             "revealer", "heavy", "becomeCommonRank", "becomeCommonSuit",
+            // v7.32: Scout is cursable like the other landing stickers.
+            "revealNext",
             // retired, flagged so old-save carriers follow the model:
             "massive", "heartGuard", "diamondGuard", "clubGuard",
         ], "the flag set is exactly the spec's set + the two Snowballs + the v7.22/v7.25 additions + the retired conditionals")
@@ -53,10 +55,10 @@ final class V707BatchTests: XCTestCase {
 
     func testUnflaggedStickersSurviveAKillUntouched() {
         // Deal-end / passive stickers and the identity changers: never converted.
-        let plain = killEngine(["anchor", "extraCoin", "revealNext"])
+        let plain = killEngine(["anchor", "extraCoin", "stickerWard"])   // v7.32: Scout left the unflagged set
         plain.guess(0, .higher)
         let buried = plain.board.piles[0].cards.last!
-        XCTAssertEqual(Set(buried.stickers.map(\.type)), ["anchor", "extraCoin", "revealNext"])
+        XCTAssertEqual(Set(buried.stickers.map(\.type)), ["anchor", "extraCoin", "stickerWard"])
         XCTAssertTrue(curses(buried).isEmpty, "no kill clause on an unflagged sticker")
         let changers = killEngine(["rankUp", "changeSuitSpade"])   // 3♠ → 4♠: still wrong on 5
         changers.guess(0, .higher)

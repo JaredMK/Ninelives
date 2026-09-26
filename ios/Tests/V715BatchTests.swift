@@ -15,7 +15,7 @@ final class V715BatchTests: XCTestCase {
 
     func testEveryCurseCarriesTheSameWeightAndTheExclusionsStand() {
         let curses = data.stickerTypes.all().filter(\.cursed)
-        XCTAssertEqual(curses.count, 15)
+        XCTAssertEqual(curses.count, 17)   // v7.32: the Reaper and the Thief
         XCTAssertTrue(curses.allSatisfy { $0.curseWeight == 1 }, "flat: \(curses.map { "\($0.id)=\($0.curseWeight)" })")
         // curseExclude pathways are untouched (v7.23: "blessing" joins
         // Saboteur's — the Joker's blessing bundle's curse leg).
@@ -23,10 +23,10 @@ final class V715BatchTests: XCTestCase {
                        ["purge", "duplicate", "sticker", "blessing"])
         XCTAssertTrue(data.stickerTypes.get("flatline")?.curseExclude.contains("duplicate") == true)
         XCTAssertTrue(data.stickerTypes.get("leech")?.curseExclude.isEmpty == true)
-        // A uniform roll: the "sticker" pathway (everything but Saboteur)
-        // hands each of its 14 curses one equal slice of [0,1).
+        // A uniform roll: the "sticker" pathway (everything but Saboteur and,
+        // v7.32, the Reaper) hands each of its 15 curses one equal slice of [0,1).
         let pool = data.stickerTypes.cursePool(path: "sticker")
-        XCTAssertEqual(pool.count, 14)
+        XCTAssertEqual(pool.count, 15)
         for (i, def) in pool.enumerated() {
             let pick = data.stickerTypes.rollCurse(path: "sticker", roll: (Double(i) + 0.5) / Double(pool.count))
             XCTAssertEqual(pick?.id, def.id, "slice \(i) belongs to \(def.id)")

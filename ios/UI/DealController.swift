@@ -1551,12 +1551,17 @@ public final class DealController {
             for v in res.valueApplied ?? [] { _ = campaign.randomizeCard(v.cardId, to: v.value) }
             for s in res.suitApplied ?? [] { _ = campaign.setCardSuit(s.cardId, to: s.suit) }
             if let s = res.stickerApplied {
-                // DEVIL'S DEAL (v6.76): the curse is ENGINE-granted (rolled off
-                // the shared curse pool) — it never passed through the sticker
-                // inventory, so the write-back must not consume one
-                // (applyStickerDirect — the Flypaper contract, v6.55).
-                if res.effect == "devilsDeal" { _ = campaign.applyStickerDirect(s.cardId, s.typeId) }
-                else { _ = campaign.applySticker(s.cardId, s.typeId) }
+                // EVERY Base-granted sticker is ENGINE-granted — Wild Sticker's
+                // random pick and Devil's Deal's curse alike — it never passed
+                // through the sticker inventory, so the write-back must not
+                // consume one (applyStickerDirect — the Flypaper contract,
+                // v6.55). v7.32 ROOT CAUSE of the Wild Sticker that vanished
+                // at deal end: this branch wrote through `applySticker`, the
+                // INVENTORY path, which refuses when no such sticker is held —
+                // so the grant lived on the board card only. Sticker Spray hit
+                // the same wall in v7.24 and was fixed alone; this is the
+                // last such site.
+                _ = campaign.applyStickerDirect(s.cardId, s.typeId)
             }
             // SACRIFICE (v6.76): the purged top card leaves the campaign deck
             // permanently — the pile's death above was only the board half.
@@ -2377,6 +2382,11 @@ public final class DealController {
     /// The player-visible census (v7.14) — what the histogram and the Odds
     /// Assist read, never the engine's true draw pile.
     public func deckCounts() -> [Int: Int] { engine.visibleRankCounts() }
+    /// v7.32 BLUBBERY: the suits this deal left out (empty on every other deal).
+    public func excludedSuits() -> Set<String> {
+        guard let inPlay = plan?.inPlaySuits else { return [] }
+        return Set(DeckManager.suits.map(\.symbol)).subtracting(inPlay)
+    }
     /// Ids still in the draw pile — DeckInspect's remaining-vs-full shadow.
     public func remainingCardIds() -> Set<Int> { Set(engine.deck.peekAll().map(\.id)) }
     /// Ids of every card in THIS deal (draw pile + board piles) — the
@@ -3007,7 +3017,7 @@ public final class DealController {
         } else if isRedOrBlack {
             // RED OR BLACK (v7.18): the one number the game pays — the largest
             // pile so far. No bonus term, no score product.
-            scene.syncRewardRedOrBlack(largest: engine.largestPileCount())
+            scene.syncRewardRedOrBlack(largest: engine.secondLargestPileCount())   // v7.32: the second pile pays
         } else if isStandoff {
             // THE STANDOFF (v7.19): the kill ledger IS the scoreboard — and
             // the persistent half of kill attribution.
@@ -3080,7 +3090,7 @@ public final class DealController {
 
     private func currentPayout() -> Double {
         // RED OR BLACK (v7.18): exactly the largest pile's card count.
-        if isRedOrBlack { return Double(engine.largestPileCount()) }
+        if isRedOrBlack { return Double(engine.secondLargestPileCount()) }   // v7.32
         // v7.25 THE KOWBOY's TABLE GAMES: the tally × the per-win coin.
         if isBlackjack { return Double(Blackjack.payout(wins: engine.run.tableWins)) }
         if isInsideOutside { return Double(InsideOutside.payout(wins: engine.run.tableWins)) }

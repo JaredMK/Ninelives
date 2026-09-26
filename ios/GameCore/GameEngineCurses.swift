@@ -142,6 +142,83 @@ extension GameEngine {
         }
     }
 
+    // MARK: - v7.32 The top-state pass (Reaper, Thief)
+
+    /// After EVERY guess, the curses that act from a pile's TOP rather than
+    /// at a landing. Runs once per carrier top, per instance, after the
+    /// landing's branches and before the end is judged. Skipped in every
+    /// Kowboy game (his tables and duels make no durable change and score
+    /// their own kills).
+    ///   REAPER  — `chance` to kill a random alive pile; NEVER the last one,
+    ///             so a curse alone can't end a deal. A kill is the Kamikaze
+    ///             idiom (kill, tells/whispers dropped, Last Rites honoured).
+    ///   THIEF   — one random top card that wears a NON-curse sticker loses
+    ///             one, durably (`.cursePeeled`); curses are never stolen, so
+    ///             a Thief can't strip a Reaper, a Saboteur or another Thief.
+    func fireTopStateCurses() {
+        guard let run, status == "playing", !runConfig.isKowboyGame else { return }
+        if let def = stickerTypes.all().first(where: { $0.behavior == "reaper" }) {
+            for i in 0..<board.size where board.isActive(i) {
+                guard let top = board.top(i) else { continue }
+                let n = top.stickers.filter { stickerTypes.get($0.type)?.behavior == "reaper" }.count
+                for _ in 0..<n {
+                    let living = (0..<board.size).filter { board.isActive($0) }
+                    guard living.count >= 2 else { break }
+                    guard rollChance("sticker", def.id, def.label, def.num("chance", 0.25), index: i) else { continue }
+                    let victim = living[rng.index(living.count)]
+                    board.kill(victim)
+                    run.tellPiles.remove(victim)
+                    run.whisperPiles.remove(victim)
+                    emit(.pileKilled(index: victim))
+                    let kc = run.pileColumns?[victim]
+                    if let kd = resolvePillarDef(kc), kd.effect == "lastRites" { peekPillar(kc, kd) }
+                    logLine("Reaper on \(cardName(top)): pile \(victim + 1) dies")
+                    emit(.curseFired(index: victim, curse: def.id, label: def.label, detail: "REAPED"))
+                    recT("sticker", def.id, def.label, ["kills": 1], detail: cardName(top))
+                }
+            }
+        }
+        if let def = stickerTypes.all().first(where: { $0.behavior == "peelRandom" }) {
+            for i in 0..<board.size where board.isActive(i) {
+                guard let top = board.top(i) else { continue }
+                let n = top.stickers.filter { stickerTypes.get($0.type)?.behavior == "peelRandom" }.count
+                for _ in 0..<n {
+                    let marks = (0..<board.size).filter { j in
+                        board.isActive(j) && (board.top(j)?.stickers.contains {
+                            stickerTypes.get($0.type)?.cursed == false } ?? false)
+                    }
+                    guard !marks.isEmpty else { break }
+                    let j = marks[rng.index(marks.count)]
+                    guard let card = board.top(j) else { continue }
+                    let plain = card.stickers.enumerated().filter { stickerTypes.get($0.element.type)?.cursed == false }
+                    let pick = plain[rng.index(plain.count)]
+                    card.stickers.remove(at: pick.offset)
+                    reprojectStickerFlags(card)
+                    let label = stickerTypes.get(pick.element.type)?.label ?? pick.element.type
+                    logLine("Thief on \(cardName(top)): \(label) stolen from \(cardName(card))")
+                    emit(.cursePeeled(index: j, cardId: card.id, types: [pick.element.type]))
+                    emit(.curseFired(index: j, curse: def.id, label: def.label, detail: "STOLEN"))
+                    recT("sticker", def.id, def.label, ["peeled": 1], detail: cardName(card))
+                }
+            }
+        }
+    }
+
+    /// Re-derive the flags a card's stickers project after one was removed.
+    func reprojectStickerFlags(_ card: LiveCard) {
+        func has(_ b: String) -> Bool { card.stickers.contains { stickerTypes.get($0.type)?.behavior == b } }
+        card.tieSafe = has("tieSafe")
+        card.wildSuit = has("wildSuit")
+        card.revealNext = has("revealNext")
+        var guards: [String] = []
+        for x in card.stickers {
+            if let t = stickerTypes.get(x.type), t.behavior == "suitImmunity", let su = t.suit, !guards.contains(su) {
+                guards.append(su)
+            }
+        }
+        card.suitGuards = guards
+    }
+
     /// Strip every sticker from a live card and reset the flags they
     /// projected. The flow hears `.cursePeeled` and removes the same
     /// stickers from the card's campaign identity, so the peel is permanent.

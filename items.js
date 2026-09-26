@@ -288,8 +288,9 @@ const NINELIVES_ITEMS = {
     // step = coins the payout grows per correct placement (pays 0 on the first).
     { id: "compound", inactive: true, unlock: { type: "milestone", stat: "bestCampaignScore", count: 120 }, label: "Compound",    icon: "📈", kind: "behavior", behavior: "compound", step: 1, tier: "rare", price: 6,
       description: "+X coins. X starts at 0, grows by 1 each correct placement, resets to 0 on a wrong guess", suits: ["♥"] },
-    { id: "revealNext", unlock: { type: "behavior", stat: "zenEasyWon", count: 2 }, label: "Scout",       icon: "👁️", kind: "behavior", behavior: "revealNext", tier: "rare", price: 10,
-      description: "[[peek|Peek]] the next card", suits: ["♠"]  },
+    // v7.32: cursable (killCurse) like the other landing stickers.
+    { id: "revealNext", unlock: { type: "behavior", stat: "zenEasyWon", count: 2 }, label: "Scout",       icon: "👁️", kind: "behavior", behavior: "revealNext", tier: "rare", price: 10, killCurse: true,
+      description: "[[peek|Peek]] the next card. [[cursable]]", suits: ["♠"]  },
     { id: "wildSuit", inactive: true,   label: "Wild Suit",   icon: "♠♥♦♣", kind: "behavior", behavior: "wildSuit", tier: "common", price: 1,
       description: "Counts as every suit" },
     { id: "shuffle", inactive: true, label: "Shuffle",     icon: "🔀", kind: "behavior", behavior: "shuffle", tier: "uncommon", price: 1,
@@ -300,7 +301,8 @@ const NINELIVES_ITEMS = {
     // UNGATED on purpose: with Bury 1 retired, Quick Bury is the cardsBuried
     // unlock ladder's only seed source (chicken-and-egg otherwise).
     // A DROPPER (v7.07): buries on every landing.
-    { id: "quickBury", label: "Quick Bury",  icon: "⚡", kind: "behavior", behavior: "quickBury", tier: "uncommon", price: 3, killCurse: true,
+    // v7.32: suit-locked to ♣ again (the placement rule — the effect is unchanged).
+    { id: "quickBury", label: "Quick Bury",  icon: "⚡", iconSuit: "♣", kind: "behavior", behavior: "quickBury", tier: "uncommon", price: 3, killCurse: true, suits: ["♣"],
       description: "[[bury|Bury]] 1 under this pile. [[cursable]]" },
     { id: "twinSpark", unlock: { type: "behavior", stat: "zenGamesPlayed", count: 4 }, label: "Twin Spark",  icon: "✨", kind: "behavior", behavior: "twinSpark", tier: "uncommon", price: 3, killCurse: true,
       description: "[[peek|Peek]] the next card, one draw at a time, X times — X = piles with a [[match|rank match]]. [[cursable]]" },
@@ -452,6 +454,19 @@ const NINELIVES_ITEMS = {
     // ---- severe: item destruction. NEVER from Purge or Duplicate -----------
     { id: "saboteur",   label: "Saboteur",    icon: "🧨", kind: "behavior", behavior: "saboteur", chance: 0.1, tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["purge", "duplicate", "sticker", "blessing"],
       description: "[[curse|Cursed]]. 10% chance to destroy the column's Base or Pillar" },
+    // ---- v7.32 TOP-STATE curses: they act from a pile's TOP after every guess
+    // (GameEngine.fireTopStateCurses), not at a landing. Flat weight like the
+    // rest of the pool. REAPER is as severe as Saboteur — never from a Purge,
+    // a Duplicate, a kill→curse conversion or a Blessing; it never kills the
+    // last alive pile (a curse can't end a deal by itself) and never runs in
+    // the Kowboy's games. THIEF steals ONE non-curse sticker from a random
+    // top card — never a curse (so it can never strip a Reaper or Saboteur)
+    // — and the steal is durable (.cursePeeled); its own carrier is a
+    // candidate. Mild enough for every pathway but the Duplicate's.
+    { id: "curseReaper", label: "Reaper",     icon: "💀", kind: "behavior", behavior: "reaper", chance: 0.25, tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["purge", "duplicate", "sticker", "blessing"],
+      description: "[[curse|Cursed]]. After each guess → 25% chance a random pile dies" },
+    { id: "cursePeelRandom", label: "Thief",  icon: "🎭", kind: "behavior", behavior: "peelRandom", tier: "common", price: 0, cursed: true, curseWeight: 1, curseExclude: ["duplicate"],
+      description: "[[curse|Cursed]]. After each guess → a random top card loses one sticker (never a curse)" },
   ],
 
   /* --------------------------------------------------------------------

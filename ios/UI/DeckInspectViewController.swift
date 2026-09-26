@@ -17,6 +17,9 @@ public final class DeckInspectViewController: UIViewController {
     /// a card dealt AWAY within the deal shadows out.
     private let dealIds: Set<Int>?
     private let remainingRanks: [Int: Int]?
+    /// v7.32 BLUBBERY: the suits a suit-subset deal left OUT — their cards
+    /// shadow like cards already played (the histogram's own reading).
+    private let excludedSuits: Set<String>
     /// v7.19 RED OR BLACK: bake every card face classic red/black.
     private let standardColors: Bool
     private let scroll = UIScrollView()
@@ -33,11 +36,13 @@ public final class DeckInspectViewController: UIViewController {
                 remainingIds: Set<Int>? = nil,
                 dealIds: Set<Int>? = nil,
                 remainingRanks: [Int: Int]? = nil,
-                standardColors: Bool = false) {
+                standardColors: Bool = false,
+                excludedSuits: Set<String> = []) {
         self.campaign = campaign
         self.remainingIds = remainingIds
         self.dealIds = dealIds
         self.remainingRanks = remainingRanks
+        self.excludedSuits = excludedSuits
         // v7.19 RED OR BLACK: the Kowboy's game IS the colour call, so a
         // mid-game deck inspection draws the classic red/black faces too.
         self.standardColors = standardColors
@@ -242,6 +247,8 @@ public final class DeckInspectViewController: UIViewController {
             // never shadows; only in-deal cards that left the draw pile do.
             if let ids = remainingIds, !ids.contains(c.id),
                dealIds?.contains(c.id) ?? true { iv.alpha = 0.28 }
+            // v7.32 BLUBBERY: a suit this deal doesn't play reads as played.
+            if !c.joker, !c.blank, excludedSuits.contains(c.suit) { iv.alpha = 0.28 }
             content.addSubview(iv)
             // Tap OR hold for help on every card (v6.52).
             iv.isUserInteractionEnabled = true

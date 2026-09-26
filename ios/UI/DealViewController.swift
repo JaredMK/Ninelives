@@ -803,7 +803,8 @@ public final class DealViewController: UIViewController {
                                                   remainingIds: controller.remainingCardIds(),
                                                   dealIds: controller.dealCardIds(),
                                                   remainingRanks: controller.deckCounts(),
-                                                  standardColors: controller.isRedOrBlack),
+                                                  standardColors: controller.isRedOrBlack,
+                                                  excludedSuits: controller.excludedSuits()),
                         animated: false)
             } else {
                 present(DeckInspectViewController(campaign: sharedCampaign!), animated: false)

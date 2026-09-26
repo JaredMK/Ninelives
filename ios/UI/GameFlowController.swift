@@ -2426,7 +2426,8 @@ extension GameFlowController: MapScreenDelegate {
         return true
     }
 
-    /// RED OR BLACK's end: the largest pile's card count lands as coins, the
+    /// RED OR BLACK's end: the SECOND biggest pile's card count (v7.32; was
+    /// the biggest) lands as coins, the
     /// Kowboy's node clears, and he says his piece over the coin well. No
     /// deal stats, no score, no durable deck write — the game leaves the
     /// campaign exactly as it found it, plus the coins. (A debug jump has no

@@ -349,11 +349,14 @@ enum IVBases {
                                        "\(c): a shuffle changes composition, never counts")
                         assertSpent(e, c)
                     }),
-                IV.Scenario("edge-deadPileSkipped", allowed: .all,
+                IV.Scenario("edge-onePileIsAmber", allowed: .all,
                     build: { baseEngine(def, tops: [IV.spec(1, 5, "♠"), nil, IV.spec(3, 6)]) },
                     fire: { e in
-                        let r = e.baseActivate(col: 0)
-                        XCTAssertEqual(r?.shuffled, 1, "only the alive pile")
+                        // v7.32 NO-OP SWEEP: one alive pile has nothing to
+                        // shuffle with — the Base reads amber, no charge spent.
+                        XCTAssertFalse(e.baseAvailable(0), "one alive pile — amber")
+                        XCTAssertNil(e.baseActivate(col: 0), "…and never fires")
+                        XCTAssertFalse(e.run.basesUsed?[0] ?? true, "the charge stays")
                     },
                     expect: { _, _, _ in }),
                 IV.Scenario("mustNotFire-spent", allowed: .all,
@@ -570,11 +573,14 @@ enum IVBases {
                                                  "\(c): EVERY pile within 1 of the rest")
                         assertSpent(e, c)
                     }),
-                IV.Scenario("edge-alreadyEvenNoMoves", allowed: .all,
+                IV.Scenario("edge-alreadyEvenIsAmber", allowed: .all,
                     build: { baseEngine(def) },
                     fire: { e in
-                        let r = e.baseActivate(col: 0)
-                        XCTAssertEqual(r?.moves, 0, "already even: zero moves")
+                        // v7.32 NO-OP SWEEP: an even board has no move to
+                        // make — the Base reads amber, no charge spent.
+                        XCTAssertFalse(e.baseAvailable(0), "already even — amber")
+                        XCTAssertNil(e.baseActivate(col: 0), "…and never fires")
+                        XCTAssertFalse(e.run.basesUsed?[0] ?? true, "the charge stays")
                     },
                     expect: { _, _, _ in }),
                 IV.Scenario("mustNotFire-conserved", allowed: .all,

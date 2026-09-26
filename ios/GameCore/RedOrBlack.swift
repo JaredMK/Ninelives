@@ -44,6 +44,11 @@ public enum RedOrBlack {
                   noStickers: noStickers, isAmbush: false, isBoss: false, redOrBlack: true)
     }
 
-    /// The payout for a finished board: the largest pile's card count.
-    public static func payout(pileCardCounts: [Int]) -> Int { pileCardCounts.max() ?? 0 }
+    /// The payout for a finished board — v7.32: the SECOND biggest pile's
+    /// card count (was the biggest): one tall stack no longer carries the
+    /// game; two have to hold. Fewer than two piles pay nothing.
+    public static func payout(pileCardCounts: [Int]) -> Int {
+        let sorted = pileCardCounts.sorted(by: >)
+        return sorted.count >= 2 ? sorted[1] : 0
+    }
 }

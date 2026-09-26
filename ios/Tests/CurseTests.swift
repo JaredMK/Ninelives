@@ -66,7 +66,7 @@ final class CurseTests: XCTestCase {
         // (The v6.48 mild/medium/severe bands are retired; only curseExclude
         // shapes a pathway.)
         let pool = reg.cursePool(path: "mystery")
-        XCTAssertEqual(pool.count, 15, "the 13 v6.48 curses + Higher/Lower Block")
+        XCTAssertEqual(pool.count, 17, "the 13 v6.48 curses + Higher/Lower Block + the v7.32 Reaper and Thief")
         XCTAssertTrue(pool.allSatisfy { $0.curseWeight == 1 }, "every curse weighs 1")
         let n = 10_000
         var counts: [String: Int] = [:]

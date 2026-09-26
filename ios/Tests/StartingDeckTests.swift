@@ -17,7 +17,7 @@ final class StartingDeckTests: XCTestCase {
 
     /// Pinky, Mamma, Slyrex, Rocko: ZERO stickers and ZERO curses at start.
     func testCleanDecksStartWithNoStickers() {
-        for deck in ["pink", "mamma", "slyrex", "rocko"] {
+        for deck in ["pink", "mamma", "slyrex", "rocko", "blubbery"] {
             for tier in DifficultyData.tierIds {
                 for seed in seeds {
                     let c = climb(deck, tier, seed)

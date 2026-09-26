@@ -60,7 +60,7 @@ final class V722BatchTests: XCTestCase {
     func testScoutIsThePlainPeekAgain() {
         let def = data.stickerTypes.get("revealNext")!
         XCTAssertFalse(def.inactive, "un-retired — Twin Spark's old job")
-        XCTAssertEqual(def.description, "Peek the next card")
+        XCTAssertEqual(def.description, "Peek the next card. Cursable")   // v7.32: cursable
         let e = IV.engine(tops: [IV.spec(1, 9), IV.spec(2, 6), IV.spec(3, 5)],
                           deckOrder: [spec(50, 10, "♠", ["revealNext"]), spec(51, 2)])
         e.guess(0, .higher)

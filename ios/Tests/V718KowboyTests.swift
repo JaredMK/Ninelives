@@ -243,8 +243,10 @@ final class V718KowboyTests: XCTestCase {
         e.guess(2, .black)
         XCTAssertEqual(e.pileCardCounts(), [6, 3, 2])
         XCTAssertEqual(e.largestPileCount(), 6)
-        XCTAssertEqual(RedOrBlack.payout(pileCardCounts: e.pileCardCounts()), 6,
-                       "the LARGEST pile — not the alive one, not the sum")
+        // v7.32: the SECOND biggest pile pays — dead or alive, never the sum.
+        XCTAssertEqual(e.secondLargestPileCount(), 3)
+        XCTAssertEqual(RedOrBlack.payout(pileCardCounts: e.pileCardCounts()), 3,
+                       "the SECOND biggest pile — not the biggest, not the alive one, not the sum")
         XCTAssertEqual(RedOrBlack.payout(pileCardCounts: []), 0)
     }
 

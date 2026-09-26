@@ -1312,6 +1312,19 @@ public final class CampaignState {
         freeShopPending = false
         jokerThirstPending = false
         jokerThirstCoins = 0
+        // v7.32 ROOT CAUSE of stickered STARTING cards (the bug "fixed" twice
+        // for Pinky): a second startNewRun on the same instance reused the
+        // POOL the first run had dressed. The flow's startCampaign runs
+        // reset() — whose own startNewRun generates a map and LOCKS its map
+        // cards, rolling the 5% map sticker onto pool cards (v7.27) — and
+        // then startNewRun() again with the entered seed; the second start's
+        // draw could deal one of those dressed pool cards into the hand. The
+        // per-character patches never touched this shared seam. Every run
+        // now starts from a FRESH pool: the standard 52, no locks, no mints.
+        baseDeck = DeckManager.buildStandardDeck()
+        nextCardId = 52
+        nodeCards = [:]
+        packCards = [:]
         // SEED1 — the run's seed is established FIRST, before ANY start roll.
         let entered = pendingSeedOverride
         pendingSeedOverride = nil   // one-shot

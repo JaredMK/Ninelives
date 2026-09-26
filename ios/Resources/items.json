@@ -518,7 +518,8 @@
       "behavior": "revealNext",
       "tier": "rare",
       "price": 10,
-      "description": "[[peek|Peek]] the next card",
+      "killCurse": true,
+      "description": "[[peek|Peek]] the next card. [[cursable]]",
       "suits": [
         "♠"
       ]
@@ -564,11 +565,15 @@
       "id": "quickBury",
       "label": "Quick Bury",
       "icon": "⚡",
+      "iconSuit": "♣",
       "kind": "behavior",
       "behavior": "quickBury",
       "tier": "uncommon",
       "price": 3,
       "killCurse": true,
+      "suits": [
+        "♣"
+      ],
       "description": "[[bury|Bury]] 1 under this pile. [[cursable]]"
     },
     {
@@ -1159,6 +1164,40 @@
         "blessing"
       ],
       "description": "[[curse|Cursed]]. 10% chance to destroy the column's Base or Pillar"
+    },
+    {
+      "id": "curseReaper",
+      "label": "Reaper",
+      "icon": "💀",
+      "kind": "behavior",
+      "behavior": "reaper",
+      "chance": 0.25,
+      "tier": "common",
+      "price": 0,
+      "cursed": true,
+      "curseWeight": 1,
+      "curseExclude": [
+        "purge",
+        "duplicate",
+        "sticker",
+        "blessing"
+      ],
+      "description": "[[curse|Cursed]]. After each guess → 25% chance a random pile dies"
+    },
+    {
+      "id": "cursePeelRandom",
+      "label": "Thief",
+      "icon": "🎭",
+      "kind": "behavior",
+      "behavior": "peelRandom",
+      "tier": "common",
+      "price": 0,
+      "cursed": true,
+      "curseWeight": 1,
+      "curseExclude": [
+        "duplicate"
+      ],
+      "description": "[[curse|Cursed]]. After each guess → a random top card loses one sticker (never a curse)"
     }
   ],
   "pillars": [

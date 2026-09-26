@@ -36,11 +36,21 @@ extension GameEngine {
         case "kamikaze":          return board.aliveCount() > 1 && alive.contains { topIsSuit($0, "♠") }
         // v7.01: the all-♠ gate retired — one ♠ top is enough (X scales).
         case "spadePeek":         return !deck.isEmpty && alive.contains { topIsSuit($0, "♠") }
-        case "shuffleColumn":     return !alive.isEmpty
+        // v7.32 NO-OP SWEEP: a Base whose fire would change nothing reads
+        // AMBER, so a charge is never spent on nothing.
+        // SHUFFLER: one alive pile has nothing to shuffle with.
+        case "shuffleColumn":     return alive.count > 1
         case "reviveBase":        return !colDeadPiles(col).isEmpty
         case "randomSticker":     return alive.contains { !wildStickerPoolFor(board.top($0)).isEmpty }
-        case "evenOut":           return board.aliveCount() >= 2   // v6.88: board-wide
-        case "setValue":          return !alive.isEmpty
+        // BALLAST: a move needs two alive piles whose sizes differ by 2+.
+        case "evenOut":
+            let sizes = (0..<board.size).filter { board.isActive($0) }.map { board.pileSize($0) }
+            return sizes.count >= 2 && (sizes.max()! - sizes.min()!) >= 2
+        // RANK SETTER (v7.32): like Suit Setter — more than one alive pile
+        // AND a top whose rank differs from the bottom pile's.
+        case "setValue":
+            guard alive.count > 1, let srcPile = alive.last, let src = board.top(srcPile) else { return false }
+            return alive.contains { board.top($0).map { $0.value != src.value } ?? false }
         // SUIT SETTER (v6.52): green only when it can CHANGE something —
         // more than one alive pile AND at least two different printed suits
         // among their tops. One pile, or an already-uniform column, is amber.
@@ -99,7 +109,13 @@ extension GameEngine {
         case "cleanseColumn":     return alive.contains {
             board.top($0)?.stickers.contains(where: { stickerTypes.get($0.type)?.cursed == true }) ?? false
         }
-        case "chorus":            return !alive.isEmpty
+        // CHORUS (v7.32): amber when every ranked top already IS the most-copied rank.
+        case "chorus":
+            guard let rank = mostCopiedRank() else { return false }
+            return alive.contains { p in
+                guard let t = board.top(p), !t.joker, !t.blank else { return false }
+                return t.value != rank
+            }
         case "diamondBoost":      return alive.contains { matchesSuit(board.top($0), "♦") }
         // ── v7.23 bases ───────────────────────────────────────────────────
         // MASS REVIVE: dead piles to revive, a live board to read the ♦ tops.
@@ -266,7 +282,14 @@ extension GameEngine {
             if alive.count <= 1 { return "Needs more than one alive pile in this column." }
             return "The pile cards here already share one suit."
         case "setValue":
-            if alive.isEmpty { return "No alive pile in this column." }
+            if alive.count <= 1 { return "Needs more than one alive pile in this column." }
+            return "The pile cards here already share one rank."
+        case "shuffleColumn":
+            return "Needs more than one alive pile in this column to shuffle."
+        case "evenOut":
+            return "Every alive pile is already within 1 card of the others."
+        case "chorus":
+            return "Every pile card already shows the most-copied rank."
         case "bonusResetPeek":
             if deck.isEmpty { return "The deck is empty — nothing to peek." }
             return "Needs more than 1 bonus coin banked this deal."

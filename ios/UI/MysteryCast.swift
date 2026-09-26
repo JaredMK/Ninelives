@@ -120,12 +120,12 @@ enum MysteryCast {
 
     /// His pitch, in person — the conversation card's spoken line.
     static let kowboyPitch = "Well HOWDY, partner! Fancy a game? Red or black — that's the whole rodeo. "
-        + "Three piles, your very own deck, and the tallest stack pays out in coin. Saddle up?"
+        + "Three piles, your very own deck, and your SECOND-tallest stack pays out in coin. Saddle up?"
 
     /// The terms under the pitch (the conversation card's offer text).
     static func kowboyTerms(piles: Int) -> String {
         "\(piles) piles dealt from your deck. Call RED or BLACK on every card until every pile is dead. "
-        + "He pays 1 coin per card in your biggest pile."
+        + "He pays 1 coin per card in your second-biggest pile."
     }
 
     /// His reaction to how the game went — sized to the stack.

@@ -869,7 +869,10 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         // one CardInfo row per sticker, the same source the pile hold-help
         // and the pack reveal read. Generic: gated on the cards actually
         // carrying stickers, never on WHOSE pack it is.
-        if !concealed, n.type == "pack", let rich = packStickerHelp(n) {
+        // v7.32: a +1 pickup (or an endless pair) whose card carries a
+        // sticker details it the same way — icon, name, description per row.
+        if !concealed, n.type == "pack" || n.type == "pickup" || n.type == "card",
+           let rich = packStickerHelp(n) {
             shell.showHelp(title: title, attributedBody: rich)
             return
         }
@@ -947,8 +950,10 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
     /// Reuses CardInfo.rows verbatim, so previews/provenance and the name/
     /// description typography can never drift from the in-deal pile help.
     private func packStickerHelp(_ n: MapNode) -> NSAttributedString? {
-        let cards = campaign.packNodeCards(n)
-        guard cards.count >= 2, cards.contains(where: { !$0.stickers.isEmpty }) else { return nil }
+        // v7.32: pickups read their own card set (one card, or the endless pair).
+        let cards = n.type == "pack" ? campaign.packNodeCards(n) : campaign.pickupNodeCards(n)
+        guard !cards.isEmpty, cards.contains(where: { !$0.stickers.isEmpty }) else { return nil }
+        if n.type == "pack" { guard cards.count >= 2 else { return nil } }
         var rows: [CardInfo.Row] = []
         for c in cards {
             for r in CardInfo.rows(for: c) {

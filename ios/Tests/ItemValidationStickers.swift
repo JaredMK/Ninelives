@@ -1188,7 +1188,8 @@ enum IVStickers {
         // a representative trigger + must-not-fire here so the completeness
         // contract sees them (their deep suites already ran).
         case "trapdoor", "shrink", "mute", "blockHigher", "blockLower", "spoiler", "drainShield", "flatline",
-             "magnet", "jammer", "peeler", "drainBase", "malfunction", "saboteur":
+             "magnet", "jammer", "peeler", "drainBase", "malfunction", "saboteur",
+             "reaper", "peelRandom":   // v7.32: the top-state pair (deep suites in V732BatchTests)
             return curseSummary(def)
 
         default:

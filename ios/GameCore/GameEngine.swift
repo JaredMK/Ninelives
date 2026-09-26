@@ -360,6 +360,8 @@ public final class GameEngine {
     /// size bonus, no pillar hook (neither exists in his game).
     public func pileCardCounts() -> [Int] { board.piles.map { $0.cards.count } }
     public func largestPileCount() -> Int { pileCardCounts().max() ?? 0 }
+    /// v7.32 RED OR BLACK pays the SECOND biggest pile (0 with fewer than two).
+    public func secondLargestPileCount() -> Int { RedOrBlack.payout(pileCardCounts: pileCardCounts()) }
     /// Is the purse under this def's `purseBelow` ceiling RIGHT NOW?
     func purseBelow(_ def: ItemDef) -> Bool {
         guard let provider = purseCoinsProvider else { return false }
@@ -1170,6 +1172,10 @@ public final class GameEngine {
 
         let net = run.bonusCoins - bonusBefore
         logLine("Coins this turn: \(net >= 0 ? "+" : "")\(jsNum(net)) → bonus tally \(jsNum(run.bonusCoins))")
+        // v7.32 THE TOP-STATE CURSES (Reaper, Thief) act after every guess,
+        // from whatever pile tops they ride — after the landing's branches,
+        // before the deal's end is judged.
+        fireTopStateCurses()
         // v7.30: Peek outranks Reveal — settled once every branch has run
         // (a pillar's reveal may fire before the card's own peek arms).
         reconcilePeekAndReveal()

@@ -157,7 +157,7 @@ public final class RewardLine: SKNode {
         let parts: [(String, UIColor, Bool)] = [
             ("PAYOUT ", CRT.muted, false),
             ("\(largest)", CRT.phosphor, true),
-            ("  ·  LARGEST PILE", CRT.muted, false),
+            ("  ·  2ND BIGGEST PILE", CRT.muted, false),   // v7.32
         ]
         var total: CGFloat = 0
         var nodes: [SKSpriteNode] = []

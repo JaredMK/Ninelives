@@ -302,6 +302,9 @@ const OUTCOMES = {
   trapdoor: ["Curse · Deck Return", [], "bottom card back to the deck"],
   malfunction: ["Curse · Destruction", ["Pile Destruction"], "chance to kill the pile anyway"],
   saboteur: ["Curse · Destruction", ["Loadout"], "chance to destroy the column's item"],
+  // v7.32 top-state curses (after each guess, from a pile's top)
+  reaper: ["Curse · Destruction", ["Pile Destruction"], "chance a random pile dies after each guess"],
+  peelRandom: ["Curse · Sticker Removal", [], "steals a non-curse sticker from a random top after each guess"],
 
   // Packs.
   card: ["Pack", [], "playing cards"], sticker: ["Pack", [], "stickers"],
