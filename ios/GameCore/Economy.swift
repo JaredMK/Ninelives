@@ -89,11 +89,17 @@ public struct Economy: Sendable {
     /// missing rating) still pays NO flat base — returns 0.
     public func dealFlat(stage: Int, rating: Int, isBoss: Bool) -> Double {
         guard stage > 0 else { return 0 }
-        if isBoss { return economyConfig.bossPayout }
+        // v7.33: the ladder scales by STAGE (`economy.stageMultipliers`,
+        // ×1 / ×1.5 / ×2) — the climb's income finally rises with its
+        // danger. Whole coins (half up); endless reads the last entry, so
+        // stage-3 rates are still the rates forever.
+        let mult = economyConfig.stageMultiplier(stage)
+        func scaled(_ v: Double) -> Double { (v * mult + 0.5).rounded(.down) }
+        if isBoss { return scaled(economyConfig.bossPayout) }
         guard rating > 0 else { return 0 }
         let ladder = economyConfig.dealPayouts
         guard !ladder.isEmpty else { return 0 }
-        return ladder[min(rating, ladder.count) - 1]
+        return scaled(ladder[min(rating, ladder.count) - 1])
     }
 
     /// The itemized payout, so the UI can show where coins came from without

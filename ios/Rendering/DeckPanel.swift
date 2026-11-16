@@ -35,6 +35,11 @@ public final class DeckPanel: SKNode {
     /// The drag-scrub odds readout (the web's `.ds-scrub`): an overlay line
     /// over the histogram while a finger scrubs the bars.
     private let scrubLayer = SKNode()
+    /// v7.33: the selected pile's rank marked ON the histogram — its column
+    /// framed, the cards under and over it bracketed with their counts.
+    private let selectLayer = SKNode()
+    private var selectedValue: Int?
+    private var panelSize: CGSize { size }
     /// The last synced rank → remaining counts (the scrubber sums these).
     private var lastCounts: [Int: Int] = [:]
     /// Per-rank bar geometry from the last sync, for scrub hit-testing.
@@ -72,6 +77,8 @@ public final class DeckPanel: SKNode {
         addChild(peekLayer)
         scrubLayer.zPosition = 4
         addChild(scrubLayer)
+        selectLayer.zPosition = 3
+        addChild(selectLayer)
         zPosition = Layer.chrome
     }
 
@@ -385,6 +392,57 @@ public final class DeckPanel: SKNode {
                 isInspectPinned = false
             }
         }
+        drawSelection()   // v7.33: the selected rank's brackets follow the fresh counts
+    }
+
+    // MARK: - Selection brackets (v7.33)
+
+    /// Mark a rank on the histogram: the selected pile's top card. The
+    /// column gets a phosphor frame; the bars UNDER it and OVER it each get
+    /// a cap line and a count ("▼5", "▲4") — the split the rail's chances
+    /// are made of, drawn on the thing the player counts. nil (or a ★ top,
+    /// value 0) clears. Survives sync repaints with fresh counts.
+    public func syncSelection(_ value: Int?) {
+        selectedValue = (value ?? 0) > 0 ? value : nil
+        drawSelection()
+    }
+
+    private func drawSelection() {
+        selectLayer.removeAllChildren()
+        guard let v = selectedValue, !barFrames.isEmpty else { return }
+        let pad: CGFloat = 8
+        let barY = -panelSize.height + pad + 12
+        let histH = panelSize.height - pad * 2 - 12
+        func rect(_ r: CGRect, _ c: UIColor) {
+            let n = SKSpriteNode(color: c, size: r.size)
+            n.anchorPoint = CGPoint(x: 0, y: 0)
+            n.position = r.origin
+            selectLayer.addChild(n)
+        }
+        if let f = barFrames.first(where: { $0.value == v }) {
+            let t: CGFloat = 2
+            rect(CGRect(x: f.x - t, y: barY - t, width: f.w + t * 2, height: t), CRT.phosphor)
+            rect(CGRect(x: f.x - t, y: barY + histH, width: f.w + t * 2, height: t), CRT.phosphor)
+            rect(CGRect(x: f.x - t, y: barY, width: t, height: histH), CRT.phosphor)
+            rect(CGRect(x: f.x + f.w, y: barY, width: t, height: histH), CRT.phosphor)
+        }
+        func bracket(_ frames: [(value: Int, label: String, x: CGFloat, w: CGFloat)], glyph: String, color: UIColor) {
+            guard let first = frames.first, let last = frames.last else { return }
+            let count = frames.reduce(0) { $0 + (lastCounts[$1.value] ?? 0) }
+            let x0 = first.x, x1 = last.x + last.w
+            rect(CGRect(x: x0, y: barY + histH - 2, width: x1 - x0, height: 2), color)
+            let label = PixelTexture.label("\(glyph)\(count)", size: 14, color: color, glow: false)
+            let w = ceil(label.size.width) + 8, h: CGFloat = 16
+            let plate = PixelTexture.panelNode(size: CGSize(width: w, height: h), face: CRT.feltDeep,
+                                               border: color, shadowOffset: 0)
+            plate.position = CGPoint(x: (x0 + x1 - w) / 2, y: barY + histH + 2)
+            selectLayer.addChild(plate)
+            label.position = CGPoint(x: (x0 + x1) / 2, y: barY + histH + 2 - h / 2)
+            label.zPosition = 1
+            selectLayer.addChild(label)
+        }
+        bracket(barFrames.filter { $0.value > 0 && $0.value < v }, glyph: "▼", color: CRT.suitRed)
+        bracket(barFrames.filter { $0.value > v }, glyph: "▲", color: CRT.phosphor)
     }
 
     // MARK: - Drag-scrub odds readout (the web's deckStrip scrubber)

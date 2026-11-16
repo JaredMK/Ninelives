@@ -34,6 +34,11 @@ public struct DealOutcome {
     /// and why the game ended ("bust", "outside", "the deck ran out" …).
     public var tableWins: Int = 0
     public var tableEndReason: String?
+    /// v7.33 DECISION QUALITY: this deal's call tally, and — on a loss the
+    /// player's own call caused — the call that ended it (nil when the deal
+    /// died some other way, or was won).
+    public var calls = CallTally()
+    public var fatalCall: CallRecord?
 }
 
 /// Wires GameCore to the scene. The engine owns every rule; this only listens
@@ -349,6 +354,7 @@ public final class DealController {
             self?.scheduleFeedFlush()
         }
         engine.purseCoinsProvider = { [campaign] in campaign.getCoins() }
+        engine.callSink = { [weak self] rec in self?.callRecorded(rec) }   // v7.33
         // v7.08: the purge legs (Flat Purge / Bulk Rate) read the store's live
         // Purge price and this climb's paid-purge count at payout.
         engine.storeInfoProvider = { [campaign] in
@@ -447,6 +453,7 @@ public final class DealController {
         // this closure — never a snapshot (captures the shared campaign, not self,
         // so no retain cycle).
         engine.purseCoinsProvider = { [campaign] in campaign.getCoins() }
+        engine.callSink = { [weak self] rec in self?.callRecorded(rec) }   // v7.33
         // v7.08: the purge legs (Flat Purge / Bulk Rate) read the store's live
         // Purge price and this climb's paid-purge count at payout.
         engine.storeInfoProvider = { [campaign] in
@@ -560,6 +567,11 @@ public final class DealController {
         // no composition to state, so it deals straight away (as on the web).
         if isZen {
             startCascade()
+        } else if Tuning.shared.isOn(.cutFanReveal), p.deckForDeal.count >= p.fullDeckCount {
+            // v7.33 CUT: the fanned reveal states which cards sit out — on a
+            // full-deck deal nothing does, so it only held the first call
+            // back by most of a second, every deal. Subset deals keep it.
+            startCascade()
         } else {
             interactionLocked = true   // held across the reveal AND the cascade
             scene.playDealReveal(inPlay: p.deckForDeal.count, total: p.fullDeckCount,
@@ -599,6 +611,7 @@ public final class DealController {
             // the glow's first appearance is this post-deal repaint.
             self.assistGate.dealOutFinished()
             self.refreshAll()
+            self.dealBecameLive()   // v7.33: the character may open with a word
             // The Queen's Mulligan announces itself once, at deal start.
             if self.freeRedealAvailable { self.scene.announceFreeRedeal() }
         }
@@ -1288,6 +1301,7 @@ public final class DealController {
             if !campaign.isExhibition() {
                 var s = campaign.stats.get()
                 s.gamesPlayed += 1
+                s.deckRecords[campaign.deckId, default: DeckRecord()].climbs += 1   // v7.33
                 campaign.stats.put(s)
             }
             onCheckpoint?(self)
@@ -1647,6 +1661,16 @@ public final class DealController {
     }
 
     private func outcome(win: Bool) -> DealOutcome {
+        var o = baseOutcome(win: win)
+        o.calls = engine.run.calls
+        // The fatal call: the last recorded call, when it was the one that
+        // went wrong (an item-saved or correct last call means something
+        // else ended the deal — no verdict to give).
+        if !win, let last = engine.run.lastCall, !last.correct { o.fatalCall = last }
+        return o
+    }
+
+    private func baseOutcome(win: Bool) -> DealOutcome {
         DealOutcome(
             won: win,
             cardsDrawn: engine.run.cardsDrawn,
@@ -1767,6 +1791,7 @@ public final class DealController {
         scene.setSelected(selecting ? pile : nil)
         if selecting { scene.charLookAt(pile: pile) } else { scene.charReleaseLook() }
         refreshControls()
+        syncOddsDisplay(gateOpen: assistGate.allows(true))   // v7.33: the rail's chances follow the selection
     }
 
     public func guess(_ g: Guess, pile: Int? = nil) {
@@ -2583,6 +2608,199 @@ public final class DealController {
                                            rows: rows, alignment: .left))
     }
 
+    // MARK: - v7.33 DECISION QUALITY
+
+    /// Every recorded call: its odds go to telemetry (the envelope carries
+    /// run_id and the deal number), then the flow's hook (barks, the coach).
+    public var onCall: ((CallRecord) -> Void)?
+    private func callRecorded(_ rec: CallRecord) {
+        if isCampaign {
+            func q(_ v: Double) -> String { String(Int((v * 100).rounded())) }
+            TelemetryCore.shared.record("call", [
+                "p": q(rec.p), "best": q(rec.bestP),
+                "with_odds": rec.withOdds ? "1" : "0",
+                "right": rec.rawCorrect ? "1" : "0",
+                "survived": rec.correct ? "1" : "0",
+                "call": rec.call.rawValue,
+                "piles_alive": String(engine.board.aliveCount()),
+            ])
+        }
+        onCall?(rec)
+        // The guess is still resolving: judge the call once the board has settled.
+        DispatchQueue.main.async { [weak self] in self?.afterCall(rec) }
+    }
+
+    // MARK: - v7.33 THE COACH and the BARKS
+
+    private var voice: TutorialData.DeckVoice? { GameData.shared.tutorial.decks[campaign.deckId] }
+    private var barksThisDeal = 0
+    private var callsSinceBark = 99
+    private var oddsStreak = 0
+    private var barkedStreak = false
+    private var barkedLastPile = false
+    private var barkedDealStart = false
+
+    /// Coached calls still owed. A player who already played (any call on
+    /// record) before v7.33 is not coached; the count persists as a pref.
+    private var coachDone: Int {
+        if let v = campaign.saveStore.pref("coachCalls").flatMap(Int.init) { return v }
+        return campaign.stats.get().lifetimeGuesses > 0 ? 99 : 0
+    }
+    private var coachLeft: Int {
+        guard isCampaign, !isKowboyGame, Tuning.shared.isOn(.coachedFirstClimb) else { return 0 }
+        return max(0, GameData.shared.tutorial.coach.count - coachDone)
+    }
+
+    /// The live tokens a coach / voice line may carry, read off the board.
+    private func voiceTokens(_ odds: [GameEngine.PileOdds], selected: Int?) -> [String: String] {
+        func word(_ g: Guess) -> String { PhaseOverlayView.callWord(g) }
+        func pct(_ p: Double) -> String { "\(Int((p * 100).rounded()))%" }
+        func name(_ i: Int) -> String {
+            guard let c = engine.board.top(i) else { return "" }
+            return c.joker ? "★" : "\(c.label)\(c.suit)"
+        }
+        var t: [String: String] = [:]
+        if let best = odds.compactMap({ o in o.best.map { (o.pile, $0.call, $0.p) } }).max(by: { $0.2 < $1.2 }) {
+            t["best"] = name(best.0); t["bestCall"] = word(best.1); t["bestP"] = pct(best.2)
+        }
+        if let i = selected, let o = odds.first(where: { $0.pile == i }), let top = engine.board.top(i) {
+            t["card"] = name(i)
+            let counts = engine.visibleRankCounts()
+            t["lo"] = String(counts.filter { $0.key > 0 && $0.key < top.value }.values.reduce(0, +))
+            t["hi"] = String(counts.filter { $0.key > top.value }.values.reduce(0, +))
+            if let b = o.best { t["call"] = word(b.call); t["p"] = pct(b.p) }
+        }
+        return t
+    }
+
+    /// The coach's line for the board as it stands (nil = not coaching).
+    private func coachLine(_ odds: [GameEngine.PileOdds]) -> String? {
+        guard coachLeft > 0, !isOver, !odds.isEmpty else { return nil }
+        let script = GameData.shared.tutorial.coach
+        let step = min(script.count - 1, max(0, script.count - coachLeft))
+        let sel = scene.currentSelection
+        let tokens = voiceTokens(odds, selected: sel)
+        let line = sel != nil && tokens["card"] != nil ? script[step].selected : script[step].idle
+        return TutorialData.fill(line, tokens)
+    }
+
+    /// One bark in the reward row. `force` skips the spacing rule (the two
+    /// verdict barks always speak); nothing barks under the coach.
+    private func bark(_ key: String, tokens: [String: String] = [:], force: Bool = false, delay: TimeInterval = 0.5) {
+        guard Tuning.shared.isOn(.barks), isCampaign, !isKowboyGame, !isOver || force,
+              coachLeft == 0, barksThisDeal < 6, force || callsSinceBark >= 3,
+              let line = voice?.line(key, salt: Int(engine.run.seed % 997) + engine.run.totalGuesses) else { return }
+        barksThisDeal += 1
+        callsSinceBark = 0
+        let text = TutorialData.fill(line, tokens)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, !self.scene.coachShowing else { return }
+            self.scene.showBark(text)
+        }
+    }
+
+    /// The deal went live (the cascade landed): maybe a word to open on.
+    private func dealBecameLive() {
+        guard !barkedDealStart, engine != nil, engine.run.totalGuesses == 0 else { return }
+        barkedDealStart = true
+        if engine.run.seed % 2 == 0 { bark("dealStart", force: true, delay: 0.2) }
+    }
+
+    /// A call resolved and the board settled: the coach counts it, and the
+    /// character reacts to the QUALITY of the call, not just how it fell.
+    private func afterCall(_ rec: CallRecord) {
+        guard engine != nil else { return }
+        if coachLeft > 0 {
+            campaign.saveStore.setPref("coachCalls", String(coachDone + 1))
+            refreshAll()
+            return
+        }
+        callsSinceBark += 1
+        oddsStreak = rec.withOdds && rec.rawCorrect ? oddsStreak + 1 : 0
+        if !rec.correct {
+            bark(rec.withOdds ? "rightCallLost" : "badCallLost", force: true, delay: 1.0)
+        } else if !rec.withOdds, rec.rawCorrect {
+            bark("badCallWon")
+        } else if rec.withOdds, rec.rawCorrect, rec.p < 0.5 {
+            bark("longShot", force: true)
+        } else if oddsStreak >= 4, !barkedStreak {
+            barkedStreak = true
+            bark("streak")
+        } else if engine.board.aliveCount() == 1, !barkedLastPile, !engine.deck.isEmpty {
+            barkedLastPile = true
+            bark("lastPile", force: true)
+        } else if callsSinceBark >= 4 {
+            let odds = engine.callOdds()
+            if odds.contains(where: { ($0.best?.p ?? 0) >= 0.999 }) {
+                bark("sure", tokens: voiceTokens(odds, selected: nil))
+            }
+        }
+    }
+
+    // MARK: - v7.33 ODDS ON THE TABLE
+
+    /// Does a pile TAP show the compact card line in the reward row (and the
+    /// rail's chances) instead of the help band over the histogram? Climb
+    /// deals with the rail in its ▲ ＝ ▼ form only.
+    public var oddsRowActive: Bool {
+        Tuning.shared.isOn(.oddsOnRail) && !isZen && !isKowboyTable
+    }
+
+    /// Every odds surface, repainted once per board change (the hints'
+    /// cadence, never per frame): the per-pile tags (ALWAYS), the selected
+    /// pile's chances on the rail and its brackets on the histogram (ALWAYS
+    /// and ON TAP), and the selected card's one-line info in the reward row.
+    /// All of it reads `engine.callOdds()` — the numbers the engine records.
+    private func syncOddsDisplay(gateOpen: Bool) {
+        let mode = campaign.oddsAssistMode()
+        let odds = gateOpen && mode != .off ? engine.callOdds() : []
+        var tags: [Int: (text: String, best: Bool)] = [:]
+        if mode == .always {
+            let boardBest = odds.compactMap { $0.best?.p }.max() ?? 0
+            for o in odds {
+                guard let b = o.best else { continue }
+                let glyph = b.call == .higher ? "▲" : (b.call == .lower ? "▼" : "＝")
+                tags[o.pile] = ("\(glyph)\(Int((b.p * 100).rounded()))%", b.p >= boardBest - 1e-9)
+            }
+        }
+        scene.syncOddsTags(tags)
+        let sel = scene.currentSelection
+        let railOn = Tuning.shared.isOn(.oddsOnRail)
+        let selected = sel.flatMap { i in odds.first { $0.pile == i } }
+        scene.syncRailOdds(railOn ? selected : nil)
+        let top = sel.flatMap { engine.board.isActive($0) ? engine.board.top($0) : nil }
+        scene.syncHistogramSelection(railOn && selected != nil ? (top?.joker == true ? nil : top?.value) : nil)
+        // THE COACH reads the same odds (even with the assist switched off).
+        let coach = gateOpen ? coachLine(mode == .off ? engine.callOdds() : odds) : nil
+        scene.showCoach(coach)
+        // The card line: only for a selection made on a live climb deal.
+        if coach == nil, oddsRowActive, let i = sel, let line = rowInfo(forPile: i) {
+            scene.showRowInfo(line)
+        } else {
+            scene.showRowInfo(nil)
+        }
+    }
+
+    /// The selected card in ONE line — "7♥ · 0 buried · Tell, Quick Bury".
+    /// The full sticker text stays a HOLD away (the help band), so the tap
+    /// costs the histogram nothing.
+    private func rowInfo(forPile index: Int) -> NSAttributedString? {
+        guard let (title, _) = helpText(forPile: index), let top = engine.board.top(index) else { return nil }
+        let out = NSMutableAttributedString(attributedString:
+            CRTKit.attributed(title.replacingOccurrences(of: " • ", with: " · "), size: 18, color: CRT.phosphor))
+        let rows = CardInfo.rows(for: top)
+        out.append(CRTKit.attributed(" · ", size: 18, color: CRT.muted))
+        if rows.isEmpty {
+            out.append(CRTKit.attributed("no stickers", size: 18, color: CRT.muted))
+        } else {
+            for (k, r) in rows.enumerated() {
+                if k > 0 { out.append(CRTKit.attributed(", ", size: 18, color: CRT.muted)) }
+                out.append(CRTKit.attributed(r.name, size: 18, color: r.color))
+            }
+        }
+        return out
+    }
+
     /// The Pillar plaque's hold-help (the web's pillarPeekHtml): name + effect.
     /// Registry copy, never hand-typed. v6.96: the title dropped its
     /// "· column N" tail — the plaque sits ON its column.
@@ -2755,9 +2973,11 @@ public final class DealController {
         // GATED while a deal-out cascade is still flying cards in (the glow
         // waits for the board to be live; the completion callback flips the
         // gate and re-runs this refresh).
-        let assistOn = campaign.saveStore.pref("oddsAssist") == "1"
-            && campaign.deckUnlocks.wonAnyStraight()
+        // v7.33: ON from the first climb (CampaignState.oddsAssistMode) —
+        // the Straight-win lock is gone.
+        let assistOn = campaign.oddsAssistMode() == .always
         scene.syncAssist(assistGate.allows(assistOn) ? engine.assistRecommendations() : nil)
+        syncOddsDisplay(gateOpen: assistGate.allows(true))
         scene.syncPillarBadges(pillarBadges())
         scene.syncBaseBadges(baseBadges())
         let lights = baseLights()

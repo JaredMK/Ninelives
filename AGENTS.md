@@ -117,7 +117,7 @@ whenever the concept appears — never spell it out in prose again:
 | emptyRank | Empty rank | a rank the full deck holds none of |
 | safe | Safe | a wrong call on this landing doesn't kill the pile |
 | dealEnd | Deal end | scored when the deal ends, from the alive piles |
-| broke / flatBroke | Broke / Flat broke | purse under 10 coins / exactly 0 |
+| broke / flatBroke | Broke / Flat broke | purse under 5 coins / exactly 0, read as the deal starts |
 | topCard | Top card | while this card is its pile's top |
 | curse | Curse | a sticker that hurts its carrier, rolled from the curse pool |
 
@@ -160,6 +160,14 @@ The game targets phones. Four invariants, all currently enforced — keep them:
   silently wipe player progress. So: `run` in code, "climb" on screen. When you
   add copy, say climb; when you add a field, `run` still matches its neighbours.
   Note "run" as a *verb* stays ("later deals run longer and harder").
+- **The deck characters speak (v7.33).** Copy lives in tutorial.js: `coach`
+  (the first climb's three coached calls), `tiers` (the line under each
+  tier chip) and `decks.<id>` (`start` / `twist` for the rule card, and a
+  `voice` table — every trigger in `TutorialData.voiceKeys` needs a line,
+  the loader fails loud otherwise). Lines are picked by a salt, never the
+  rng. A bark rides the reward row for a couple of seconds and NEVER
+  blocks input; the coach panel takes the reward row and grows down over
+  the Pillar row — neither may cover the histogram or a pile.
 - **Hold-for-help everywhere.** Every meaningful interactive element (store
   tiles, pillars, bases, stickers, HUD chips, map nodes, cards) shows its help
   on press-and-hold. New UI elements need a hold-help path; copy comes from
@@ -377,10 +385,12 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
 
 ### Economy & score
 
-- Deal coin reward is FLAT: `Economy.dealFlat(stage, rating, isBoss)` =
-  `dealBase + stage×(1+rating)` (boss: rating 3 + `bossBonus`), knobs in
-  items.js `economy`. Stage = node phase+1; endless keeps counting. Ambush
-  pays no flat base — its bounty IS the reward.
+- Deal coin reward is a LADDER × the STAGE (v7.33):
+  `Economy.dealFlat(stage, rating, isBoss)` = `economy.dealPayouts[rating-1]`
+  (boss: `bossPayout`) × `economy.stageMultipliers[stage-1]` (×1 / ×1.5 / ×2),
+  whole coins, half up. Stage = node phase+1; endless reads the LAST
+  multiplier, so stage-3 rates are the rates forever. Ambush pays no flat
+  base — its bounty IS the reward.
 - The piles×smallest PRODUCT is the **SCORE**, never coins. `runScore` folds
   it per clear; `scoreBanked` stamps at the ♠ boss. Item-driven bonuses
   (Payout stickers, pillar payouts, `run.bonusCoins`) pay coins on top.
@@ -621,6 +631,50 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   the blanket-false would bar Pinky Regular, an authorized source. At cap the
   roll folds deterministically to coinBonus.
 
+### Decision quality (v7.33)
+
+- Every recorded call is a `CallRecord` (p, bestP and where, rawCorrect,
+  correct, withOdds); the tally is a `CallTally` (calls, withOdds, expected
+  = Σp, rawCorrect, itemSaves; `luck` = rawCorrect − expected). It lives per
+  deal on `RunState.calls` (snapshot key `calls`), per climb on
+  `CampaignState.callTally` (save key `callTally`), lifetime on
+  `StatsRecord.calls`. "With the odds" = within
+  `review.withOddsTolerance` (items.js, 0.05) of the board's best chance.
+- `run.correctGuesses` is the ENGINE's count (item saves included — tests
+  pin it). Anything the PLAYER reads as "correct" comes from
+  `calls.rawCorrect`: an item save is not the player being right.
+- `engine.callSink` (never the event stream — traces and fixtures must not
+  see it) feeds telemetry (`call`: p, best, with_odds, right, survived)
+  and the flow's barks. `deal_end` is unchanged.
+- The death screen's verdict reads `DealOutcome.fatalCall` — the last
+  recorded call when it was the one that went wrong; nil when the deal
+  died another way (no verdict is invented).
+
+### The review switchboard (v7.33)
+
+- `Tuning.shared` (ios/Data/Tuning.swift) holds every `DesignFlag` — the
+  review's features AND its proposed cuts — plus the Odds Assist default,
+  the Kowboy rate override and the debug price / tier overrides. Every
+  flag defaults ON (the shipped game IS the review); a CUT flag ON = cut.
+  The app persists ONE blob (`ninelives.tuning.v1`, which RESET PROGRESS spares); tests see defaults
+  and must leave them so (`Tuning.shared.resetAll()` in tearDown).
+- **Cuts are data** (`items.js review.cuts.<flag>` = "class:id" keys) and
+  ride `ItemRegistry.grantableBase()` — the same single chokepoint
+  `inactive` uses, so every acquisition pool inherits them and old saves
+  keep firing what they own.
+- **Prices**: `ItemDef.price` is COMPUTED — the editor's override, else
+  `price` (the v7.33 spread ladder), else `priceV1` when the new ladder is
+  switched off. `dataPrice` / `legacyPrice` / `dataTier` are the file's own
+  values. Never read `raw["price"]`.
+- **Anything a flag changes about MAP GENERATION is captured per climb and
+  persisted** (`openingFloor`, `kowboyChanceRun`) — the map regenerates on
+  restore, and a slider moved mid-climb must not move a node. New
+  generation-affecting toggles follow the same rule.
+- **The opening floor**: until a climb is won, stage-1 opening-row deals
+  seat at least `review.openingFloorPiles` (5). `applyOpeningFloor()` runs
+  after EVERY generation (fresh / next stage / restore) and lowers the
+  node's `targetD` with its pile count, so the reward chip stays honest.
+
 ### The save path
 
 - **Fossils ride their own sidecar** (`ninelives.fossils.v1`), written only
@@ -635,6 +689,11 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   transitions/pagehide.
 - `getCardById(id)` and `getRunDeckLive()` return **LIVE objects — never
   mutate them**; mutations go through the mutator methods.
+- **v7.33 persisted keys**: the campaign blob gained `callTally` and
+  `openingFloor` (always written) and `kowboyChance` (ONLY when the climb
+  was rolled under the debug slider); the mid-deal snapshot gained `calls`
+  and `purseAtStart` (only when set). Stats gained `calls` and
+  `deckRecords` (per-deck climbs / won / furthest stage / items bought).
 - **v6.76 persisted keys** (the iOS snapshot key-set parity pins these):
   `shopRolls` (climb-locked shop-rolled item values, R2 — see below) and
   `purgePriceCut` (Purge Coupon's accumulated climb-permanent cut) ride
@@ -752,6 +811,18 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   (`run.peekNextCount` — the peek is a COUNT now; `revealNextActive` is the
   compat proxy), no twin = no fire, killCurse still applies. Scout
   (`revealNext`) un-retired the same batch as the plain 1-card peek.
+- **Odds on the table (v7.33).** `GameEngine.callOdds()` is THE odds read
+  — every playable pile's chance for each legal call off
+  `visibleRankCounts()` (the histogram's census), the Assist's maths with
+  the numbers kept. The rail's percentages, the per-pile tags, the
+  histogram brackets, the coach and the recorded odds all read it, so they
+  cannot disagree. It is empty wherever `assistSuppressed` is true.
+  The Odds Assist is ON from the first climb (`CampaignState.oddsAssistMode`
+  — ALWAYS / ON TAP / OFF; `Tuning.assistDefault` governs until a climb is
+  won, the player's `oddsMode` pref after). The Straight-win lock is GONE.
+  A pile TAP shows the card's one-line info in the REWARD ROW
+  (`DealScene.showRowInfo`) and the rail's chances — the histogram is never
+  covered; the full sticker text is a HOLD away (the help band).
 - **Odds Assist (iOS, v6.78): ALL-BEST + legality.**
   `assistRecommendations()` returns EVERY (pile, call) pair tying the max
   survival probability — no tie-break ladder — and respects guess()'s
@@ -761,8 +832,13 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   edge — stacked piles' glows must not blend).
 - **Composition conditions (R3) read the FULL OWNED deck live** through
   engine hooks injected at deal start: `setCompositionHook`
-  (`campaign.getRunDeckLive`) and `setPurseHook` (`campaign.getCoins`, the
-  Pauper family's live gate — unset = dormant). Bare engine runs fall back to
+  (`campaign.getRunDeckLive`) and the purse provider (`campaign.getCoins`).
+  **PAUPER reads the purse ONCE, as the deal starts (v7.33)** —
+  `run.purseAtStart`, taken at Start Run (lazily at the first read for a
+  provider wired late), carried by the mid-deal snapshot; `purseBelow` is 5
+  (was 10, read live at every landing: the median purse leaving a shop is
+  3, so "broke" was most players most of the time). Flat broke = exactly 0
+  at that same read. Unset provider = dormant, as before. Bare engine runs fall back to
   the deal deck + Infinite purse. Most-copied-rank ties break to the LOWEST
   rank (`mostCommonRank`); an empty full deck is always inert.
 - **Daily Suit re-rolls per deal** from the deal's seeded rng at Start Run
@@ -803,8 +879,14 @@ Same.
 **The draw**: last landing's `freshCurses` dormancy ledger expires → the
 card is drawn → the draw consumes every armed tell/peek/whisper window.
 
+**The odds (v7.33)** are read BEFORE the draw: for the player's own
+higher / lower / same call, `callOdds()` gives the chance of the call made
+and the best on the board. They are recorded with the tallies below
+(`run.calls`, `run.lastCall`, `callSink`) and never touch the rng.
+
 **Correctness**: strict compare per call (colour/suit calls in the Kowboy's
-games) → Wild Aces → Same-Safe tie flips (rank-fed sticker, or the column
+games) → `rawCorrect` is captured here (the call right by the RULE alone —
+a ★ on either side counts; no item has acted yet) → Wild Aces → Same-Safe tie flips (rank-fed sticker, or the column
 pillar) → a Joker on either side is never wrong → the sameTolerance /
 landingSave pillar flips a wrong call correct (a tolerated Same is a FULL
 correct Same). Then tallies and streaks; a WRONG placement resets the

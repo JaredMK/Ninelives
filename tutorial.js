@@ -137,6 +137,174 @@ const NINELIVES_TUTORIAL = {
     "Fan mode spreads a pile so you can see every card in it.",
     "Check the log in the menu to see which items fired recently.",
     "Hold anything (a card, a node, a shop item) and it tells you what it does.",
-    "Cards can only carry up to four stickers.",
+    "Cards can only carry up to three stickers.",
   ],
+
+  /* --------------------------------------------------------------------
+     THE COACH (v7.33) — the first climb IS the tutorial: the deck
+     character talks the player through their first three calls, using the
+     live numbers on the board. One entry per coached call; `idle` shows
+     before a pile is picked, `selected` once one is.
+     TOKENS (replaced live, only here and in `voice`):
+       {card}   the selected pile's top card ("7♥")
+       {lo} {hi} cards left UNDER / OVER that card
+       {call}   that pile's best call ("▼ LOWER")
+       {p}      its chance ("56%")
+       {best}   the safest top card on the whole board ("Q♥")
+       {bestCall} {bestP}   the call on it and its chance
+     Keep each under ~130 characters: the coach panel holds three lines.
+  -------------------------------------------------------------------- */
+  coach: [
+    { idle: "The white bars up top are the cards still to come. Tap a pile and I'll count them with you.",
+      selected: "{lo} bars sit under your {card}, {hi} over it. {call} is {p}. Swipe the card that way, or tap the arrow." },
+    { idle: "You pick the pile too. Right now {best} is the safest card out there: {bestCall} is {bestP}.",
+      selected: "{call} on {card} is {p}. The safest card out there is {best}: {bestCall} is {bestP}." },
+    { idle: "A tie kills the pile unless you called ＝ SAME. Watch for a bar that matches a top card.",
+      selected: "{call} on {card} is {p}. A tie kills unless you called ＝ SAME. Check its bar before you swipe." },
+  ],
+
+  /* --------------------------------------------------------------------
+     TIERS (v7.33) — the line under each tier button on deck select.
+  -------------------------------------------------------------------- */
+  tiers: {
+    regular: "Wild cards join as you climb",
+    legendary: "No Jokers. No safety net.",
+  },
+
+  /* --------------------------------------------------------------------
+     DECKS (v7.33) — each deck's RULE CARD on deck select (`start`, `twist`;
+     the record row is computed) and its VOICE: one-line barks beside the
+     portrait, a few per deal, plus the lines on the end screens.
+     Keep every voice line under ~44 characters (one line at 18pt).
+     Every list needs at least one line; one is picked per bark.
+       select        the bubble on deck select
+       dealStart     a deal opens
+       sure          a 100% call is sitting on the board ({best} allowed)
+       longShot      took the best call under 50% and it landed
+       badCallWon    called against the odds and got away with it
+       badCallLost   called against the odds and lost the pile
+       rightCallLost took the odds and the deck said no
+       streak        four right calls with the odds in a row
+       lastPile      one pile left
+       win           the climb is won
+       loss          game over on a call against the odds
+       lossUnlucky   game over on a sound call
+       lossOther     game over some other way
+  -------------------------------------------------------------------- */
+  decks: {
+    pink: {
+      start: "13 cards, one of each rank",
+      twist: "The plain game. Learn the count here.",
+      voice: {
+        select: ["Home's up there somewhere."],
+        dealStart: ["Count the bars with me.", "Okay. Deep breath."],
+        sure: ["{best} can't miss. Look at the bars."],
+        longShot: ["That was thin. We made it!"],
+        badCallWon: ["Phew. The bars said the other way."],
+        badCallLost: ["The bars said the other way."],
+        rightCallLost: ["Right call. The deck said no.", "That was the smart one. Bad card."],
+        streak: ["You're reading it. Keep going."],
+        lastPile: ["One pile. Slow down and count."],
+        win: ["We're home. We're really home."],
+        loss: ["I flinched too."],
+        lossUnlucky: ["You called it right. Again?"],
+        lossOther: ["That wasn't on you."],
+      },
+    },
+    mamma: {
+      start: "13 hearts, 2 through Ace",
+      twist: "Each stage brings one new suit: ♦, then ♣, then ♠.",
+      voice: {
+        select: ["I'm coming, baby. Deal."],
+        dealStart: ["Eyes on the bars, sugar.", "One pile at a time."],
+        sure: ["{best} is a sure thing. Take it."],
+        longShot: ["Mamma didn't raise no coward."],
+        badCallWon: ["Luck. Don't lean on it."],
+        badCallLost: ["You knew better than that."],
+        rightCallLost: ["Right call. Cards don't owe you."],
+        streak: ["Now you're cooking."],
+        lastPile: ["Last pile. Mind it."],
+        win: ["There's my Pinky."],
+        loss: ["Count first, sugar. Then call."],
+        lossUnlucky: ["Nothing wrong with that call."],
+        lossOther: ["Well. That's cards."],
+      },
+    },
+    blubbery: {
+      start: "13 cards, one of each rank",
+      twist: "Each deal plays 2, 3 or 4 suits. Bosses play them all.",
+      voice: {
+        select: ["The tide picks the suits."],
+        dealStart: ["Calm water. Count slow.", "Mind which suits swim today."],
+        sure: ["{best} runs deep. Certain."],
+        longShot: ["Against the current, and through."],
+        badCallWon: ["A kind tide. This once."],
+        badCallLost: ["You swam against the count."],
+        rightCallLost: ["Good heading. Rough sea."],
+        streak: ["Steady as she goes."],
+        lastPile: ["One pile above water."],
+        win: ["Land. Imagine that."],
+        loss: ["The count was there to read."],
+        lossUnlucky: ["True course. The sea said no."],
+        lossOther: ["Deep water takes what it takes."],
+      },
+    },
+    slyrex: {
+      start: "Six 2s, six Aces, one 8",
+      twist: "Extremes. A 2 only climbs, an Ace only falls.",
+      voice: {
+        select: ["All teeth, no middle."],
+        dealStart: ["Twos and Aces. Easy money.", "Mind the pairs. They bite."],
+        sure: ["{best}. Free meal."],
+        longShot: ["Stole that one."],
+        badCallWon: ["Sloppy. Tasty, but sloppy."],
+        badCallLost: ["You fed the wrong end."],
+        rightCallLost: ["Right bite. Bone in it."],
+        streak: ["Now that's a feeding."],
+        lastPile: ["One pile. Guard the kill."],
+        win: ["Top of the food chain."],
+        loss: ["Greedy call. Bad call."],
+        lossUnlucky: ["Clean call. Rotten card."],
+        lossOther: ["Something bigger got us."],
+      },
+    },
+    garden: {
+      start: "13 cards, every one stickered",
+      twist: "No Pillars. No Bases. Every new card arrives stickered.",
+      voice: {
+        select: ["Do mind the roses."],
+        dealStart: ["Shall we? Count first.", "A tidy bed. Let's keep it so."],
+        sure: ["{best} is quite certain."],
+        longShot: ["Audacious. I approve."],
+        badCallWon: ["Fortunate. Not advisable."],
+        badCallLost: ["The count said otherwise."],
+        rightCallLost: ["Correct, and still frostbitten."],
+        streak: ["Splendid. Do go on."],
+        lastPile: ["One bed left. Tread lightly."],
+        win: ["In full bloom."],
+        loss: ["One reads the bars first."],
+        lossUnlucky: ["Impeccably called. Pity."],
+        lossOther: ["Weeds. One can't help weeds."],
+      },
+    },
+    rocko: {
+      start: "13 cards and a starting loadout",
+      twist: "Stickers don't stick. None, ever.",
+      voice: {
+        select: ["No stickers. Just us."],
+        dealStart: ["Sniff the bars first.", "Alright. Dig in."],
+        sure: ["{best}. Sure as dinner."],
+        longShot: ["Ha! Got it anyway."],
+        badCallWon: ["Lucky dog."],
+        badCallLost: ["Wrong tree."],
+        rightCallLost: ["Good call. Bad bone."],
+        streak: ["Good nose. Keep on."],
+        lastPile: ["One pile. Guard it."],
+        win: ["Good climb. Good dog."],
+        loss: ["Barked up the wrong one."],
+        lossUnlucky: ["Right tree. Empty."],
+        lossOther: ["Didn't see that coming."],
+      },
+    },
+  },
 };

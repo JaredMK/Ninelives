@@ -234,8 +234,16 @@ public struct EconomyConfig: Sendable {
     public let dealPayouts: [Double]
     /// Coins for any cleared boss deal, flat.
     public let bossPayout: Double
+    /// v7.33: the flat ladder × this, by stage (index stage-1; a later stage
+    /// reads the last entry). Empty = no scaling.
+    public let stageMultipliers: [Double]
     public let raw: [String: JSONValue]
     public func num(_ key: String, _ fallback: Double) -> Double { raw[key]?.asNumber ?? fallback }
+    /// The multiplier a deal on `stage` (1-based) pays at.
+    public func stageMultiplier(_ stage: Int) -> Double {
+        guard stage > 0, !stageMultipliers.isEmpty else { return 1 }
+        return stageMultipliers[min(stage, stageMultipliers.count) - 1]
+    }
 }
 
 // MARK: - ItemData
@@ -311,6 +319,9 @@ public struct ItemData: Sendable {
             }
             var seen = Set<String>()
             var defs: [ItemDef] = []
+            // v7.33: the registry class each def carries (Tuning's override key).
+            let klass = ["stickers": "sticker", "pillars": "pillar", "bases": "base",
+                         "samePowers": "samepower", "packs": "pack"][name] ?? name
             for (i, entryValue) in list.enumerated() {
                 guard let entry = entryValue.asObject else {
                     problems.append("[items.js] \(name) '\(name)[\(i)]': entry is not an object")
@@ -333,6 +344,9 @@ public struct ItemData: Sendable {
                 if !(price.asNumber.map { $0 >= 0 } ?? false) {
                     bad("`price` must be a non-negative number (got \(price.jsDescription))")
                 }
+                if let v1 = entry["priceV1"], !v1.isNull, !(v1.asNumber.map { $0 >= 0 } ?? false) {
+                    bad("`priceV1` must be a non-negative number when set (got \(v1.jsDescription))")
+                }
                 if (entry["description"]?.asString ?? "").isEmpty { bad("missing/invalid `description` (string)") }
                 // v7.16: every keyword the markup names must be in the vocabulary.
                 for kid in Keywords.ids(in: entry["description"]?.asString ?? "") where Keywords.entry(kid) == nil {
@@ -345,7 +359,7 @@ public struct ItemData: Sendable {
                 if let u = entry["unlock"], !u.isNull {
                     guard let uo = u.asObject else {
                         bad("`unlock` must be an object { type, stat, count }")
-                        defs.append(ItemDef(raw: entry)); continue
+                        defs.append(ItemDef(raw: entry, klass: klass)); continue
                     }
                     let t = uo["type"] ?? .null
                     if t.asString != "milestone" && t.asString != "behavior" {
@@ -363,7 +377,7 @@ public struct ItemData: Sendable {
                 if let s = entry["suits"], !s.isNull {
                     guard let arr = s.asArray, !arr.isEmpty else {
                         bad("`suits` must be a non-empty array of suit symbols when set")
-                        defs.append(ItemDef(raw: entry)); continue
+                        defs.append(ItemDef(raw: entry, klass: klass)); continue
                     }
                     for sym in arr where !suitSymbols.contains(sym.asString ?? "") {
                         bad("`suits` entry \(sym.jsDescription) is not one of \(suitSymbols.joined(separator: " "))")
@@ -372,7 +386,7 @@ public struct ItemData: Sendable {
                 for f in required where (entry[f]?.asString ?? "").isEmpty {
                     bad("missing/invalid `\(f)` (string)")
                 }
-                defs.append(ItemDef(raw: entry))
+                defs.append(ItemDef(raw: entry, klass: klass))
             }
             return defs
         }
@@ -690,7 +704,7 @@ public struct ItemData: Sendable {
         }
 
         // ── economy ──────────────────────────────────────────────────────────
-        var economy = EconomyConfig(dealPayouts: [], bossPayout: 0, raw: [:])
+        var economy = EconomyConfig(dealPayouts: [], bossPayout: 0, stageMultipliers: [], raw: [:])
         if let eco = root["economy"]?.asObject {
             let ladder = eco["dealPayouts"]?.asArray?.compactMap(\.asNumber) ?? []
             if ladder.count != 3 || ladder.contains(where: { !($0 > 0) }) {
@@ -699,13 +713,46 @@ public struct ItemData: Sendable {
             if !((eco["bossPayout"]?.asNumber ?? 0) > 0) {
                 problems.append("[items.js] economy.bossPayout: must be a positive finite number")
             }
+            let mults = eco["stageMultipliers"]?.asArray?.compactMap(\.asNumber) ?? []
+            if mults.contains(where: { !($0 > 0) }) {
+                problems.append("[items.js] economy.stageMultipliers: every entry must be a positive number")
+            }
             economy = EconomyConfig(dealPayouts: ladder,
-                                    bossPayout: eco["bossPayout"]?.asNumber ?? 0, raw: eco)
+                                    bossPayout: eco["bossPayout"]?.asNumber ?? 0,
+                                    stageMultipliers: mults, raw: eco)
         } else {
             problems.append("[items.js] economy: missing config object")
         }
 
+        // ── review (v7.33): the cut table the switchboard governs ────────────
+        // `review.cuts.<flag>` lists "class:id" keys; every one must name a
+        // registered item, and every key must be a DesignFlag cut.
+        var reviewCuts: [DesignFlag: Set<String>] = [:]
+        let review = root["review"]?.asObject ?? [:]
+        let registries: [String: [ItemDef]] = ["sticker": stickers, "pillar": pillars, "base": bases,
+                                               "samepower": samePowers, "pack": packs]
+        for (flagName, list) in review["cuts"]?.asObject ?? [:] {
+            guard let flag = DesignFlag(rawValue: flagName), flag.isCut else {
+                problems.append("[items.js] review.cuts: `\(flagName)` is not a cut flag")
+                continue
+            }
+            var keys = Set<String>()
+            for k in list.asArray?.compactMap(\.asString) ?? [] {
+                let parts = k.split(separator: ":").map(String.init)
+                if parts.count == 2, registries[parts[0]]?.contains(where: { $0.id == parts[1] }) == true {
+                    keys.insert(k)
+                } else {
+                    problems.append("[items.js] review.cuts.\(flagName): `\(k)` is not a registered class:id")
+                }
+            }
+            reviewCuts[flag] = keys
+        }
+        let floorPiles = Int(review["openingFloorPiles"]?.asNumber ?? 5)
+        if floorPiles < 1 { problems.append("[items.js] review.openingFloorPiles: must be 1 or more") }
+
         if !problems.isEmpty { throw DataValidationError(file: "items.js", problems: problems) }
+        Tuning.shared.installCuts(reviewCuts, openingFloorPiles: floorPiles,
+                                  withOddsTolerance: review["withOddsTolerance"]?.asNumber ?? 0.05)
         // ── decks (v7.26) ────────────────────────────────────────────────────
         let decks = DecksConfig(raw: root["decks"]?.asObject ?? [:])
         for (id, cfg) in decks.raw {

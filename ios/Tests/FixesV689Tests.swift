@@ -92,13 +92,18 @@ final class FixesV689Tests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent()
         let src = try String(contentsOf: root.appendingPathComponent("UI/MenuScreens.swift"),
                              encoding: .utf8)
-        for needle in ["stickers.filter { !$0.cursed && !$0.inactive }",
-                       "pillars.filter { !$0.inactive }",
-                       "bases.filter { !$0.inactive }",
-                       "samePowers.filter { !$0.inactive }",
-                       "packs.filter { !$0.inactive }"] {
+        // v7.33: ONE shared predicate (`shown`) carries the inactive filter —
+        // hidden while the review's Collection cut is on (the shipped state),
+        // back as greyed RETIRED tiles when it is switched off — and every
+        // group runs through it.
+        XCTAssertTrue(src.contains("(!d.inactive || !hideRetired) && !Tuning.shared.isCut(klass: d.klass, id: d.id)"),
+                      "Collection groups() lost the inactive filter")
+        XCTAssertTrue(src.contains("let hideRetired = Tuning.shared.isOn(.cutRetiredInCollection)"))
+        for needle in ["stickers.filter { !$0.cursed && shown($0) }",
+                       "pillars.filter(shown)", "bases.filter(shown)",
+                       "samePowers.filter(shown)", "packs.filter(shown)"] {
             XCTAssertTrue(src.contains(needle),
-                          "Collection groups() lost the inactive filter: \(needle)")
+                          "Collection groups() lost the shared filter: \(needle)")
         }
     }
 }

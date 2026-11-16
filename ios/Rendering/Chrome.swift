@@ -32,6 +32,11 @@ public final class PixelButton: SKNode {
     /// on the shared plain face. Nil = the role's text colour, as ever.
     /// Ignored while disabled (a greyed-out slab reads disabled, not suited).
     public var titleColorOverride: UIColor? { didSet { if titleColorOverride !== oldValue { redraw() } } }
+    /// v7.33 ODDS ON THE RAIL: a second line under the title (the call's
+    /// chance, "56%"). nil = the title sits centred, as before.
+    public var subtitle: String? { didSet { if subtitle != oldValue { redraw() } } }
+    public var subtitleColor: UIColor? { didSet { if subtitleColor !== oldValue, subtitle != nil { redraw() } } }
+    private var subLabel: SKSpriteNode?
 
     public init(id: String, title: String, size: CGSize, role: Role = .plain, fontSize: CGFloat = 20) {
         self.id = id; self.title = title; self.boxSize = size; self.role = role; self.fontSize = fontSize
@@ -91,15 +96,29 @@ public final class PixelButton: SKNode {
             fs = max(14, fs - 2)
             l = PixelTexture.label(title, size: fs, color: text, glow: glow)
         }
-        l.position = CGPoint(x: boxSize.width / 2, y: -boxSize.height / 2)
         l.zPosition = 1
         addChild(l)
         label = l
 
+        // v7.33: the subtitle (a call's chance) — the title lifts to make room.
+        subLabel?.removeFromParent(); subLabel = nil
+        var titleY = -boxSize.height / 2
+        var subY: CGFloat = 0
+        if let subtitle {
+            let sl = PixelTexture.label(subtitle, size: 18,
+                                        color: isEnabled ? (subtitleColor ?? text) : CRT.disabledText)
+            sl.zPosition = 1
+            addChild(sl)
+            subLabel = sl
+            titleY = -boxSize.height / 2 + 13
+            subY = -boxSize.height / 2 - 15
+        }
+
         // Pressed sinks the whole button one pixel step (the shadow already halved).
         let sink: CGFloat = isPressed && isEnabled ? CRT.pressSink : 0
         bg.position = CGPoint(x: sink, y: -sink)
-        label?.position = CGPoint(x: boxSize.width / 2 + sink, y: -boxSize.height / 2 - sink)
+        label?.position = CGPoint(x: boxSize.width / 2 + sink, y: titleY - sink)
+        subLabel?.position = CGPoint(x: boxSize.width / 2 + sink, y: subY - sink)
     }
 
     /// Hit box in this node's parent space.

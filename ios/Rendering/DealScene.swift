@@ -729,6 +729,144 @@ public final class DealScene: SKScene {
         }
     }
 
+    // MARK: - v7.33 ODDS ON THE TABLE
+
+    /// Each pile's best call and its chance ("▼56%"), keyed by pile; `best`
+    /// marks the board-best ones. Piles missing from the map clear.
+    public func syncOddsTags(_ tags: [Int: (text: String, best: Bool)]) {
+        for (i, p) in piles.enumerated() {
+            if let t = tags[i] { p.syncOddsTag(t.text, best: t.best) } else { p.syncOddsTag(nil, best: false) }
+        }
+    }
+
+    /// The SELECTED pile's three chances, printed on the rail slabs under
+    /// their glyphs — the pile's best call in phosphor. nil clears (no pile
+    /// selected, or a mode whose rail is not ▲ ＝ ▼).
+    public func syncRailOdds(_ odds: GameEngine.PileOdds?) {
+        guard let higherButton, let sameButton, let lowerButton else { return }
+        let plain = !suitCall && !colorCall && tableMode == .none
+        guard let odds, plain else {
+            [higherButton, sameButton, lowerButton].forEach { $0.subtitle = nil }
+            return
+        }
+        let best = odds.best?.p ?? -1
+        func set(_ b: PixelButton, _ p: Double?) {
+            guard let p else { b.subtitle = nil; return }
+            b.subtitle = "\(Int((p * 100).rounded()))%"
+            b.subtitleColor = p >= best - 1e-9 && p > 0 ? CRT.phosphor : (p <= 0 ? CRT.muted : nil)
+        }
+        set(higherButton, odds.higher)
+        set(sameButton, sameHidden ? nil : odds.same)
+        set(lowerButton, odds.lower)
+    }
+
+    /// The selected pile's rank marked on the histogram (see DeckPanel).
+    public func syncHistogramSelection(_ value: Int?) { deckPanel.syncSelection(value) }
+
+    /// THE REWARD ROW's overlay (v7.33): the selected card's one-line info
+    /// and the deck character's barks ride the reward line's own row — the
+    /// histogram above it is never covered. A bark outranks the card line
+    /// for its couple of seconds, then the card line (if any) returns.
+    private let rowOverlay = SKNode()
+    private var rowInfo: NSAttributedString?
+    private var rowBark: String?
+
+    public func showRowInfo(_ rich: NSAttributedString?) {
+        rowInfo = rich
+        redrawRowOverlay()
+    }
+    /// One bark, beside the portrait: fades by itself, never blocks input.
+    public func showBark(_ text: String, seconds: TimeInterval = 2.4) {
+        rowBark = text
+        redrawRowOverlay()
+        rowOverlay.removeAction(forKey: "bark")
+        rowOverlay.run(.sequence([.wait(forDuration: seconds), .run { [weak self] in
+            self?.rowBark = nil
+            self?.redrawRowOverlay()
+        }]), withKey: "bark")
+    }
+    public var barkShowing: Bool { rowBark != nil }
+
+    // THE COACH (v7.33): the first climb's three coached calls. The panel
+    // takes the reward row and grows DOWN over the Pillar row (empty on a
+    // first climb) — the histogram above and the piles below stay clear.
+    private let coachPanel = SKNode()
+    private var coachText: String?
+    public var coachShowing: Bool { coachText != nil }
+
+    public func showCoach(_ text: String?) {
+        guard text != coachText else { return }
+        coachText = text
+        coachPanel.removeAllChildren()
+        if coachPanel.parent == nil { coachPanel.zPosition = Layer.chrome + 2; addChild(coachPanel) }
+        redrawRowOverlay()
+        guard let text else { return }
+        let x0 = railX + (fanButton?.frameSize.width ?? 52) + 10
+        let w = size.width - 8 - x0
+        let tex = PixelTexture.attributedText(CRTKit.attributed(text, size: 18, color: CRT.cardFace),
+                                              maxWidth: w - 16)
+        let h = max(60, tex.size().height + 14)
+        let bg = PixelTexture.panelNode(size: CGSize(width: w, height: h), face: CRT.feltDeep,
+                                        border: CRT.phosphor, shadowOffset: 3)
+        bg.position = CGPoint(x: x0, y: rewardLine.position.y + 13)
+        coachPanel.addChild(bg)
+        let label = SKSpriteNode(texture: tex)
+        label.size = tex.size()
+        label.anchorPoint = CGPoint(x: 0, y: 1)
+        label.position = CGPoint(x: x0 + 8, y: rewardLine.position.y + 13 - 7)
+        label.zPosition = 1
+        coachPanel.addChild(label)
+        // A pointer up at the deck character, so the words have a speaker.
+        let tip = PixelTexture.label("▲", size: 14, color: CRT.phosphor, glow: false)
+        tip.position = CGPoint(x: deckPanel.position.x + deckPanel.characterCenter.x,
+                               y: rewardLine.position.y + 13 + 6)
+        tip.zPosition = 1
+        coachPanel.addChild(tip)
+    }
+
+    private func redrawRowOverlay() {
+        rowOverlay.removeAllChildren()
+        if rowOverlay.parent == nil { rowOverlay.zPosition = Layer.chrome + 1; addChild(rowOverlay) }
+        // The coach owns the row while it is up.
+        if coachShowing { rewardLine.alpha = 0; return }
+        let showing = rowBark != nil || rowInfo != nil
+        rewardLine.alpha = showing ? 0 : 1
+        guard showing, !isZen || rowBark != nil else { rewardLine.alpha = 1; return }
+        let w = size.width - 16, h: CGFloat = 26
+        let isBark = rowBark != nil
+        let bg = PixelTexture.panelNode(size: CGSize(width: w, height: h), face: CRT.feltDeep,
+                                        border: isBark ? CRT.cardFace : CRT.phosphor, shadowOffset: 0)
+        // The reward line is centred on its own y; the strip sits on the same row.
+        let rowY = isZen ? deckPanel.position.y - DealScene.deckBandH - 6 - 10 : rewardLine.position.y
+        bg.position = CGPoint(x: 8, y: rowY + h / 2)
+        rowOverlay.addChild(bg)
+        let rich = isBark
+            ? CRTKit.attributed(rowBark ?? "", size: 18, color: CRT.cardFace)
+            : (rowInfo ?? NSAttributedString())
+        let tex = PixelTexture.attributedText(rich, maxWidth: w - 12)
+        let label = SKSpriteNode(texture: tex)
+        label.size = tex.size()
+        // One row only: a line too long for the strip is cropped by height,
+        // never wrapped over the board.
+        label.anchorPoint = isBark ? CGPoint(x: 1, y: 0.5) : CGPoint(x: 0, y: 0.5)
+        label.position = CGPoint(x: isBark ? 8 + w - 8 : 16, y: rowY)
+        label.zPosition = 1
+        if label.size.height > h {
+            let crop = SKCropNode()
+            let mask = SKSpriteNode(color: .white, size: CGSize(width: w, height: h - 4))
+            mask.anchorPoint = CGPoint(x: 0, y: 0.5)
+            mask.position = CGPoint(x: 8, y: rowY)
+            crop.maskNode = mask
+            crop.zPosition = 1
+            label.anchorPoint = CGPoint(x: label.anchorPoint.x, y: 1)
+            label.position.y = rowY + (h - 4) / 2
+            crop.addChild(label)
+            rowOverlay.addChild(crop)
+        } else {
+            rowOverlay.addChild(label)
+        }
+    }
+
     /// The pile whose STICKER-BADGE corner contains the point — tap-for-help
     /// (v6.52). nil when nothing badge-like sits there.
     public func stickerBadgePile(at scenePoint: CGPoint) -> Int? {

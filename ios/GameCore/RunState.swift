@@ -56,6 +56,78 @@ public struct LogEntry: Sendable, Equatable {
     public var lines: [String]
 }
 
+/// v7.33 DECISION QUALITY — one call's odds, as the player could have known
+/// them: read off the same census the histogram draws, BEFORE the draw.
+public struct CallRecord: Equatable, Sendable {
+    public var pile: Int
+    public var call: Guess
+    /// The top card called on, and the card that came ("7♥").
+    public var top: String
+    public var drawn: String
+    /// The chance of the call made.
+    public var p: Double
+    /// The best chance any legal call on the board offered, and where.
+    public var bestP: Double
+    public var bestPile: Int
+    public var bestCall: Guess
+    public var bestTop: String
+    /// The call itself was right — the rule alone, no item's help (a ★ on
+    /// either side counts: that is the rule, not an item).
+    public var rawCorrect: Bool
+    /// The call as the engine resolved it, item saves included.
+    public var correct: Bool
+    /// Was this the call the odds favoured (within `Tuning`'s tolerance)?
+    public var withOdds: Bool
+
+    public init(pile: Int, call: Guess, top: String, drawn: String, p: Double, bestP: Double,
+                bestPile: Int, bestCall: Guess, bestTop: String, rawCorrect: Bool, correct: Bool,
+                withOdds: Bool) {
+        self.pile = pile; self.call = call; self.top = top; self.drawn = drawn
+        self.p = p; self.bestP = bestP; self.bestPile = bestPile; self.bestCall = bestCall
+        self.bestTop = bestTop; self.rawCorrect = rawCorrect; self.correct = correct
+        self.withOdds = withOdds
+    }
+}
+
+/// v7.33: the running decision tally — per deal on `RunState`, per climb on
+/// `CampaignState`, lifetime on `StatsRecord`.
+public struct CallTally: Equatable, Sendable {
+    /// Calls whose odds were recorded (every higher / lower / same call the
+    /// player makes on an ordinary deal).
+    public var calls = 0
+    /// …of which the player took the best odds on the board.
+    public var withOdds = 0
+    /// Σ chance of each call made — the calls a player "should" have won.
+    public var expected = 0.0
+    /// Calls right by the rule alone.
+    public var rawCorrect = 0
+    /// Calls an item turned from wrong to right (Wild Aces, Same-Safe, the
+    /// tolerance family) — the gap between `rawCorrect` and the engine's
+    /// `correctGuesses`.
+    public var itemSaves = 0
+
+    public init() {}
+    /// Calls won minus calls expected: above 0 ran hot, below ran cold.
+    public var luck: Double { Double(rawCorrect) - expected }
+    public static func + (a: CallTally, b: CallTally) -> CallTally {
+        var o = a
+        o.calls += b.calls; o.withOdds += b.withOdds; o.expected += b.expected
+        o.rawCorrect += b.rawCorrect; o.itemSaves += b.itemSaves
+        return o
+    }
+    public var json: JSONValue {
+        .object(["n": .number(Double(calls)), "with": .number(Double(withOdds)),
+                 "exp": .number(expected), "raw": .number(Double(rawCorrect)),
+                 "saves": .number(Double(itemSaves))])
+    }
+    public init(json: JSONValue?) {
+        guard let o = json?.asObject else { return }
+        calls = Int(o["n"]?.asNumber ?? 0); withOdds = Int(o["with"]?.asNumber ?? 0)
+        expected = o["exp"]?.asNumber ?? 0; rawCorrect = Int(o["raw"]?.asNumber ?? 0)
+        itemSaves = Int(o["saves"]?.asNumber ?? 0)
+    }
+}
+
 /// The formal run-state wrapper: phase, the run's seed, and summary stats.
 public final class RunState {
     /// "start" | "active" | "ended"
@@ -65,6 +137,13 @@ public final class RunState {
     public var result: String?
     public var correctGuesses = 0
     public var totalGuesses = 0
+    /// v7.33: this deal's decision tally and its most recent call (the
+    /// death screen's verdict reads `lastCall`; only the tally snapshots).
+    public var calls = CallTally()
+    public var lastCall: CallRecord?
+    /// v7.33 PAUPER: the purse as the deal STARTED — the family's gate reads
+    /// this snapshot, never the live purse (nil = unwired, never broke).
+    public var purseAtStart: Int?
     /// Draws made by the initial deal, so "cards drawn during play" excludes them.
     public var dealDraws = 0
     public var cardsDrawn = 0

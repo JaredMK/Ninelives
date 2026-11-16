@@ -94,6 +94,10 @@ final class V721BatchTests: XCTestCase {
     /// result one of his five games, and the equal weights split evenly.
     /// v7.25: BLACKJACK has no bet any more — no purse gate, ever.
     func testHisGameRollsSeededAndWeighted() {
+        // v7.33: Blackjack is CUT by default (the review switchboard); this
+        // test pins his full five-game pool, so it switches the cut off.
+        Tuning.shared.set(.cutBlackjack, false)
+        defer { Tuning.shared.resetAll() }
         let a = campaign(seed: 4242), b = campaign(seed: 4242)
         var counts: [String: Int] = [:]
         let n = 1500

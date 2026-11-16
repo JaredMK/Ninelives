@@ -266,7 +266,13 @@ public final class StoreViewController: UIViewController {
                                price: price,
                                affordable: campaign.getCoins() >= price,
                                tier: tierOf(s),
-                               locked: locked)
+                               locked: locked,
+                               // v7.33: the tile reads — what it is, what it
+                               // does (registry copy), and how it fits THIS deck.
+                               klass: klassLabel(s),
+                               desc: tileDescription(s),
+                               fit: Tuning.shared.isOn(.storeFitLines) && !campaign.isGiftShelf
+                                   ? campaign.storeFit(for: s) : nil)
                 tile.onTap = { [weak self] in self?.openDetail(slot: i) }
                 // No hold-for-help on shelf items (v6.53 batch 3): the tap
                 // already opens the detail sheet with the same registry copy —
@@ -308,6 +314,38 @@ public final class StoreViewController: UIViewController {
         renderLoadout()
         view.setNeedsLayout()
         PersistenceHolder.shared?.checkpoint(campaign)
+    }
+
+    /// v7.33: the class word in a tile's top band.
+    private func klassLabel(_ s: StoreSlot) -> String {
+        switch s.kind {
+        case "samepower": return "SAME-POWER"
+        case "removal", "service": return "SERVICE"
+        default: return s.kind.uppercased()
+        }
+    }
+
+    /// v7.33: the registry description a tile prints (keyword markup), with
+    /// a shop-rolled {rank} / {suit} resolved off the slot — never retyped.
+    private func tileDescription(_ s: StoreSlot) -> String? {
+        let data = GameData.shared
+        switch s.kind {
+        case "removal": return data.items.store.removal.description
+        case "service": return data.items.store.service(s.id)?.description
+        case "card": return data.items.store.card.description
+        default: break
+        }
+        if s.mystery { return data.items.store.mysterySamePower.description }
+        let def = s.kind == "pillar" ? data.pillarTypes.get(s.id)
+            : s.kind == "base" ? data.baseTypes.get(s.id)
+            : s.kind == "pack" ? data.packTypes.get(s.id)
+            : s.kind == "samepower" ? data.samePowerTypes.get(s.id)
+            : data.stickerTypes.get(s.id)
+        guard let def else { return nil }
+        var out = campaign.itemDescriptionMarkup(def)
+        if let r = s.rollRank { out = out.replacingOccurrences(of: "{rank}", with: CampaignState.rankName(r)) }
+        if let suit = s.rollSuit { out = out.replacingOccurrences(of: "{suit}", with: suit) }
+        return out
     }
 
     private func tierOf(_ s: StoreSlot) -> String {
@@ -1162,6 +1200,12 @@ final class StoreTileView: UIControl {
     private let priceLabel = UILabel()
     private let panel = PixelPanelView(face: CRT.feltMid, border: CRT.ink, shadowOffsetPx: 4)
     private let tierStrip = UIView()
+    // v7.33: the reading tile — class + tier band, registry text, fit line.
+    private let klassLabelView = UILabel()
+    private let tierLabelView = UILabel()
+    private let descLabel = UILabel()
+    private let fitLabel = UILabel()
+    private var reads = false
     /// Web `.ti-obj` per-kind height caps (the object never fills the tile).
     private var artCap: CGFloat = 90
     var onTap: (() -> Void)?
@@ -1190,6 +1234,18 @@ final class StoreTileView: UIControl {
         captionLabel.isUserInteractionEnabled = false
         captionLabel.isHidden = true
         addSubview(captionLabel)
+        for l in [klassLabelView, tierLabelView, descLabel, fitLabel] {
+            l.isUserInteractionEnabled = false
+            l.isHidden = true
+            addSubview(l)
+        }
+        tierLabelView.textAlignment = .right
+        descLabel.textAlignment = .center
+        descLabel.numberOfLines = 4
+        descLabel.lineBreakMode = .byTruncatingTail
+        fitLabel.textAlignment = .center
+        fitLabel.backgroundColor = CRT.feltDeep
+        fitLabel.lineBreakMode = .byTruncatingTail
         priceLabel.textAlignment = .center
         priceLabel.backgroundColor = CRT.ink
         priceLabel.layer.borderWidth = 1
@@ -1218,8 +1274,40 @@ final class StoreTileView: UIControl {
 
     func configure(art image: UIImage, kind: String, caption: String?,
                    restriction: UIImage? = nil, price: Int,
-                   affordable: Bool, tier: String, locked: Bool) {
+                   affordable: Bool, tier: String, locked: Bool,
+                   klass: String? = nil, desc: String? = nil, fit: StoreFit? = nil) {
         isHidden = false
+        reads = klass != nil
+        klassLabelView.isHidden = !reads
+        tierLabelView.isHidden = !reads
+        if let klass {
+            klassLabelView.attributedText = CRTKit.attributed(klass, size: 14, color: CRT.ink)
+            tierLabelView.attributedText = CRTKit.attributed(
+                tier == "rare" ? "RARE" : (tier == "uncommon" ? "UNC" : ""), size: 14, color: CRT.ink)
+        }
+        if let desc, !desc.isEmpty {
+            descLabel.attributedText = KeywordText.attributed(desc, size: 14,
+                                                              color: CRT.cardFace.withAlphaComponent(0.88))
+            descLabel.textAlignment = .center
+            descLabel.isHidden = false
+        } else {
+            descLabel.attributedText = nil
+            descLabel.isHidden = true
+        }
+        if let fit {
+            let color: UIColor
+            switch fit.tone {
+            case .good: color = CRT.phosphor
+            case .inert: color = CRT.suitRed.blended(with: CRT.cardFace, amount: 0.25)
+            case .neutral: color = CRT.cardFace
+            }
+            fitLabel.attributedText = CRTKit.attributed(fit.text, size: 14, color: color)
+            fitLabel.textAlignment = .center
+            fitLabel.isHidden = false
+        } else {
+            fitLabel.attributedText = nil
+            fitLabel.isHidden = true
+        }
         art.image = image
         restrictionIcon.image = restriction
         restrictionIcon.isHidden = restriction == nil
@@ -1260,14 +1348,31 @@ final class StoreTileView: UIControl {
         case "uncommon": rarityHue = CRT.cardFace.withAlphaComponent(0.75)
         default:         rarityHue = CRT.ink
         }
-        if affordable && !locked {
+        if reads {
+            // v7.33: THE BORDER IS THE TIER (common cream · uncommon gold ·
+            // rare phosphor — the detail sheet's own ramp), and the band
+            // across the top says it in a word. Affordability moved to the
+            // price chip and the dim: a green border on everything you can
+            // afford hid the one thing the border could usefully say.
+            let hue: UIColor
+            switch tier {
+            case "rare":     hue = CRT.phosphor
+            case "uncommon": hue = CRT.gold
+            default:         hue = CRT.cardFace.withAlphaComponent(0.7)
+            }
+            panel.border = hue
+            panel.face = CRT.feltMid
+            tierStrip.backgroundColor = hue
+            tierStrip.isHidden = false
+        } else if affordable && !locked {
             panel.border = CRT.phosphor
             panel.face = CRT.feltMid.blended(with: CRT.phosphor, amount: 0.26)
+            tierStrip.isHidden = true
         } else {
             panel.border = rarityHue
             panel.face = CRT.feltMid
+            tierStrip.isHidden = true
         }
-        tierStrip.isHidden = true
         isHidden = false
         // A zero price is a GIFT (Freebie / the joker's comp) — say FREE in
         // gold instead of quoting "◉ 0".
@@ -1295,6 +1400,8 @@ final class StoreTileView: UIControl {
         captionLabel.attributedText = CRTKit.attributed("SOLD", size: 16, color: CRT.disabledText)
         captionLabel.isHidden = false
         tierStrip.isHidden = true
+        reads = false
+        [klassLabelView, tierLabelView, descLabel, fitLabel].forEach { $0.isHidden = true }
         panel.border = CRT.ink
         panel.face = CRT.feltMid
         priceLabel.isHidden = true
@@ -1307,6 +1414,7 @@ final class StoreTileView: UIControl {
         super.layoutSubviews()
         panel.frame = bounds
         tierStrip.frame = CGRect(x: CRT.px, y: CRT.px, width: bounds.width - CRT.px * 2, height: 4)
+        if reads { layoutReading(); return }
         // The web tile is a centred flex column: object (capped), optional name
         // caption, price chip — the STACK centres as a group inside the plaque.
         let capH: CGFloat = captionLabel.isHidden ? 0 : 17
@@ -1337,6 +1445,46 @@ final class StoreTileView: UIControl {
                                            y: chipTop - 2 - img.size.height,
                                            width: img.size.width, height: img.size.height)
         }
+    }
+}
+
+extension StoreTileView {
+    /// v7.33 THE READING TILE: band (class · tier) → art → name → registry
+    /// text → fit line → price. A FIXED stack inside the tile's own bounds:
+    /// the text block takes whatever height is left (four lines at most) and
+    /// truncates rather than ever pushing past the plaque.
+    fileprivate func layoutReading() {
+        let w = bounds.width, h = bounds.height
+        let bandH: CGFloat = 18
+        tierStrip.frame = CGRect(x: CRT.px, y: CRT.px, width: w - CRT.px * 2, height: bandH)
+        klassLabelView.frame = CGRect(x: 6, y: CRT.px, width: w - 12, height: bandH)
+        tierLabelView.frame = CGRect(x: 6, y: CRT.px, width: w - 12, height: bandH)
+        let priceH: CGFloat = 20, fitH: CGFloat = fitLabel.isHidden ? 0 : 17
+        let nameH: CGFloat = captionLabel.isHidden ? 0 : 16
+        let bottom = h - 5
+        let pw: CGFloat = 72
+        priceLabel.frame = CGRect(x: (w - pw) / 2, y: bottom - priceH, width: pw, height: priceH)
+        var floorY = bottom - priceH - 3
+        if fitH > 0 {
+            fitLabel.frame = CGRect(x: 4, y: floorY - fitH, width: w - 8, height: fitH)
+            floorY -= fitH + 2
+        }
+        // What is left between the band and the fit line: art, name, text.
+        let top = CRT.px + bandH + 3
+        let room = floorY - top
+        let wantText: CGFloat = descLabel.isHidden ? 0
+            : min(60, ceil(descLabel.sizeThatFits(CGSize(width: w - 10, height: 200)).height))
+        let artH = max(26, min(artCap, 52, room - nameH - wantText - 4))
+        art.frame = CGRect(x: 6, y: top, width: w - 12, height: artH)
+        var y = top + artH + 1
+        if nameH > 0 {
+            captionLabel.frame = CGRect(x: 2, y: y, width: w - 4, height: nameH)
+            y += nameH + 1
+        }
+        descLabel.frame = CGRect(x: 5, y: y, width: w - 10, height: max(0, min(wantText, floorY - y - 1)))
+        // The suit-restriction row has no room above the art on a reading
+        // tile — the fit line carries the suit ("FITS 4 ♠ CARDS").
+        restrictionIcon.isHidden = true
     }
 }
 

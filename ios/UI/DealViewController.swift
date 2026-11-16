@@ -785,7 +785,13 @@ public final class DealViewController: UIViewController {
             // pile is selected; deselecting clears the panel instead.
             // v7.01: ZEN suppresses it — no stickers, no items, nothing the
             // card panel could say; the histogram stays put.
-            if scene.currentSelection == pile, !scene.isZen,
+            // v7.33 ODDS ON THE TABLE: the tap's card line rides the reward
+            // row (DealController.syncOddsDisplay) and the histogram stays
+            // in view; the full sticker text is still a HOLD away. With the
+            // switch off, the pre-v7.33 help band returns.
+            if controller.oddsRowActive {
+                scene.hideHelp()
+            } else if scene.currentSelection == pile, !scene.isZen,
                let (title, rich) = controller.richHelp(forPile: pile) {
                 scene.showHelp(title: title, rich: rich)
             } else {

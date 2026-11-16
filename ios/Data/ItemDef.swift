@@ -24,8 +24,24 @@ public struct ItemDef: Equatable, Sendable {
     public let effect: String?
     /// The sticker behavior key GameEngine reads off a card.
     public let behavior: String?
-    public let tier: String
-    public let price: Double
+    /// The registry this entry sits in — "sticker" | "pillar" | "base" |
+    /// "samepower" | "pack" ("" for a def built outside a registry). It keys
+    /// the runtime price / tier overrides (ids repeat across classes).
+    public let klass: String
+    /// The rarity tier as the data file wrote it.
+    public let dataTier: String
+    /// The price as the data file wrote it (the v7.33 spread ladder).
+    public let dataPrice: Double
+    /// The pre-v7.33 price (items.js `priceV1`) — what the debug
+    /// "new price ladder" toggle falls back to. nil = never repriced.
+    public let legacyPrice: Double?
+    /// The tier the store rolls by: the debug editor's override, else the data's.
+    public var tier: String { Tuning.shared.tier(klass: klass, id: id, data: dataTier) }
+    /// The price the store charges before deck / mystery modifiers: the debug
+    /// editor's override, else the ladder the switchboard selects.
+    public var price: Double {
+        Tuning.shared.price(klass: klass, id: id, data: dataPrice, legacy: legacyPrice)
+    }
     /// The description as PLAIN prose — every `[[keyword]]` rendered by its
     /// display text. What a plain-text surface shows (the feed, telemetry,
     /// tests); the UI renders `descriptionMarkup` instead (v7.16).
@@ -95,16 +111,18 @@ public struct ItemDef: Equatable, Sendable {
     /// pick the fallback explicitly.
     public var value: Double { raw["value"]?.asNumber ?? 0 }
 
-    public init(raw: [String: JSONValue]) {
+    public init(raw: [String: JSONValue], klass: String = "") {
         self.raw = raw
+        self.klass = klass
         self.id = raw["id"]?.asString ?? ""
         self.label = raw["label"]?.asString ?? ""
         self.icon = raw["icon"]?.asString
         self.kind = raw["kind"]?.asString
         self.effect = raw["effect"]?.asString
         self.behavior = raw["behavior"]?.asString
-        self.tier = raw["tier"]?.asString ?? ""
-        self.price = raw["price"]?.asNumber ?? 0
+        self.dataTier = raw["tier"]?.asString ?? ""
+        self.dataPrice = raw["price"]?.asNumber ?? 0
+        self.legacyPrice = raw["priceV1"]?.asNumber
         self.descriptionMarkup = raw["description"]?.asString ?? ""
         self.description = Keywords.plain(self.descriptionMarkup)
         self.weight = raw["weight"]?.asNumber
@@ -160,7 +178,11 @@ public struct ItemRegistry: Sendable {
     /// them and the apply path accepts them (the mystery cursedSticker event
     /// applies one directly). Item-unlock gating is layered on by the caller,
     /// which reads the LIVE unlock record — see `CampaignEnvironment.grantable`.
-    public func grantableBase() -> [ItemDef] { ordered.filter { !$0.cursed && !$0.inactive } }
+    /// v7.33: an item a review CUT removes (Tuning) leaves the pools the same
+    /// way — still registered, still firing where already owned.
+    public func grantableBase() -> [ItemDef] {
+        ordered.filter { !$0.cursed && !$0.inactive && !Tuning.shared.isCut(klass: $0.klass, id: $0.id) }
+    }
 
     /// THE shared curse pool for one inflicting pathway — every cursed
     /// sticker whose `curseExclude` doesn't name it, with its hand-tuned

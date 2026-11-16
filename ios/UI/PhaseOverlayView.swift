@@ -320,6 +320,113 @@ public final class PhaseOverlayView: UIView {
 
     private func addGap(_ g: CGFloat) { y += g }
 
+    // MARK: - v7.33 DECISION QUALITY
+
+    static func callWord(_ g: Guess) -> String {
+        switch g {
+        case .higher: return "▲ HIGHER"
+        case .lower: return "▼ LOWER"
+        case .same: return "＝ SAME"
+        default: return g.rawValue.uppercased()
+        }
+    }
+    static func pct(_ p: Double) -> String { "\(Int((p * 100).rounded()))%" }
+    /// The luck figure in words: calls won minus calls expected.
+    static func luckText(_ luck: Double) -> (figure: String, words: String, color: UIColor) {
+        // ASCII minus: the display face has no U+2212 (it fell back to a low dash).
+        let f = (luck >= 0 ? "+" : "-") + String(format: "%.1f", abs(luck))
+        if abs(luck) < 0.5 { return (f, "about even", CRT.cardFace) }
+        if luck > 0 { return (f, luck < 1.5 ? "ran a little hot" : "ran hot", CRT.gold) }
+        return (f, luck > -1.5 ? "ran a little cold" : "ran cold", CRT.gold)
+    }
+
+    /// THE VERDICT (v7.33): the call that ended the climb, with its odds.
+    /// AGAINST THE ODDS names the better call; RIGHT CALL says the deck
+    /// simply said no — the one line that tells a sound loss from a mistake.
+    private func addVerdict(_ call: CallRecord) {
+        let against = !call.withOdds
+        let accent = against ? CRT.suitRed : CRT.phosphor
+        let w: CGFloat = 330, px: CGFloat = 12
+        let panel = PixelPanelView(face: CRT.feltDeep, border: accent)
+        let head = UILabel()
+        head.attributedText = PhaseOverlayView.tracked(against ? "AGAINST THE ODDS" : "RIGHT CALL",
+                                                       size: 14, color: accent, display: true, kern: 1)
+        head.frame = CGRect(x: px, y: 8, width: w - px * 2, height: 18)
+        panel.addSubview(head)
+        let l1 = NSMutableAttributedString()
+        l1.append(CRTKit.attributed("You called ", size: 18, color: CRT.cardFace))
+        l1.append(CRTKit.attributed(PhaseOverlayView.callWord(call.call), size: 18, color: accent))
+        l1.append(CRTKit.attributed(" on \(call.top) · ", size: 18, color: CRT.cardFace))
+        l1.append(CRTKit.attributed(PhaseOverlayView.pct(call.p), size: 18, color: accent))
+        let l2 = NSMutableAttributedString()
+        if against {
+            let elsewhere = call.bestPile != call.pile
+            l2.append(CRTKit.attributed(PhaseOverlayView.callWord(call.bestCall), size: 18, color: CRT.phosphor))
+            l2.append(CRTKit.attributed((elsewhere ? " on \(call.bestTop)" : "") + " was ", size: 18, color: CRT.cardFace))
+            l2.append(CRTKit.attributed(PhaseOverlayView.pct(call.bestP), size: 18, color: CRT.phosphor))
+            l2.append(CRTKit.attributed(" · drew \(call.drawn)", size: 18, color: CRT.cardFace))
+        } else {
+            l2.append(CRTKit.attributed("Drew \(call.drawn). The deck said no.", size: 18, color: CRT.cardFace))
+        }
+        var ly: CGFloat = 30
+        for line in [l1, l2] {
+            let l = UILabel()
+            l.attributedText = line
+            l.numberOfLines = 2
+            let h = ceil(line.boundingRect(with: CGSize(width: w - px * 2, height: 80),
+                                           options: .usesLineFragmentOrigin, context: nil).height)
+            l.frame = CGRect(x: px, y: ly, width: w - px * 2, height: h)
+            panel.addSubview(l)
+            ly += h + 2
+        }
+        panel.frame = CGRect(x: (360 - w) / 2, y: y, width: w, height: ly + 8)
+        content.addSubview(panel)
+        y += ly + 8 + 12
+    }
+
+    /// THE DECK ON THE END SCREEN (v7.33): its portrait and one line in its
+    /// own voice — the character the player just climbed with is there at
+    /// the end, win or lose.
+    private func addPortraitLine(deckId: String, tier: String, mood: DeckCharacter.Mood, key: String, salt: Int) {
+        guard Tuning.shared.isOn(.barks),
+              let line = GameData.shared.tutorial.decks[deckId]?.line(key, salt: salt) else { return }
+        let row = UIView(frame: CGRect(x: 15, y: y, width: 330, height: 52))
+        let face = UIImageView(image: DeckCharacter.image(deckId: deckId, mood: mood, scale: 2, tier: tier))
+        face.contentMode = .scaleAspectFit
+        face.layer.magnificationFilter = .nearest
+        face.frame = CGRect(x: 0, y: 0, width: 52, height: 52)
+        row.addSubview(face)
+        let bubble = PixelPanelView(face: CRT.feltDeep, border: CRT.cardFace, shadowOffsetPx: 0)
+        let l = UILabel()
+        l.attributedText = CRTKit.attributed(line, size: 18, color: CRT.cardFace)
+        l.numberOfLines = 2
+        let lh = min(40, ceil(l.sizeThatFits(CGSize(width: 330 - 62 - 16, height: 60)).height))
+        l.frame = CGRect(x: 8, y: 6, width: 330 - 62 - 16, height: lh)
+        bubble.addSubview(l)
+        bubble.frame = CGRect(x: 62, y: (52 - lh - 12) / 2, width: 330 - 62, height: lh + 12)
+        row.addSubview(bubble)
+        content.addSubview(row)
+        y += 52 + 8
+    }
+
+    /// Two buttons on one row: the primary takes the width, the secondary sits beside it.
+    private func addButtonPair(_ primary: String, _ secondary: String,
+                               onPrimary: @escaping () -> Void, onSecondary: @escaping () -> Void) {
+        let total: CGFloat = 320, gap: CGFloat = 10, sw: CGFloat = 104, h: CGFloat = 48
+        let x0 = (360 - total) / 2
+        let a = PixelButtonView(primary, role: .cta, fontSize: CRT.Font.bodySize)
+        a.playsClick = false
+        a.onTap = { Sound.shared.continueTap(); onPrimary() }
+        a.frame = CGRect(x: x0, y: y, width: total - sw - gap, height: h)
+        content.addSubview(a)
+        let b = PixelButtonView(secondary, role: .plain, fontSize: CRT.Font.bodySize)
+        b.playsClick = false
+        b.onTap = { Sound.shared.continueTap(); onSecondary() }
+        b.frame = CGRect(x: x0 + total - sw, y: y, width: sw, height: h)
+        content.addSubview(b)
+        y += h + 10
+    }
+
     @discardableResult
     private func addButton(_ title: String, role: PixelButtonView.Role = .cta,
                            width: CGFloat = 250, height: CGFloat = 48,
@@ -643,6 +750,34 @@ public final class PhaseOverlayView: UIView {
                 kinds.append(.sub)
             }
         }
+        // v7.33 DECISION QUALITY: how the deal was PLAYED, beside what it paid.
+        if Tuning.shared.isOn(.decisionFeedback), info.calls.calls > 0 {
+            func textRow(_ label: String, _ value: NSAttributedString) -> UIView {
+                let rowH: CGFloat = 24
+                let rowW = pw - px * 2
+                let row = UIView(frame: CGRect(x: px, y: py, width: rowW, height: rowH))
+                let lab = UILabel()
+                lab.attributedText = CRTKit.attributed(label, size: 18, color: CRT.cardFace)
+                lab.frame = CGRect(x: 0, y: 0, width: 100, height: rowH)
+                row.addSubview(lab)
+                let val = UILabel()
+                val.attributedText = value
+                val.textAlignment = .right
+                val.frame = CGRect(x: 100, y: 0, width: rowW - 100, height: rowH)
+                row.addSubview(val)
+                py += rowH
+                return row
+            }
+            let t = info.calls
+            let calls = NSMutableAttributedString()
+            calls.append(CRTKit.attributed("\(t.withOdds) of \(t.calls)", size: 18, color: CRT.phosphor))
+            calls.append(CRTKit.attributed(" with the odds", size: 18, color: CRT.cardFace))
+            let luck = PhaseOverlayView.luckText(t.luck)
+            py += 12
+            rows.append(textRow("Your calls", calls)); kinds.append(.sub)
+            rows.append(textRow("Luck", CRTKit.attributed("\(luck.figure) · \(luck.words)", size: 18, color: luck.color)))
+            kinds.append(.sub)
+        }
         // THE TWO SUMMARY ROWS READ DIFFERENTLY FROM THE EARNINGS ABOVE THEM.
         // Both used the same `mainRow` as every reward line, so the row that
         // SUMS the list and the row that reports your new purse looked like
@@ -725,6 +860,7 @@ public final class PhaseOverlayView: UIView {
 
     static func gameOver(info: GameFlowController.FailedInfo, seed: String,
                          nearest: [ItemUnlocks.NearMiss],
+                         onClimbAgain: (() -> Void)? = nil,
                          onNewClimb: @escaping () -> Void) -> PhaseOverlayView {
         // `nearest` is kept for the callers, but the web no longer renders the
         // "almost there" unlock rows anywhere: showOverlay's opts.unlocks is
@@ -734,6 +870,10 @@ public final class PhaseOverlayView: UIView {
         let c = PhaseOverlayView.campaign
 
         v.addGap(6)
+        // v7.33: the deck that just lost, and what it thinks of the call.
+        let lossKey = info.fatalCall.map { $0.withOdds ? "lossUnlucky" : "loss" } ?? "lossOther"
+        v.addPortraitLine(deckId: info.deckId, tier: info.tier, mood: .sad, key: lossKey,
+                          salt: info.calls.calls)
         // The header: a small red "GAME OVER" eyebrow over the menu's title
         // treatment, whose last word is the guess that would have survived.
         v.addCentered(PhaseOverlayView.tracked("GAME OVER", size: 14, color: CRT.suitRed,
@@ -744,6 +884,10 @@ public final class PhaseOverlayView: UIView {
         v.addCentered(PhaseOverlayView.tracked(PhaseOverlayView.survivingGuessWord ?? "lower",
                                                size: 20, color: CRT.phosphor, display: true,
                                                kern: 0, glow: true), spacingAfter: 8)
+        // v7.33 THE VERDICT: the gag above reports how the card fell; this
+        // says whether the call was sound.
+        let feedback = Tuning.shared.isOn(.decisionFeedback)
+        if feedback, let call = info.fatalCall { v.addVerdict(call) }
         // THE SCORE IS THE SCREEN. It used to be one 17pt tile among eight,
         // with the stage/deck progress line and the seed box above it — so the
         // number the run is judged on was the least prominent thing here.
@@ -769,22 +913,46 @@ public final class PhaseOverlayView: UIView {
         // The three secondary numbers, and nothing else.
         let cards = c?.totalCardsFlipped ?? info.cardsFlipped
         let coins = c?.totalCoinsEarned ?? info.coinsEarned
-        let correct = c?.allGuessesCorrect ?? info.correct
-        let total = c.map { $0.allGuessesTotal } ?? (info.correct + info.wrong)
-        let pct = total > 0 ? Int((Double(correct) / Double(total) * 100).rounded()) : 0
-        v.addTileRow([
-            StatTileView(value: tileValue("\(cards)", size: 18), name: "Cards Played"),
-            StatTileView(value: tileValue("\(pct)%", size: 18), name: "Correct"),
-            // GOLD, never phosphor (router batch 2): a green glowing number
-            // directly under the score read as the score printed twice.
-            StatTileView(value: PhaseOverlayView.coinAttr("\(coins)", size: 18,
-                                                          color: CRT.gold,
-                                                          display: true, glow: false),
-                         name: "Coins Earned"),
-        ], height: 64)
+        let tally = info.calls
+        if feedback, tally.calls > 0 {
+            // v7.33: what the player DECIDED, not what the items saved.
+            let luck = PhaseOverlayView.luckText(tally.luck)
+            v.addTileRow([
+                StatTileView(value: tileValue("\(cards)", size: 18), name: "Cards Played"),
+                StatTileView(value: tileValue("\(tally.withOdds)/\(tally.calls)", size: 18), name: "With the Odds"),
+                StatTileView(value: PhaseOverlayView.tracked(luck.figure, size: 18, color: luck.color,
+                                                             display: true, kern: 0), name: "Luck"),
+            ], height: 64)
+            let off = tally.calls - tally.withOdds
+            v.addCentered(CRTKit.attributed(
+                off == 0 ? "Every call with the odds · \(luck.words)"
+                         : "\(off) call\(off == 1 ? "" : "s") against the odds · \(luck.words)",
+                size: 16, color: CRT.cardFace), spacingAfter: 4)
+        } else {
+            // "Correct" is the player's own calls right by the rule — item
+            // saves are no longer counted as the player being right (v7.33).
+            let correct = tally.calls > 0 ? tally.rawCorrect : (c?.allGuessesCorrect ?? info.correct)
+            let total = tally.calls > 0 ? tally.calls
+                : (c.map { $0.allGuessesTotal } ?? (info.correct + info.wrong))
+            let pct = total > 0 ? Int((Double(correct) / Double(total) * 100).rounded()) : 0
+            v.addTileRow([
+                StatTileView(value: tileValue("\(cards)", size: 18), name: "Cards Played"),
+                StatTileView(value: tileValue("\(pct)%", size: 18), name: "Correct"),
+                // GOLD, never phosphor (router batch 2): a green glowing number
+                // directly under the score read as the score printed twice.
+                StatTileView(value: PhaseOverlayView.coinAttr("\(coins)", size: 18,
+                                                              color: CRT.gold,
+                                                              display: true, glow: false),
+                             name: "Coins Earned"),
+            ], height: 64)
+        }
 
         v.addGap(10)
-        v.addButton("MAIN MENU") { onNewClimb() }
+        if let onClimbAgain {
+            v.addButtonPair("CLIMB AGAIN", "MENU", onPrimary: onClimbAgain, onSecondary: onNewClimb)
+        } else {
+            v.addButton("MAIN MENU") { onNewClimb() }
+        }
         // The seed goes LAST — there to copy if you want it, out of the way
         // of the result if you don't.
         v.addGap(6)
@@ -808,6 +976,10 @@ public final class PhaseOverlayView: UIView {
         v.addSprite(PhaseOverlayView.glyphStar(size: 34, color: CRT.cardFace),
                     size: CGSize(width: 34, height: 34))
         v.addTitle("\(deckName) is home", size: 18, uppercase: false)
+        // v7.33: the deck that made it, in its own voice.
+        if let c {
+            v.addPortraitLine(deckId: c.deckId, tier: c.difficultyTier, mood: .happy, key: "win", salt: 0)
+        }
         let runs = c?.runsCompleted ?? 1
         let deckSize = c?.deckSize() ?? 0
         v.addProgress("\(runs) deal\(runs == 1 ? "" : "s") · \(cards) cards played · Deck \(deckSize)",
@@ -829,15 +1001,29 @@ public final class PhaseOverlayView: UIView {
                                                               display: true, glow: false),
                              name: "Coins"),
             ], height: 56)
-            let correct = c.allGuessesCorrect
-            let total = c.allGuessesTotal
-            let wrong = max(0, total - correct)
-            let pct = total > 0 ? Int((Double(correct) / Double(total) * 100).rounded()) : 0
-            v.addTileRow([
-                StatTileView(value: tileValue("\(correct)", size: 14), name: "Correct"),
-                StatTileView(value: tileValue("\(wrong)", size: 14), name: "Wrong"),
-                StatTileView(value: tileValue("\(pct)%", size: 14), name: "Accuracy"),
-            ], height: 56)
+            // v7.33: the player's OWN calls — right by the rule alone (item
+            // saves no longer count as "correct") — and how they chose them.
+            let t = c.callTally
+            if t.calls > 0, Tuning.shared.isOn(.decisionFeedback) {
+                let luck = PhaseOverlayView.luckText(t.luck)
+                let pct = Int((Double(t.rawCorrect) / Double(t.calls) * 100).rounded())
+                v.addTileRow([
+                    StatTileView(value: tileValue("\(pct)%", size: 14), name: "Calls Right"),
+                    StatTileView(value: tileValue("\(t.withOdds)/\(t.calls)", size: 14), name: "With the Odds"),
+                    StatTileView(value: PhaseOverlayView.tracked(luck.figure, size: 14, color: luck.color,
+                                                                 display: true, kern: 0), name: "Luck"),
+                ], height: 56)
+            } else {
+                let correct = t.calls > 0 ? t.rawCorrect : c.allGuessesCorrect
+                let total = t.calls > 0 ? t.calls : c.allGuessesTotal
+                let wrong = max(0, total - correct)
+                let pct = total > 0 ? Int((Double(correct) / Double(total) * 100).rounded()) : 0
+                v.addTileRow([
+                    StatTileView(value: tileValue("\(correct)", size: 14), name: "Correct"),
+                    StatTileView(value: tileValue("\(wrong)", size: 14), name: "Wrong"),
+                    StatTileView(value: tileValue("\(pct)%", size: 14), name: "Accuracy"),
+                ], height: 56)
+            }
         }
         v.addGap(8)
         let primary = v.addButton("CONTINUE · ENDLESS MODE", role: .cta,

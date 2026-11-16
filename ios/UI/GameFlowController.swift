@@ -302,10 +302,17 @@ public final class GameFlowController: UIViewController {
                                    progress: "♦ phase 1/3 · Deck 13", totalScore: 47)
             presentOverlay(PhaseOverlayView.dealCleared(info: info) { [weak self] in self?.dismissOverlay() })
         case "dead":
-            let info = FailedInfo(correct: 11, wrong: 1, cardsFlipped: 12, coinsEarned: 6, wasEndless: false)
+            var info = FailedInfo(correct: 11, wrong: 1, cardsFlipped: 12, coinsEarned: 6, wasEndless: false)
+            // v7.33 harness values: a fatal call taken against the odds.
+            info.fatalCall = CallRecord(pile: 0, call: .higher, top: "J♣", drawn: "6♦", p: 0.23,
+                                        bestP: 0.69, bestPile: 0, bestCall: .lower, bestTop: "J♣",
+                                        rawCorrect: false, correct: false, withOdds: false)
+            var tally = CallTally(); tally.calls = 38; tally.withOdds = 33; tally.expected = 28.4; tally.rawCorrect = 27
+            info.calls = tally
             presentOverlay(PhaseOverlayView.gameOver(
                 info: info, seed: "PINKY-REGULAR-ABC2345",
-                nearest: campaign.itemUnlocks.nearestLocked(2)) { [weak self] in self?.dismissOverlay() })
+                nearest: campaign.itemUnlocks.nearestLocked(2),
+                onClimbAgain: { [weak self] in self?.dismissOverlay() }) { [weak self] in self?.dismissOverlay() })
         case "victory":
             presentOverlay(PhaseOverlayView.pinkyHome(
                 deckName: "Pinky", score: 44, coins: 31, cards: 19, bestScore: 51,
@@ -383,14 +390,30 @@ public final class GameFlowController: UIViewController {
 
     // MARK: - Boot + persistence
 
+    /// v7.33: a debug switch moved — repaint whatever is on screen so the
+    /// change shows without leaving it (the live deal's odds surfaces, the
+    /// store's tiles and prices).
+    func reviewTuningChanged() {
+        if let deal = current as? DealViewController { deal.controller?.refreshAll() }
+        if let store = current as? StoreViewController { store.render() }
+    }
+
+    /// Where `Tuning.shared` persists (see ios/Data/Tuning.swift).
+    static let tuningKey = "ninelives.tuning.v1"
+
     private func boot() {
         // Harness override: `-resetAll 1` = a factory-fresh install (the UI
         // tests use it so the zen-first tutorial arms).
+        // v7.33 THE REVIEW SWITCHBOARD: the debug toggles, the Odds Assist
+        // default, the Kowboy rate and the price / tier overrides persist as
+        // ONE blob and apply from the first frame.
+        Tuning.shared.persist = { [store] blob in store.set(blob, forKey: Self.tuningKey) }
         if UserDefaults.standard.bool(forKey: "resetAll") {
             for key in store.ninelivesKeys() { store.remove(forKey: key) }
             campaign = CampaignState(store: store)
             campaign.itemUnlocks.primeKnown()
         }
+        Tuning.shared.load(store.string(forKey: Self.tuningKey))
         // Harness override: `-skipGate 1` opens the campaign without the
         // zen-first gate (simulator verification runs).
         if UserDefaults.standard.bool(forKey: "skipGate") {
@@ -597,19 +620,8 @@ public final class GameFlowController: UIViewController {
         menu.playsIntro = !titleSequencePlayed
         titleSequencePlayed = true
         setScreen(menu)
-        // THE ONE-TIME NUDGE (router batch 2): the tutorial is done, the
-        // player is back on the menu — point them at the Climb, exactly once.
-        if campaign.saveStore.pref("tutorial2") == "1",
-           campaign.saveStore.pref("tutorialNudgeShown") != "1",
-           campaign.stats.get().gamesPlayed == 0,   // veterans skip it
-           !UserDefaults.standard.bool(forKey: "skipGate") {
-            campaign.saveStore.setPref("tutorialNudgeShown", "1")
-            presentOverlay(PhaseOverlayView.itemUnlock(
-                title: "You're ready",
-                body: "Now that you understand how to play, try a Climb.") { [weak self] in
-                self?.dismissOverlay()
-            })
-        }
+        // (v7.33: the "You're ready — try a Climb" nudge is retired with the
+        // Zen-first gate; the Climb is the front door from launch.)
     }
 
     /// CONTINUE CLIMB from the menu: restore + route by the saved phase.
@@ -624,7 +636,8 @@ public final class GameFlowController: UIViewController {
     /// The double-confirmed full wipe — only preferences survive by design
     /// choice of the sound pref; here everything under ninelives.* goes.
     func resetAllProgress() {
-        for key in store.ninelivesKeys() { store.remove(forKey: key) }
+        // v7.33: the debug switchboard is tooling, not progress — it survives.
+        for key in store.ninelivesKeys() where key != Self.tuningKey { store.remove(forKey: key) }
         campaign = CampaignState(store: store)
         campaign.itemUnlocks.primeKnown()
         runMap = RunMap(data: GameData.shared)
@@ -708,14 +721,12 @@ public final class GameFlowController: UIViewController {
         sheet.present(in: view, below: crt)
     }
 
-    /// Campaign appears on the menu only after the tutorial + a first Zen
-    /// session (the web's zen-first gate).
-    func campaignUnlocked() -> Bool {
-        if campaign.saveStore.pref("campaignUnlocked") == "1" { return true }
-        let done = campaign.saveStore.pref("tutorial2") == "1" && campaign.zenStats.totalGames() >= 1
-        if done { campaign.saveStore.setPref("campaignUnlocked", "1") }
-        return done
-    }
+    /// v7.33: the CLIMB is on the menu from the first launch — the Zen-first
+    /// gate (tutorial + one Zen game) is retired. The first climb coaches
+    /// its own first three calls (DealController's coach), so the mode the
+    /// game is about no longer arrives third. Zen keeps its own guided
+    /// first deal; it is a mode now, not a gate.
+    func campaignUnlocked() -> Bool { true }
 
     // MARK: - Campaign lifecycle
 
@@ -939,6 +950,7 @@ public final class GameFlowController: UIViewController {
 
         campaign.addCardsFlipped(o.cardsDrawn)
         campaign.addRunGuesses(correct: o.correctGuesses, total: o.totalGuesses)
+        campaign.addCallTally(o.calls)   // v7.33: the climb's decision tally
         // v6.99 (bug 8): the climb's deal counter — WON deals only, the web's
         // recordRun semantics (a lost deal ends the climb anyway).
         if o.won { campaign.noteDealCompleted() }
@@ -947,6 +959,7 @@ public final class GameFlowController: UIViewController {
             s.lifetimeCardsDrawn += o.cardsDrawn
             s.lifetimeCorrectGuesses += o.correctGuesses
             s.lifetimeGuesses += o.totalGuesses
+            s.calls = s.calls + o.calls   // v7.33: lifetime decision quality
             // UNLOCK2 — the suits actually LANDED this deal, so suit-gated
             // items follow how the player really plays.
             s.heartsPlayed += o.suitsLanded["♥"] ?? 0
@@ -984,6 +997,9 @@ public final class GameFlowController: UIViewController {
                     // was never beaten (beating it advances the phase).
                     if campaign.phaseIndex == 0 { s.earlyLosses += 1 }
                 }
+                // v7.33: the deck's own furthest stage (endless keeps counting).
+                s.deckRecords[campaign.deckId, default: DeckRecord()].furthestStage =
+                    max(s.deckRecords[campaign.deckId]?.furthestStage ?? 0, campaign.phaseIndex + 1)
                 // A climb you DIED on still set a score — bank the best of it
                 // (v5.82). Previously only a full ♠-boss win folded these, so a
                 // deep-but-fatal Pinky climb recorded nothing. Post-boss the
@@ -1011,7 +1027,9 @@ public final class GameFlowController: UIViewController {
                                     wrong: o.totalGuesses - o.correctGuesses,
                                     cardsFlipped: campaign.totalCardsFlipped,
                                     coinsEarned: campaign.totalCoinsEarned,
-                                    wasEndless: campaign.runWonBanked)
+                                    wasEndless: campaign.runWonBanked,
+                                    fatalCall: o.fatalCall, calls: campaign.callTally,
+                                    deckId: campaign.deckId, tier: campaign.difficultyTier)
             runUnlockPops { [weak self] in self?.showCampaignFailed(failed) }
             return
         }
@@ -1099,6 +1117,10 @@ public final class GameFlowController: UIViewController {
             campaign.markRunWon()
             var st = campaign.stats.get()
             st.campaignsWon += 1
+            // v7.33: the deck's own record.
+            st.deckRecords[campaign.deckId, default: DeckRecord()].climbsWon += 1
+            st.deckRecords[campaign.deckId, default: DeckRecord()].furthestStage =
+                max(st.deckRecords[campaign.deckId]?.furthestStage ?? 0, campaign.phasesTotal())
             st.lifetimeCardsFlipped += campaign.totalCardsFlipped
             st.bestCampaignDopamine = max(st.bestCampaignDopamine, campaign.totalCoinsEarned)
             foldBestScore(into: &st)
@@ -1116,13 +1138,11 @@ public final class GameFlowController: UIViewController {
                pendingUnlockCelebration.isEmpty {
                 pendingUnlockCelebration = Self.decksUnlockedBy(campaign.deckId)
             }
-            // ODDS ASSIST unlock (v6.71): the FIRST Straight win — any deck —
-            // opens the setting. One-shot toast; the availability itself
-            // derives from deck wins, so nothing else persists.
-            if wonTier == "legendary",
-               campaign.saveStore.pref("oddsAssistToastShown") != "1",
-               campaign.deckUnlocks.wonAnyStraight() {
-                campaign.saveStore.setPref("oddsAssistToastShown", "1")
+            // v7.33: the first climb win — ANY tier — hands the player the
+            // choice (it was always on until now).
+            if campaign.saveStore.pref("oddsChoiceToastShown") != "1",
+               campaign.saveStore.pref("oddsAssistToastShown") != "1" {
+                campaign.saveStore.setPref("oddsChoiceToastShown", "1")
                 pendingOddsAssistPop = true
             }
         }
@@ -1153,7 +1173,8 @@ public final class GameFlowController: UIViewController {
                                   aliveCount: o.aliveCount,
                                   minAlive: o.minAliveCards,
                                   progress: stageRunShort(),
-                                  totalScore: campaign.getRunScore())
+                                  totalScore: campaign.getRunScore(),
+                                  calls: o.calls)
         // POST-DEAL SPOILS (web showPostDealPlacement, index.html:30574-30599,
         // invoked after every won deal): anything GAINED mid-deal — a
         // Duplicated card waiting in the pack tray, a copied sticker in the
@@ -1260,6 +1281,8 @@ public final class GameFlowController: UIViewController {
         /// The climb's RUNNING score after this deal — printed under the
         /// deal's own score, the way the purse sits under the coin total.
         var totalScore: Int = 0
+        /// v7.33: this deal's decision tally (the "Your calls" rows).
+        var calls = CallTally()
     }
 
     struct FailedInfo {
@@ -1268,6 +1291,13 @@ public final class GameFlowController: UIViewController {
         var cardsFlipped: Int
         var coinsEarned: Int
         var wasEndless: Bool
+        /// v7.33: the call that ended the climb (nil = it died another way)
+        /// and the climb's whole decision tally.
+        var fatalCall: CallRecord? = nil
+        var calls = CallTally()
+        /// The deck that just lost — its portrait and line ride the card.
+        var deckId: String = "pink"
+        var tier: String = "regular"
     }
 
     private func showRunComplete(_ info: SummaryInfo) {
@@ -1279,8 +1309,20 @@ public final class GameFlowController: UIViewController {
 
     private func showCampaignFailed(_ info: FailedInfo) {
         let seedStr = seedShareString()
-        let overlay = PhaseOverlayView.gameOver(info: info, seed: seedStr,
-                                               nearest: campaign.itemUnlocks.nearestLocked(2)) { [weak self] in
+        let deck = info.deckId, tier = info.tier
+        let overlay = PhaseOverlayView.gameOver(
+            info: info, seed: seedStr,
+            nearest: campaign.itemUnlocks.nearestLocked(2),
+            // v7.33 CLIMB AGAIN: straight into a fresh climb with the same
+            // deck and tier — a loss used to land three taps from the next one.
+            onClimbAgain: { [weak self] in
+                guard let self else { return }
+                self.campaign.reset()
+                self.runUnlockPops {
+                    self.dismissOverlay()
+                    self.startCampaign(deckId: deck, tier: tier, seedU32: nil)
+                }
+            }) { [weak self] in
             guard let self else { return }
             self.campaign.reset()
             // MAIN MENU ends the climb → the TERMINATION checkpoint re-checks
@@ -1358,10 +1400,10 @@ public final class GameFlowController: UIViewController {
             guard assistPop else { done(); return }
             Sound.shared.itemUnlock()
             self.presentOverlay(PhaseOverlayView.itemUnlock(
-                title: "ODDS ASSIST UNLOCKED",
-                body: "A new Settings option: softly glow the pile with the best survival odds. Off until you switch it on.",
+                title: "THE ODDS ARE YOURS",
+                body: "You can count. From now on Settings lets you show the chances always, only on the pile you tap, or not at all.",
                 itemId: "oddsAssist",
-                hint: "Beat a Straight climb with any deck") { [weak self] in
+                hint: "Win a climb with any deck") { [weak self] in
                 self?.dismissOverlay()
                 done()
             })
@@ -1635,12 +1677,15 @@ public final class GameFlowController: UIViewController {
             ]
             // Gated exactly like the Settings sheet row (Sheets.swift): the
             // unlock derives from DeckUnlocks, the state from the pref.
-            if campaign.deckUnlocks.wonAnyStraight() {
-                let on = campaign.saveStore.pref("oddsAssist") == "1"
-                items.append(.init("ODDS ASSIST: \(on ? "ON" : "OFF")",
+            // v7.33: a three-way choice once a climb is won; before that the
+            // row is absent (the mode is ALWAYS and not yet the player's).
+            if campaign.oddsAssistIsChoice() {
+                items.append(.init("ODDS: \(campaign.oddsAssistMode().title)",
                                    keepOpen: true) { [weak self, weak sheet] in
                     guard let self else { return }
-                    self.campaign.saveStore.setPref("oddsAssist", on ? "0" : "1")
+                    self.campaign.cycleOddsAssistMode()
+                    // The board repaints NOW — the old toggle waited for the next draw.
+                    (self.current as? DealViewController)?.controller?.refreshAll()
                     sheet?.setItems(makeItems())
                 })
             }

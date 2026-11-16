@@ -66,6 +66,7 @@ extension GameEngine {
             "seed": .number(Double(r.seed)),
             "correct": .number(Double(r.correctGuesses)),
             "total": .number(Double(r.totalGuesses)),
+            "calls": r.calls.json,
             "dealDraws": .number(Double(r.dealDraws)),
             "cardsDrawn": .number(Double(r.cardsDrawn)),
             "started": .bool(r.started),
@@ -136,6 +137,7 @@ extension GameEngine {
             }),
         ]
         if let result = r.result { rd["result"] = .string(result) }
+        if let purse = r.purseAtStart { rd["purseAtStart"] = .number(Double(purse)) }
         if let br = r.baseRandom {
             rd["baseRandom"] = .object(["value": .number(Double(br.value)),
                                         "suit": br.suit.map { .string($0) } ?? .null])
@@ -259,6 +261,8 @@ extension GameEngine {
         r.result = rd["result"]?.asString
         r.correctGuesses = Int(rd["correct"]?.asNumber ?? 0)
         r.totalGuesses = Int(rd["total"]?.asNumber ?? 0)
+        r.calls = CallTally(json: rd["calls"])
+        r.purseAtStart = rd["purseAtStart"]?.asNumber.map { Int($0) }
         r.dealDraws = Int(rd["dealDraws"]?.asNumber ?? 0)
         r.cardsDrawn = Int(rd["cardsDrawn"]?.asNumber ?? 0)
         r.started = rd["started"]?.asBool ?? true

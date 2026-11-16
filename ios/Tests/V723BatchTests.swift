@@ -20,6 +20,10 @@ final class V723BatchTests: XCTestCase {
     // MARK: - 1. Blackjack (v7.25: the board mode — the v7.23 bet/table are gone)
 
     func testBlackjackHasNoPurseGateAnyMore() {
+        // v7.33: Blackjack is CUT by default (the review switchboard); this
+        // test pins his full five-game pool, so it switches the cut off.
+        Tuning.shared.set(.cutBlackjack, false)
+        defer { Tuning.shared.resetAll() }
         // v7.25: no bet, so no stake — blackjack is always in his pool.
         let kc = campaign()
         XCTAssertEqual(kc.getCoins(), 0)

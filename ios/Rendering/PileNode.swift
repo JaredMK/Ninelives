@@ -429,6 +429,40 @@ public final class PileNode: SKNode {
         }
     }
 
+    // MARK: - Odds tag (v7.33)
+
+    private var oddsTag: SKNode?
+    private var lastOddsTag: String?
+
+    /// ODDS ASSIST, with the number (v7.33): this pile's best call and its
+    /// chance ("▼56%") on a small plate straddling the card's bottom-right
+    /// corner — the one corner no badge, plaque or sticker chip claims.
+    /// `best` = this is (one of) the best calls on the whole board: phosphor.
+    /// nil clears. Static: no pulse, so it adds no loop to the board.
+    public func syncOddsTag(_ text: String?, best: Bool) {
+        let key = text.map { "\($0)|\(best)" }
+        guard key != lastOddsTag else { return }
+        lastOddsTag = key
+        oddsTag?.removeFromParent(); oddsTag = nil
+        guard let text, !isDead, cardCount > 0 else { return }
+        let label = PixelTexture.label(text, size: 14, color: best ? CRT.phosphor : CRT.cardFace, glow: false)
+        let w = ceil(label.size.width) + 8, h: CGFloat = 18
+        let plate = PixelTexture.panelNode(size: CGSize(width: w, height: h), face: CRT.ink,
+                                           border: best ? CRT.phosphor : CRT.muted, shadowOffset: 0)
+        let s = cardScale.size
+        let holder = SKNode()
+        holder.zPosition = Layer.assist + 1
+        // panelNode anchors top-left: sit the plate's right edge on the
+        // card's right edge, its middle on the card's bottom edge.
+        holder.position = CGPoint(x: s.width - w + 2, y: -s.height + h / 2 + 2)
+        holder.addChild(plate)
+        label.position = CGPoint(x: w / 2, y: -h / 2)
+        label.zPosition = 1
+        holder.addChild(label)
+        addChild(holder)
+        oddsTag = holder
+    }
+
     /// Show/clear the directional Tell hint (▲ higher / ▼ lower / ＝ same) —
     /// the engine's display-only `pileHint(i)`, repainted every board refresh
     /// so it tracks the real deck top. Web `.pile-hint`: a flat ink chip with

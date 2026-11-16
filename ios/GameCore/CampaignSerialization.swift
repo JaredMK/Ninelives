@@ -44,6 +44,8 @@ extension CampaignState {
             "totalCoinsEarned": .number(Double(totalCoinsEarned)),
             "allGuessesCorrect": .number(Double(allGuessesCorrect)),
             "allGuessesTotal": .number(Double(allGuessesTotal)),
+            "callTally": callTally.json,                        // v7.33: the climb's decision tally
+            "openingFloor": .number(Double(openingFloor)),      // v7.33: the captured opening-row pile floor
             "coins": .number(Double(coins)),
             "playedCounted": .bool(playedCounted),
             "runWonBanked": .bool(runWonBanked),
@@ -110,6 +112,8 @@ extension CampaignState {
             "nextCardId": .number(Double(nextCardId)),
         ]
         out["storeOffer"] = storeOffer.map(Self.encodeOffer) ?? .null
+        // v7.33: only a climb rolled under the debug Kowboy slider carries it.
+        if let k = kowboyChanceRun { out["kowboyChance"] = .number(k) }
         return out
     }
 
@@ -285,6 +289,9 @@ extension CampaignState {
         totalCoinsEarned = Int(s["totalCoinsEarned"]?.asNumber ?? 0)
         allGuessesCorrect = Int(s["allGuessesCorrect"]?.asNumber ?? 0)
         allGuessesTotal = Int(s["allGuessesTotal"]?.asNumber ?? 0)
+        callTally = CallTally(json: s["callTally"])
+        openingFloor = Int(s["openingFloor"]?.asNumber ?? 0)
+        kowboyChanceRun = s["kowboyChance"]?.asNumber
         coins = Int(s["coins"]?.asNumber ?? 0)
         playedCounted = s["playedCounted"]?.asBool ?? false
         runWonBanked = s["runWonBanked"]?.asBool ?? false
@@ -377,6 +384,7 @@ extension CampaignState {
         // (v7.26: the SAME options a fresh climb generates with — the suit
         // rolls for a Blubbery climb included — via runGenOpts.)
         runMap = map.generateRun(seed: runSeed, entryDecks: stageEntryDecks, opts: runGenOpts())
+        applyOpeningFloor()
         let pos = s["nodePos"]
         nodePos = (pos == nil || pos!.isNull) ? nil : pos!.asNumber.map(Int.init)
         lockAllPickupCards()

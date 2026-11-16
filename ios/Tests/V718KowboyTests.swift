@@ -305,7 +305,7 @@ final class V718KowboyTests: XCTestCase {
         XCTAssertEqual(sight.kind, "meta")
         XCTAssertEqual(sight.effect, "mysterySight")
         XCTAssertEqual(sight.tier, "uncommon")
-        XCTAssertEqual(sight.price, 6)
+        XCTAssertEqual(sight.legacyPrice ?? sight.price, 6, "the flat scheme's price rides priceV1 since v7.33")
         XCTAssertEqual(sight.value, 1)
         XCTAssertFalse(sight.inactive)
         XCTAssertTrue(sight.descriptionMarkup.contains("[[dealEnd|At deal end]]"), "house style: the deal-end keyword")

@@ -103,10 +103,10 @@ final class V707BatchTests: XCTestCase {
         let sb = data.stickerTypes.get("snowball")!
         XCTAssertFalse(sb.inactive, "un-retired")
         XCTAssertNil(sb.suits, "the ♣ lock is gone")
-        XCTAssertEqual(sb.tier, "uncommon"); XCTAssertEqual(sb.price, 3)
+        XCTAssertEqual(sb.tier, "uncommon"); XCTAssertEqual(sb.legacyPrice ?? sb.price, 3, "the flat scheme's price rides priceV1 since v7.33")
         let sc = data.stickerTypes.get("snowballCoins")!
         XCTAssertFalse(sc.inactive); XCTAssertNil(sc.suits)
-        XCTAssertEqual(sc.tier, "uncommon"); XCTAssertEqual(sc.price, 3)
+        XCTAssertEqual(sc.tier, "uncommon"); XCTAssertEqual(sc.legacyPrice ?? sc.price, 3)
         XCTAssertTrue(data.stickerTypes.grantableBase().contains { $0.id == "snowball" }, "back in the pools")
     }
 

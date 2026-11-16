@@ -46,7 +46,9 @@ final class V715BatchTests: XCTestCase {
         let tops = [spec(1, 5, "♠"), spec(2, 6, "♥"), spec(3, 6, "♣")]
         let draws = [spec(50, 7, "♥"), spec(51, 3, "♦")]
         XCTAssertEqual(data.pillarTypes.get("pauperHeart")?.effect, "pauperHeartTell")
-        let broke = IV.engine(tops: tops, deckOrder: draws, pillars: ["pauperHeart", nil, nil], purse: 9)
+        // v7.33: the ceiling is read from the data file (it moved 10 → 5).
+        let ceiling = data.pillarTypes.get("pauperHeart")!.int("purseBelow", 0)
+        let broke = IV.engine(tops: tops, deckOrder: draws, pillars: ["pauperHeart", nil, nil], purse: ceiling - 1)
         broke.guess(0, .higher)   // 7 on 5: correct
         XCTAssertTrue(broke.run.tellPiles.contains(0), "under the ceiling — a tell arms on the landing pile")
         XCTAssertEqual(broke.pileHint(0), .lower, "the tell names the next draw (3 on 7)")
@@ -55,11 +57,11 @@ final class V715BatchTests: XCTestCase {
         flat.guess(0, .higher)
         XCTAssertTrue(flat.run.tellPiles.contains(0), "flat broke — the tell still arms")
         XCTAssertTrue(flat.run.revealNextActive, "…and the next card peeks")
-        let rich = IV.engine(tops: tops, deckOrder: draws, pillars: ["pauperHeart", nil, nil], purse: 10)
+        let rich = IV.engine(tops: tops, deckOrder: draws, pillars: ["pauperHeart", nil, nil], purse: ceiling)
         rich.guess(0, .higher)
         XCTAssertFalse(rich.run.tellPiles.contains(0), "at the ceiling the pillar sleeps")
         // No longer a shield: a WRONG ♥ landing dies while broke.
-        let wrong = IV.engine(tops: tops, deckOrder: draws, pillars: ["pauperHeart", nil, nil], purse: 5)
+        let wrong = IV.engine(tops: tops, deckOrder: draws, pillars: ["pauperHeart", nil, nil], purse: ceiling - 1)
         wrong.guess(0, .lower)
         XCTAssertFalse(wrong.board.isActive(0), "v7.15: the landing shield is gone")
     }

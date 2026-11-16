@@ -10,8 +10,11 @@ final class BalancePinTests: XCTestCase {
     /// active sticker prices by rarity (common 1 / uncommon 3 / rare 5), so
     /// the pin now holds the flat rule for the same item.
     func testBonusCoinCostsTheFlatUncommonPrice() {
-        XCTAssertEqual(GameData.shared.stickerTypes.get("gainCoin")?.price, 3,
-                       "Bonus Coin is uncommon → flat price 3 (v6.98 rule, pinned)")
+        // v7.33: the spread ladder repriced it by its buy rate; the flat
+        // v6.98 price survives as priceV1, behind the debug ladder switch.
+        let def = GameData.shared.stickerTypes.get("gainCoin")
+        XCTAssertEqual(def?.legacyPrice ?? def?.price, 3,
+                       "Bonus Coin's flat-scheme price is still 3 (v6.98 rule, pinned)")
     }
 
     /// v6.71 batch: "set the payout to 8 coins (I've moved it twice)".

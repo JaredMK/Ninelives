@@ -364,15 +364,25 @@ public final class GameEngine {
     public func secondLargestPileCount() -> Int { RedOrBlack.payout(pileCardCounts: pileCardCounts()) }
     /// Is the purse under this def's `purseBelow` ceiling RIGHT NOW?
     func purseBelow(_ def: ItemDef) -> Bool {
-        guard let provider = purseCoinsProvider else { return false }
-        return provider() < def.int("purseBelow", 0)
+        guard let purse = dealStartPurse() else { return false }
+        return purse < def.int("purseBelow", 0)
+    }
+    /// v7.33 PAUPER: the purse AS THE DEAL STARTED — the whole family gates
+    /// on this one snapshot (`run.purseAtStart`, taken at Start Run and
+    /// carried by the mid-deal snapshot), so being broke is something the
+    /// player walked into the deal with, never a state coins drifting
+    /// mid-deal flip on and off. nil provider = dormant, as before.
+    func dealStartPurse() -> Int? {
+        guard let run else { return nil }
+        if run.purseAtStart == nil, let provider = purseCoinsProvider { run.purseAtStart = provider() }
+        return run.purseAtStart
     }
     /// Is the purse FLAT BROKE (exactly 0) right now? The Pauper bench's
     /// deeper tier (v6.98). The nil-provider dormancy rule matches
     /// purseBelow: unwired flows never read as broke.
     func purseBroke() -> Bool {
-        guard let provider = purseCoinsProvider else { return false }
-        return provider() <= 0
+        guard let purse = dealStartPurse() else { return false }
+        return purse <= 0
     }
 
     // MARK: - Full-deck composition (v6.76 archetype batch, R3)
@@ -629,6 +639,8 @@ public final class GameEngine {
         run.started = true
         run.stickerWindow = false
         run.phase = "active"
+        // v7.33 PAUPER: the purse is read ONCE, here (see dealStartPurse).
+        if run.purseAtStart == nil, let provider = purseCoinsProvider { run.purseAtStart = provider() }
         // Snapshot the initial deal's draws so "cards drawn during play" excludes
         // the face-up pile cards dealt before active play began.
         run.dealDraws = deck.drawn()
@@ -780,6 +792,23 @@ public final class GameEngine {
         // tie just lands; the duel banks no shield and fires no power for it
         // below, so a tie still only survives when actually called).
 
+        // v7.33 DECISION QUALITY: the odds of THIS call and the best on the
+        // board, read BEFORE the draw off the player-visible census. Only
+        // the player's own higher / lower / same calls on a deal the Odds
+        // Assist may light count (never the Kowboy's turn, never his games).
+        var callOddsNow: (p: Double, best: Double, bestPile: Int, bestCall: Guess)?
+        if actor == .player, !g.isColorCall, !g.isSuitCall {
+            let table = callOdds()
+            if let mine = table.first(where: { $0.pile == index })?.chance(g) {
+                var best = (p: mine, pile: index, call: g)
+                for row in table {
+                    if let b = row.best, b.p > best.p + 1e-9 { best = (b.p, row.pile, b.call) }
+                }
+                callOddsNow = (mine, best.p, best.pile, best.call)
+            }
+        }
+        let bestTopName = callOddsNow.map { cardName(board.top($0.bestPile)) } ?? ""
+
         // v6.85: a new landing — last landing's fresh-curse ledger expires.
         run.freshCurses.removeAll()
         guard let current = board.top(index), let drawn = deck.draw() else { return }
@@ -826,6 +855,9 @@ public final class GameEngine {
         case .diamonds: correct = drawn.suit == "♦" || drawn.blank
         case .clubs:    correct = drawn.suit == "♣" || drawn.blank
         }
+        // v7.33: the call by the RULE alone (a ★ on either side is the rule
+        // too) — captured before any item flips a wrong call right.
+        let rawCorrect = correct || drawn.joker || current.joker
         // Wild Aces: an Ace landing in this column counts as HIGH or LOW — pick
         // the value(s) for any Ace involved that make the guess correct.
         if let pillar, pillar.effect == "wildAces", drawn.value == 14 || current.value == 14 {
@@ -884,6 +916,22 @@ public final class GameEngine {
 
         run.totalGuesses += 1
         if correct { run.correctGuesses += 1 }
+        if let o = callOddsNow {
+            let withOdds = o.p >= o.best - Self.withOddsTolerance - 1e-9
+            run.calls.calls += 1
+            run.calls.expected += o.p
+            if withOdds { run.calls.withOdds += 1 }
+            if rawCorrect { run.calls.rawCorrect += 1 }
+            if correct, !rawCorrect { run.calls.itemSaves += 1 }
+            let rec = CallRecord(pile: index, call: g, top: cardName(current), drawn: cardName(drawn),
+                                 p: o.p, bestP: o.best, bestPile: o.bestPile, bestCall: o.bestCall,
+                                 bestTop: bestTopName, rawCorrect: rawCorrect, correct: correct,
+                                 withOdds: withOdds)
+            run.lastCall = rec
+            callSink?(rec)
+        } else {
+            run.lastCall = nil
+        }
 
         let col = run.pileColumns?[index]
 
@@ -1702,6 +1750,79 @@ public final class GameEngine {
         return cands.filter { abs($0.p - bestP) <= 1e-9 }
                     .map { (pile: $0.pile, call: $0.call) }
     }
+
+    // MARK: - Call odds (v7.33)
+
+    /// One alive pile's chance for each ordinary call, off the SAME census
+    /// the histogram draws (`visibleRankCounts`) — the Odds Assist's maths,
+    /// with the numbers kept. A call the pile refuses (Mute / the Blocks,
+    /// Same in the Standoff) is nil. Empty while a Magnet bars the pile.
+    public struct PileOdds: Equatable, Sendable {
+        public var pile: Int
+        public var higher: Double?
+        public var lower: Double?
+        public var same: Double?
+        public func chance(_ g: Guess) -> Double? {
+            switch g {
+            case .higher: return higher
+            case .lower: return lower
+            case .same: return same
+            default: return nil
+            }
+        }
+        /// This pile's best legal call (higher → lower → same on a tie).
+        public var best: (call: Guess, p: Double)? {
+            var out: (call: Guess, p: Double)?
+            for (g, p) in [(Guess.higher, higher), (.lower, lower), (.same, same)] {
+                if let p, p > (out?.p ?? -1) { out = (g, p) }
+            }
+            return out
+        }
+    }
+
+    /// Every playable pile's call odds. A pure read — no rng, no state —
+    /// so the rail numbers, the per-pile tags and the recorded odds can
+    /// never disagree. Empty in the Kowboy's games the assist is dark in.
+    public func callOdds() -> [PileOdds] {
+        guard let run, run.started, status == "playing", let deck, let board,
+              !deck.isEmpty, !runConfig.assistSuppressed else { return [] }
+        let counts = visibleRankCounts()
+        let total = counts.values.reduce(0, +)
+        guard total > 0 else { return [] }
+        let jokers = counts[0] ?? 0
+        let magnets = magnetPiles()
+        var out: [PileOdds] = []
+        for i in 0..<board.size where board.isActive(i) {
+            guard let top = board.top(i) else { continue }
+            if !magnets.isEmpty, !magnets.contains(i) { continue }
+            let blocked = blockedCalls(i)
+            var higher = 1.0, lower = 1.0, same = 1.0
+            if !top.joker {
+                var h = 0, l = 0, s = 0
+                for (v, n) in counts where v != 0 {
+                    if v > top.value { h += n } else if v < top.value { l += n } else { s += n }
+                }
+                higher = Double(h + jokers) / Double(total)
+                lower = Double(l + jokers) / Double(total)
+                same = Double(s + jokers) / Double(total)
+            }
+            out.append(PileOdds(pile: i,
+                                higher: blocked.contains(.higher) ? nil : higher,
+                                lower: blocked.contains(.lower) ? nil : lower,
+                                same: (blocked.contains(.same) || runConfig.standoff) ? nil : same))
+        }
+        return out
+    }
+
+    /// How far under the board's best chance a call may sit and still count
+    /// as "with the odds" (items.js `review.withOddsTolerance`): feeding a
+    /// slightly worse pile to build score is a decision, not a mistake.
+    public static var withOddsTolerance: Double { Tuning.shared.withOddsTolerance }
+
+    /// v7.33: every recorded call, the moment it resolves — the flow's
+    /// telemetry and bark hook. Kept OFF the event stream so traces and
+    /// fixtures never see it.
+    public var callSink: ((CallRecord) -> Void)?
 
     /// Debug logbook: append a standalone entry for a non-engine action.
     public func log(action title: String, lines: [String] = []) { logAction(title, lines) }

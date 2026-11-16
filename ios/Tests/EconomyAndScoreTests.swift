@@ -10,22 +10,28 @@ final class EconomyAndScoreTests: XCTestCase {
     // MARK: - dealFlat
 
     func testDealFlatLadder() {
-        // ECON2 (v6.86): a flat ladder by difficulty rating, boss flat.
-        let ladder = data.items.economy.dealPayouts
-        let boss = data.items.economy.bossPayout
-        XCTAssertEqual(ladder, [4, 5, 6], "the approved v6.86 values")
-        XCTAssertEqual(boss, 7, "the approved v6.86 boss value")
+        // ECON2 (v6.86) + v7.33: a flat ladder by difficulty rating, boss
+        // flat — each × the stage's multiplier, whole coins, half up.
+        let e = data.items.economy
+        XCTAssertEqual(e.dealPayouts.count, 3)
+        XCTAssertFalse(e.stageMultipliers.isEmpty, "v7.33: income scales by stage")
+        func scaled(_ v: Double, _ stage: Int) -> Double { (v * e.stageMultiplier(stage) + 0.5).rounded(.down) }
         for stage in 1...5 {
             for rating in 1...3 {
                 XCTAssertEqual(eco.dealFlat(stage: stage, rating: rating, isBoss: false),
-                               ladder[rating - 1],
-                               "dealPayouts[rating-1], stage-independent")
+                               scaled(e.dealPayouts[rating - 1], stage),
+                               "dealPayouts[rating-1] × the stage multiplier")
             }
-            // A boss pays the flat bossPayout, whatever its rating says.
-            XCTAssertEqual(eco.dealFlat(stage: stage, rating: 0, isBoss: true), boss)
+            // A boss pays the bossPayout rung, whatever its rating says.
+            XCTAssertEqual(eco.dealFlat(stage: stage, rating: 0, isBoss: true), scaled(e.bossPayout, stage))
             XCTAssertEqual(eco.dealFlat(stage: stage, rating: 1, isBoss: true),
                            eco.dealFlat(stage: stage, rating: 3, isBoss: true),
                            "a boss ignores the node's own rating")
+        }
+        // The climb's income RISES with its danger (the review's point).
+        for rating in 1...3 {
+            XCTAssertLessThan(eco.dealFlat(stage: 1, rating: rating, isBoss: false),
+                              eco.dealFlat(stage: 3, rating: rating, isBoss: false))
         }
     }
 
@@ -40,15 +46,17 @@ final class EconomyAndScoreTests: XCTestCase {
     /// endless stage pays exactly the phase-3 (= the only) rates for its
     /// difficulty, boss or not — the v6.78 freeze, subsumed.
     func testEndlessStagesFreezeAtPhaseThreeRates() {
+        // The last multiplier IS the endless rate: stage 3 onward pays the same.
+        let last = data.items.economy.stageMultipliers.count
         for rating in 1...3 {
-            let phase3 = eco.dealFlat(stage: 3, rating: rating, isBoss: false)
-            for stage in [1, 2, 4, 6, 12, 40] {
-                XCTAssertEqual(eco.dealFlat(stage: stage, rating: rating, isBoss: false), phase3,
-                               "stage \(stage) pays the same flat rate, forever")
+            let top = eco.dealFlat(stage: last, rating: rating, isBoss: false)
+            for stage in [last + 1, last + 3, 12, 40] {
+                XCTAssertEqual(eco.dealFlat(stage: stage, rating: rating, isBoss: false), top,
+                               "stage \(stage) pays the final stage's rate, forever")
             }
             XCTAssertEqual(eco.dealFlat(stage: 9, rating: rating, isBoss: true),
-                           eco.dealFlat(stage: 3, rating: rating, isBoss: true),
-                           "endless bosses pay the same flat boss rate too")
+                           eco.dealFlat(stage: last, rating: rating, isBoss: true),
+                           "endless bosses pay the final boss rate too")
         }
     }
 

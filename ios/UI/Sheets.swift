@@ -659,9 +659,8 @@ final class SettingsSheetView: SheetView {
         }
         refreshColorfulRow()
         assistButton.onTap = { [weak self] in
-            guard let self, self.campaign.deckUnlocks.wonAnyStraight() else { return }
-            let on = self.campaign.saveStore.pref("oddsAssist") == "1"
-            self.campaign.saveStore.setPref("oddsAssist", on ? "0" : "1")
+            guard let self, self.campaign.oddsAssistIsChoice() else { return }
+            self.campaign.cycleOddsAssistMode()
             self.refreshAssistRow()
         }
         refreshAssistRow()
@@ -700,17 +699,23 @@ final class SettingsSheetView: SheetView {
     }
 
     private func refreshAssistRow() {
-        if campaign.deckUnlocks.wonAnyStraight() {
-            let on = campaign.saveStore.pref("oddsAssist") == "1"
+        // v7.33: ON from the first climb; a three-way CHOICE once a climb is
+        // won (the Straight-win lock is gone).
+        let mode = campaign.oddsAssistMode()
+        assistButton.setTitle("ODDS: \(mode.title)")
+        if campaign.oddsAssistIsChoice() {
             assistButton.isEnabled = true
-            assistButton.setTitle("ODDS ASSIST: \(on ? "ON" : "OFF")")
-            assistHint.attributedText = CRTKit.attributed(
-                "Glows the pile with the best survival odds.", size: 14, color: CRT.muted)
+            let hint: String
+            switch mode {
+            case .always: hint = "Every pile shows its best call and its chance."
+            case .onTap: hint = "The pile you select shows its chances."
+            case .off: hint = "No chances shown."
+            }
+            assistHint.attributedText = CRTKit.attributed(hint, size: 14, color: CRT.muted)
         } else {
             assistButton.isEnabled = false
-            assistButton.setTitle("ODDS ASSIST · LOCKED")
             assistHint.attributedText = CRTKit.attributed(
-                "Beat a Straight climb with any deck to unlock.", size: 14, color: CRT.muted)
+                "Yours to change after your first climb win.", size: 14, color: CRT.muted)
         }
     }
 
@@ -830,13 +835,22 @@ final class StatsSheetView: SheetView {
             ("\(s.gamesPlayed)", nil, "Climbs played", false),
             ("\(s.campaignsWon)", pct(s.campaignsWon, s.gamesPlayed), "Climbs won", false),
             ("\(s.lifetimeCardsDrawn)", nil, "Cards drawn", false),
-            ("\(s.lifetimeCorrectGuesses)", pct(s.lifetimeCorrectGuesses, s.lifetimeGuesses), "Correct draws", false),
+            // v7.33: once calls are being recorded, "correct" is the player's
+            // own calls right by the rule — item saves are not the player.
+            s.calls.calls > 0
+                ? ("\(s.calls.rawCorrect)", pct(s.calls.rawCorrect, s.calls.calls), "Calls right", false)
+                : ("\(s.lifetimeCorrectGuesses)", pct(s.lifetimeCorrectGuesses, s.lifetimeGuesses), "Correct draws", false),
             ("\(s.lifetimeDopamine)", nil, "Lifetime coins", false),
             // bestCoinsInClimb, NOT bestCampaignDopamine: the latter only ever
             // recorded on a WON climb, so dying with a fat purse counted for
             // nothing and the tile looked broken.
             ("\(s.bestCoinsInClimb)", nil, "Most coins in a climb", false),
-        ]
+        ] + (s.calls.calls > 0 && Tuning.shared.isOn(.decisionFeedback) ? [
+            // v7.33 DECISION QUALITY, lifetime.
+            ("\(s.calls.withOdds)", pct(s.calls.withOdds, s.calls.calls), "Calls with the odds", false),
+            (PhaseOverlayView.luckText(s.calls.luck).figure, nil,
+             "Luck · calls won minus expected", true),
+        ] : [])
         let tw = (w - 10) / 2
         for (i, t) in tiles.enumerated() {
             let tile = statTile(value: t.0, pct: t.1, label: t.2, width: tw, wrapLabel: t.3)

@@ -427,7 +427,7 @@ extension CampaignState {
 
         case "purgeReset":
             let now = Int(removalPrice())
-            let base = Int(shopPrice(data.items.store.removal.price))
+            let base = Int(shopPrice(fixedStorePrice("removal", data.items.store.removal.price)))
             guard now > base else { return nil }
             // He HALVES what it costs today — an odd price rounds UP (9 → 5),
             // matching applyPurgeHalving's target — and the ladder gets

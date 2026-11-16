@@ -75,6 +75,16 @@ public final class CampaignState {
     public internal(set) var totalCoinsEarned = 0
     public internal(set) var allGuessesCorrect = 0
     public internal(set) var allGuessesTotal = 0
+    /// v7.33 DECISION QUALITY: this climb's call tally (every deal folded).
+    public internal(set) var callTally = CallTally()
+    /// v7.33: the opening-row pile floor THIS climb was generated under
+    /// (0 = none) — captured at climb start (the flag + no climb won yet)
+    /// and persisted, so a restore regenerates the same opening row.
+    public internal(set) var openingFloor = 0
+    /// v7.33: the Kowboy deal-slot chance THIS climb's map was rolled at —
+    /// captured at climb start (the debug slider can move mid-climb; the
+    /// map must not). nil = the data file's value (every pre-v7.33 save).
+    public internal(set) var kowboyChanceRun: Double?
     public internal(set) var coins = 0
     public internal(set) var playedCounted = false
     public internal(set) var runWonBanked = false
@@ -1226,7 +1236,25 @@ public final class CampaignState {
         // v7.21 THE KOWBOY's deal-slot chance rides the SAME every-generation
         // seam (fresh climb / next stage / restore) — read live from
         // items.js; genV < 6 maps ignore it (rollType gates the flip).
-        map.config.kowboyDealChance = data.items.mystery.kowboyDealChance
+        // v7.33: …unless this climb captured its own (the debug slider).
+        map.config.kowboyDealChance = kowboyChanceRun ?? data.items.mystery.kowboyDealChance
+    }
+
+    /// v7.33 THE OPENING FLOOR: while a player has never won a climb, the
+    /// opening row of stage 1 seats at least `openingFloor` piles — a
+    /// 3-pile opener on a 13-card deck is a coin flip even for a perfect
+    /// counter, and it shows the biggest reward chip. Applied after EVERY
+    /// generation (fresh climb, next stage, restore) from the climb's
+    /// captured floor, so the map never changes under a running climb. The
+    /// node's danger follows its new pile count (the same expected deck
+    /// over more piles), so the reward chip and rating stay honest.
+    func applyOpeningFloor() {
+        guard openingFloor > 0, let runMap else { return }
+        for n in runMap.nodes where (n.phase ?? 0) == 0 && (n.localRow ?? n.row) == 0 && n.type == "deal" {
+            guard let p = n.piles, p < openingFloor else { continue }
+            if let d = n.targetD { n.targetD = (d + 1) * Double(p) / Double(openingFloor) - 1 }
+            n.piles = openingFloor
+        }
     }
 
     func genRunMap() {
@@ -1235,6 +1263,11 @@ public final class CampaignState {
         // pack config before generating — every later regeneration of this
         // map (next stage, restore) applies the SAME captured flag.
         smallPacksRun = debugSmallRevealedPacksOn()
+        // v7.33: the climb's own Kowboy rate and opening floor, captured once.
+        kowboyChanceRun = Tuning.shared.kowboyRate
+        openingFloor = (Tuning.shared.isOn(.openingFloor)
+                        && (stats.get().campaignsWon == 0 || Tuning.shared.openingFloorAlways))
+            ? Tuning.shared.openingFloorPiles : 0
         applyPackConfig(small: smallPacksRun)
         // THE WHOLE RUN generates up front (all 3 stages, rendered from the
         // start). Later stages use PREDICTED entry decks — entry + the average
@@ -1243,6 +1276,7 @@ public final class CampaignState {
         let prc = map.config.predictedRouteCards
         stageEntryDecks = [entry0, entry0 + prc, entry0 + 2 * prc]
         runMap = map.generateRun(seed: runSeed, entryDecks: stageEntryDecks, opts: runGenOpts())
+        applyOpeningFloor()
         nodePos = nil
         clearedNodes = []
         revealedNodes = []
@@ -1278,6 +1312,7 @@ public final class CampaignState {
         map.setDifficultyTier(difficultyTier)
         applyPackConfig(small: smallPacksRun)   // v7.10: the run's captured flag, every regeneration
         runMap = map.generateRun(seed: runSeed, entryDecks: stageEntryDecks, opts: runGenOpts())
+        applyOpeningFloor()
         lockAllPickupCards()
         ensureGuaranteedJoker()
     }
@@ -1719,7 +1754,12 @@ public final class CampaignState {
     public func rollKowboyGame(_ nodeId: Int) -> String {
         let rng = RNG(seed: mysterySeed(seed: runSeed, nodeId: nodeId, salt: kowboyGameSalt))
         let w = data.items.mystery.kowboyGames
-        let keys = MysteryConfig.kowboyKeys
+        // v7.33 CUT: Blackjack leaves his pool while its switch is on — the
+        // game furthest from higher-or-lower. (Rolled at ARRIVAL, so the
+        // switch is live even mid-climb; a hand already in progress resumes.)
+        let keys = MysteryConfig.kowboyKeys.filter {
+            !($0 == "blackjack" && Tuning.shared.isOn(.cutBlackjack))
+        }
         let totalRaw = keys.reduce(0.0) { $0 + (w[$1] ?? 0) }
         let total = totalRaw == 0 ? 1 : totalRaw
         var r = rng.next() * total
@@ -1943,6 +1983,33 @@ public final class CampaignState {
         allGuessesCorrect += correct
         allGuessesTotal += total
     }
+    /// v7.33 ODDS ASSIST: on from the first climb, a CHOICE after the first
+    /// climb win (the pre-v7.33 Straight-win lock is gone — it rewarded the
+    /// players who needed it least). Until a climb is won the mode is the
+    /// switchboard's default (ALWAYS); after it, the player's own pref
+    /// ("oddsMode"), which starts from that same default — or from the old
+    /// on/off pref for a player who had already unlocked and set it.
+    public func oddsAssistIsChoice() -> Bool { stats.get().campaignsWon > 0 }
+    public func oddsAssistMode() -> OddsAssistMode {
+        let fallback = Tuning.shared.assistDefault
+        guard oddsAssistIsChoice() else { return fallback }
+        if let m = saveStore.pref("oddsMode").flatMap(OddsAssistMode.init(rawValue:)) { return m }
+        switch saveStore.pref("oddsAssist") {
+        case "1": return .always
+        case "0": return .onTap
+        default: return fallback
+        }
+    }
+    public func setOddsAssistMode(_ m: OddsAssistMode) { saveStore.setPref("oddsMode", m.rawValue) }
+    /// The next mode in the ALWAYS → ON TAP → OFF cycle (the settings rows).
+    public func cycleOddsAssistMode() {
+        let all = OddsAssistMode.allCases
+        let i = all.firstIndex(of: oddsAssistMode()) ?? 0
+        setOddsAssistMode(all[(i + 1) % all.count])
+    }
+
+    /// v7.33: fold one deal's decision tally into the climb's.
+    public func addCallTally(_ t: CallTally) { callTally = callTally + t }
     public func markPlayed() { playedCounted = true }
     public func isPlayedCounted() -> Bool { playedCounted }
 
@@ -1993,6 +2060,12 @@ public final class CampaignState {
         default: return p
         }
     }
+    /// v7.33: the store's FIXED prices (the Purge base, the Mystery
+    /// Same-Power, the single card, the services) read through the debug
+    /// price editor's override, under the "service" class key.
+    func fixedStorePrice(_ id: String, _ dataPrice: Double) -> Double {
+        Tuning.shared.price(klass: "service", id: id, data: dataPrice, legacy: nil)
+    }
     public func priceOf(_ typeId: String) -> Double {
         guard data.stickerTypes.get(typeId) != nil else { return .infinity }
         if freeShopCovers("sticker") { return 0 }
@@ -2034,7 +2107,7 @@ public final class CampaignState {
         let stepCut = equippedPillarDefs().filter { $0.effect == "purgeStepDiscount" }
             .reduce(0.0) { $0 + $1.value }
         let step = max(0, cfg.priceStep + Double(purgeStepBonus) - stepCut)
-        let raw = cfg.price + step * Double(removalsBought)
+        let raw = fixedStorePrice("removal", cfg.price) + step * Double(removalsBought)
         // PURGE COUPON (v6.76): the accumulated purgePriceCut comes off the
         // ladder, floored at the Coupon def's `min` while any cut is banked
         // (the floor is derived, never persisted — the web's formula). The
@@ -2097,7 +2170,7 @@ public final class CampaignState {
     @discardableResult
     public func applyPurgeHalving(stepIncrease: Int) -> (from: Int, to: Int) {
         let before = Int(removalPrice())
-        let floor = Int(shopPrice(data.items.store.removal.price))
+        let floor = Int(shopPrice(fixedStorePrice("removal", data.items.store.removal.price)))
         let target = max(floor, (before + 1) / 2)
         // Steepen FIRST, then discount down to the promised number — otherwise
         // the steeper step immediately claws back part of the halving and the
@@ -2269,7 +2342,7 @@ public final class CampaignState {
         // per-climb sticker count lives here too — standalone stickers only.
         if data.stickerTypes.get(typeId) != nil { stickersBought += 1 }
         guard !isExhibition() else { return }
-        stats.bumpItemBought(typeId)
+        stats.bumpItemBought(typeId, deck: deckId)
     }
 
     /// `priceOverride`: a SHELF purchase passes its slot's resolved price
@@ -2787,7 +2860,7 @@ public final class CampaignState {
         case "samepower":
             // The MYSTERY slot has no concrete id: it prices from its own
             // store config block, through the same shopPrice/mod chokepoint.
-            return s.mystery ? storeModPrice(shopPrice(data.items.store.mysterySamePower.price))
+            return s.mystery ? storeModPrice(shopPrice(fixedStorePrice("mysterySamePower", data.items.store.mysterySamePower.price)))
                              : priceOfSamePower(s.id)
         // The shelf tile must quote what the picker will actually charge —
         // both the climb ladder and the deck multiplier.
@@ -2795,13 +2868,13 @@ public final class CampaignState {
         // ONE-SHOT SERVICES (v7.22): priced from their own store.services
         // def, through the same shopPrice/mod chokepoint as the mystery slot.
         case "service":
-            return data.items.store.service(s.id).map { storeModPrice(shopPrice($0.price)) } ?? .infinity
+            return data.items.store.service(s.id).map { storeModPrice(shopPrice(fixedStorePrice($0.id, $0.price))) } ?? .infinity
         // A single card is priced by what it carries: base plus stickerStep
         // for every sticker on it (Jokers keep their own flat price).
         case "card":
             if s.card?.joker == true { return storeModPrice(shopPrice(data.items.store.card.jokerPrice)) }
             let stickers = Double(s.card?.stickers.count ?? 0)
-            return storeModPrice(shopPrice(data.items.store.card.price
+            return storeModPrice(shopPrice(fixedStorePrice("card", data.items.store.card.price)
                                            + stickers * data.items.store.card.stickerStep))
         default:          return priceOfPack(s.id)
         }
@@ -3105,6 +3178,7 @@ public final class CampaignState {
         totalCoinsEarned = 0
         allGuessesCorrect = 0
         allGuessesTotal = 0
+        callTally = CallTally()
         coins = 0
         playedCounted = false
         runWonBanked = false

@@ -51,6 +51,35 @@ public enum JSONStore {
 
 // MARK: - Stats
 
+/// v7.33: one deck's own record — what the deck-select rule card prints.
+/// Best SCORE stays on `StatsRecord.deckTierBest` (per tier); this adds the
+/// rest. Exhibition climbs never touch it.
+public struct DeckRecord: Sendable, Equatable {
+    public var climbs = 0
+    public var climbsWon = 0
+    /// Deepest stage reached, 1-based (endless stages keep counting).
+    public var furthestStage = 0
+    /// Times each item was bought while climbing with this deck.
+    public var itemsBought: [String: Int] = [:]
+    public init() {}
+    /// The most-bought item (ties → the id that sorts first, so it is stable).
+    public var favouriteItem: String? {
+        itemsBought.filter { $0.value > 0 }
+            .max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+    }
+    var json: JSONValue {
+        .object(["climbs": .number(Double(climbs)), "won": .number(Double(climbsWon)),
+                 "stage": .number(Double(furthestStage)),
+                 "items": .object(itemsBought.mapValues { .number(Double($0)) })])
+    }
+    init(json: JSONValue?) {
+        guard let o = json?.asObject else { return }
+        climbs = Int(o["climbs"]?.asNumber ?? 0); climbsWon = Int(o["won"]?.asNumber ?? 0)
+        furthestStage = Int(o["stage"]?.asNumber ?? 0)
+        for (k, v) in o["items"]?.asObject ?? [:] { if let n = v.asNumber, n > 0 { itemsBought[k] = Int(n) } }
+    }
+}
+
 /// The lifetime campaign record (`ninelives.stats.v1`). Absent/corrupted storage
 /// always reads as the defaults; unknown fields are ignored on read, so the shape
 /// can grow without a migration.
@@ -124,6 +153,11 @@ public struct StatsRecord: Sendable, Equatable {
     /// you actually reach for and not just what you've seen once. Exhibition
     /// buys are excluded, exactly as they are for the unlock counters.
     public var itemsBought: [String: Int] = [:]
+    /// v7.33 DECISION QUALITY, lifetime: every recorded call's odds folded
+    /// (calls, with the odds, expected, right by the rule, item saves).
+    public var calls = CallTally()
+    /// v7.33: per-deck records, keyed by deck id.
+    public var deckRecords: [String: DeckRecord] = [:]
 
     public init() {}
 
@@ -220,6 +254,8 @@ public struct StatsRecord: Sendable, Equatable {
             if let n = v.asNumber { s.deckTierBest[k] = max(s.deckTierBest[k] ?? 0, Int(n)) }
         }
         for (k, v) in o["itemsBought"]?.asObject ?? [:] { if let n = v.asNumber, n > 0 { s.itemsBought[k] = Int(n) } }
+        s.calls = CallTally(json: o["calls"])
+        for (k, v) in o["deckRecords"]?.asObject ?? [:] { s.deckRecords[k] = DeckRecord(json: v) }
         return s
     }
 
@@ -245,6 +281,8 @@ public struct StatsRecord: Sendable, Equatable {
         o["deckTierWins"] = .object(deckTierWins.mapValues { .bool($0) })
         o["deckTierBest"] = .object(deckTierBest.mapValues { .number(Double($0)) })
         o["itemsBought"] = .object(itemsBought.mapValues { .number(Double($0)) })
+        o["calls"] = calls.json
+        o["deckRecords"] = .object(deckRecords.mapValues { $0.json })
         return o
     }
 }
@@ -277,10 +315,12 @@ public final class Stats {
     /// Record one BUY of shop item `id` (the Collection's lifetime tally).
     /// Keyed by the registry id, which is stable across renames by contract,
     /// so the count survives an item being relabelled.
-    public func bumpItemBought(_ id: String, _ n: Int = 1) {
+    public func bumpItemBought(_ id: String, _ n: Int = 1, deck: String? = nil) {
         guard !id.isEmpty, n > 0 else { return }
         var s = get()
         s.itemsBought[id, default: 0] += n
+        // v7.33: the buying deck's own tally (its "favourite item").
+        if let deck { s.deckRecords[deck, default: DeckRecord()].itemsBought[id, default: 0] += n }
         put(s)
     }
     public func bumpAll(_ counters: [String: Int]) {
