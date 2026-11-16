@@ -200,6 +200,7 @@ final class DebugPanelViewController: UIViewController, UIGestureRecognizerDeleg
     private func build() {
         content.subviews.forEach { $0.removeFromSuperview() }
         y = 0
+        buildReviewSection()   // v7.33: the review switchboard, on top
         buildDealSection()
         buildEconomySection()
         buildDeckSection()
@@ -211,6 +212,120 @@ final class DebugPanelViewController: UIViewController, UIGestureRecognizerDeleg
         buildEventLogSection()
         content.frame = CGRect(x: 0, y: 0, width: contentWidth, height: y)
         scroll.contentSize = CGSize(width: contentWidth, height: y)
+    }
+
+    // MARK: - v7.33 THE REVIEW SWITCHBOARD
+
+    /// One switch per review change and per proposed cut (`DesignFlag`), the
+    /// Odds Assist mode, the opening floor's scope, the Kowboy node rate and
+    /// the door to the price editor. Every control writes `Tuning.shared`,
+    /// which persists at once and applies without a rebuild; the live deal
+    /// and the store repaint on the spot. Anything that shapes MAP
+    /// GENERATION (the floor, the Kowboy rate) takes effect on the next climb.
+    private func buildReviewSection() {
+        header("Review · changes")
+        textLine("each switch applies now and persists")
+        for f in DesignFlag.allCases where !f.isCut { flagRow(f) }
+        textLine("Odds Assist (sets your own choice too)")
+        let mode = flow.campaign.oddsAssistMode()
+        buttonRow(OddsAssistMode.allCases.map { m in
+            Btn(m.title, role: m == mode ? .charged : .plain) { [weak self] in
+                guard let self else { return }
+                Tuning.shared.assistDefault = m
+                self.flow.campaign.setOddsAssistMode(m)
+                self.reviewChanged()
+            }
+        })
+        let always = Tuning.shared.openingFloorAlways
+        buttonRow([
+            Btn("floor: until first win", role: always ? .plain : .charged) { [weak self] in
+                Tuning.shared.openingFloorAlways = false; self?.reviewChanged()
+            },
+            Btn("floor: every climb", role: always ? .charged : .plain) { [weak self] in
+                Tuning.shared.openingFloorAlways = true; self?.reviewChanged()
+            },
+        ])
+        buttonRow([
+            Btn("replay the coach (3 calls)") { [weak self] in
+                self?.flow.campaign.saveStore.setPref("coachCalls", "0")
+                self?.note("the next three climb calls are coached")
+                self?.reviewChanged()
+            },
+        ])
+
+        header("Review · cuts")
+        textLine("ON = cut. OFF brings it back.")
+        for f in DesignFlag.allCases where f.isCut { flagRow(f) }
+
+        // THE KOWBOY NODE RATE: a real slider, 0–100% in 5% steps. Each new
+        // climb captures the rate it is generated at.
+        let dataRate = GameData.shared.items.mystery.kowboyDealChance
+        let rate = Tuning.shared.kowboyRate ?? dataRate
+        let rateLabel = UILabel()
+        func paintRate(_ v: Double) {
+            let over = Tuning.shared.kowboyRate != nil
+            rateLabel.attributedText = CRTKit.attributed(
+                "Kowboy node rate: \(Int((v * 100).rounded()))%"
+                + (over ? "  (data file: \(Int((dataRate * 100).rounded()))%)" : "  (data file)"),
+                size: 14, color: over ? CRT.gold : CRT.cardFace)
+        }
+        paintRate(rate)
+        rateLabel.frame = CGRect(x: 0, y: y, width: contentWidth, height: 18)
+        content.addSubview(rateLabel)
+        y += 22
+        let slider = UISlider(frame: CGRect(x: 0, y: y, width: contentWidth - 78, height: 32))
+        slider.minimumValue = 0; slider.maximumValue = 1
+        slider.value = Float(rate)
+        slider.minimumTrackTintColor = CRT.phosphor
+        slider.maximumTrackTintColor = CRT.feltDeep
+        slider.thumbTintColor = CRT.gold
+        slider.addAction(UIAction { _ in
+            let v = (Double(slider.value) * 20).rounded() / 20
+            slider.value = Float(v)
+            Tuning.shared.kowboyRate = v
+            paintRate(v)
+        }, for: .valueChanged)
+        content.addSubview(slider)
+        let dataBtn = PixelButtonView("DATA", role: .plain, fontSize: 14)
+        dataBtn.frame = CGRect(x: contentWidth - 70, y: y, width: 70, height: 32)
+        dataBtn.onTap = {
+            Tuning.shared.kowboyRate = nil
+            slider.value = Float(dataRate)
+            paintRate(dataRate)
+        }
+        content.addSubview(dataBtn)
+        y += 40
+        textLine("the rate applies to the NEXT climb's map")
+
+        let overridden = Tuning.shared.overriddenKeys.count
+        buttonRow([
+            Btn(overridden == 0 ? "◉ PRICE EDITOR" : "◉ PRICE EDITOR · \(overridden) overridden",
+                role: .gold) { [weak self] in
+                let vc = PriceEditorViewController()
+                vc.modalPresentationStyle = .fullScreen
+                self?.present(vc, animated: false)
+            },
+            Btn("reset switchboard", role: .danger) { [weak self] in
+                Tuning.shared.resetAll()
+                self?.reviewChanged()
+            },
+        ])
+    }
+
+    private func flagRow(_ f: DesignFlag) {
+        let on = Tuning.shared.isOn(f)
+        buttonRow([
+            Btn("\(f.title): \(on ? "ON" : "OFF")", role: on ? .charged : .plain) { [weak self] in
+                Tuning.shared.set(f, !on)
+                self?.reviewChanged()
+            },
+        ], height: 34)
+    }
+
+    /// A switch moved: redraw the panel and whatever is live underneath it.
+    private func reviewChanged() {
+        build()
+        flow.reviewTuningChanged()
     }
 
     /// AUDIO (silent-device diagnosis): Sound.shared.diagnostics() in a box —

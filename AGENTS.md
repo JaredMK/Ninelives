@@ -952,6 +952,14 @@ counts the fire — only its display state goes. Pinned in `V730BatchTests`.
 
 ### Debug
 
+- **The review switchboard (v7.34)** sits at the top of the 🐞 panel:
+  one row per `DesignFlag` (changes, then cuts), the Odds Assist mode, the
+  opening floor's scope, REPLAY THE COACH, the Kowboy node-rate slider and
+  the door to `PriceEditorViewController` (every active item by class: a
+  price stepper and a tier chip writing `Tuning` overrides; RESET ALL TO
+  DATA FILE). A new review-style change gets a `DesignFlag` and appears
+  there automatically — never a one-off debug pref.
+
 - The 🐞 entry is hidden unless debug access is on (`?debug`, or 7 quick taps
   on the build footer). The debug event log is a capped ring buffer rendering
   only the newest 50 — unbounded log rendering was a measured store-lag cause.
