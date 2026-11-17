@@ -92,6 +92,57 @@ public enum MapArt {
         }
     }
 
+    /// v7.35 THE DEAL CHIP: what a deal node IS before the player commits —
+    /// the reward on the gold row with the deal's DANGER beside it (1–3
+    /// pips: the same rating the reward ladder reads), and the PILE COUNT on
+    /// an ink row beneath when the deal will seat exactly that many. A
+    /// subset deal solves its piles at deal time, so its chip states the
+    /// danger and no pile count rather than promise a number it may not keep.
+    public static func dealChip(reward: Int, danger: Int, piles: Int?) -> UIImage {
+        baked("dealchip-\(reward)-\(danger)-\(piles ?? -1)") {
+            let font = CRT.Font.of(20), small = CRT.Font.of(14)
+            let coin = "◉\(reward)" as NSString
+            let cs = coin.size(withAttributes: [.font: font])
+            let pip: CGFloat = 6, pipGap: CGFloat = 3
+            let pipsW = pip * 3 + pipGap * 2
+            let pilesText = piles.map { "\($0) PILES" as NSString }
+            let ps = pilesText?.size(withAttributes: [.font: small]) ?? .zero
+            let w = max(ceil(cs.width) + 8 + pipsW + 12, ceil(ps.width) + 12)
+            let topH: CGFloat = 24, botH: CGFloat = pilesText == nil ? 0 : 18
+            let h = topH + botH
+            return PixelTexture.image(size: CGSize(width: w + 2, height: h + 2)) { cg in
+                cg.setFillColor(CRT.shadow.cgColor)
+                cg.fill(CGRect(x: 2, y: 2, width: w, height: h))
+                cg.setFillColor(CRT.gold.cgColor)
+                cg.fill(CGRect(x: 0, y: 0, width: w, height: topH))
+                if botH > 0 {
+                    cg.setFillColor(CRT.ink.cgColor)
+                    cg.fill(CGRect(x: 0, y: topH, width: w, height: botH))
+                }
+                cg.setFillColor(CRT.ink.cgColor)
+                for r in [CGRect(x: 0, y: 0, width: w, height: 2), CGRect(x: 0, y: h - 2, width: w, height: 2),
+                          CGRect(x: 0, y: 0, width: 2, height: h), CGRect(x: w - 2, y: 0, width: 2, height: h)] { cg.fill(r) }
+                // Danger pips: filled = danger, hollow = headroom.
+                let px0 = w - 6 - pipsW, py = (topH - pip) / 2
+                for i in 0..<3 {
+                    let r = CGRect(x: px0 + CGFloat(i) * (pip + pipGap), y: py, width: pip, height: pip)
+                    cg.setFillColor(CRT.ink.cgColor)
+                    cg.fill(r)
+                    if i >= danger {
+                        cg.setFillColor(CRT.gold.cgColor)
+                        cg.fill(r.insetBy(dx: 1.5, dy: 1.5))
+                    }
+                }
+                UIGraphicsPushContext(cg)
+                coin.draw(at: CGPoint(x: 6, y: (topH - cs.height) / 2),
+                          withAttributes: [.font: font, .foregroundColor: CRT.ink])
+                pilesText?.draw(at: CGPoint(x: (w - ps.width) / 2, y: topH + (botH - ps.height) / 2),
+                                withAttributes: [.font: small, .foregroundColor: CRT.cardFace])
+                UIGraphicsPopContext()
+            }
+        }
+    }
+
     /// The gold coin-reward chip under a deal/boss cluster.
     public static func rewardChip(_ amount: Int) -> UIImage {
         baked("chip-\(amount)") {

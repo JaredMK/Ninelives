@@ -71,7 +71,8 @@
       "icon": "∅",
       "price": 5,
       "priceStep": 2,
-      "description": "Permanently purge a card from your deck — the price climbs each use"
+      "resetAtBoss": true,
+      "description": "Permanently purge a card from your deck — the price climbs each use and resets at each boss"
     },
     "sell": {
       "common": 1,
@@ -1497,7 +1498,7 @@
       "tier": "uncommon",
       "price": 4,
       "priceV1": 6,
-      "description": "The store's [[purge|Purge]] price climbs +1 per Purge instead of +2\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price"
+      "description": "The shop's [[purge|Purge]] price climbs +1 per Purge instead of +2\n[[dealEnd|At deal end]] → +X coins, X = the shop's current Purge price"
     },
     {
       "id": "freebie",
@@ -1514,7 +1515,7 @@
       "tier": "uncommon",
       "price": 5,
       "priceV1": 6,
-      "description": "One random item in every store costs 0\nWhen a stickered card lands in this column → +1 coin"
+      "description": "One random item in every shop costs 0\nWhen a stickered card lands in this column → +1 coin"
     },
     {
       "id": "rareHunter",
@@ -1532,7 +1533,7 @@
       "tier": "uncommon",
       "price": 4,
       "priceV1": 6,
-      "description": "Rare items appear in the store twice as often\n[[dealEnd|At deal end]] → +1 coin per sticker bought in the shop this climb"
+      "description": "Rare items appear in the shop twice as often\n[[dealEnd|At deal end]] → +1 coin per sticker bought in the shop this climb"
     },
     {
       "id": "twoWard",
@@ -1871,7 +1872,7 @@
       "tier": "rare",
       "price": 9,
       "priceV1": 6,
-      "description": "A Same-Power is always offered in the store\nStart each deal with the Same Shield charged"
+      "description": "A Same-Power is always offered in the shop\nStart each deal with the Same Shield charged"
     },
     {
       "id": "zeroRanksBury",
@@ -2183,7 +2184,7 @@
       "tier": "uncommon",
       "price": 4,
       "priceV1": 6,
-      "description": "On purchase → halve the store's [[purge|Purge]] price\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price"
+      "description": "On purchase → halve the shop's [[purge|Purge]] price\n[[dealEnd|At deal end]] → +X coins, X = the shop's current Purge price"
     },
     {
       "id": "firstFree",
@@ -2195,7 +2196,7 @@
       "tier": "uncommon",
       "price": 7,
       "priceV1": 6,
-      "description": "First restock of each store and first reshuffle of each deal are free\n[[dealEnd|At deal end]] → +2 coins"
+      "description": "First restock of each shop and first reshuffle of each deal are free\n[[dealEnd|At deal end]] → +2 coins"
     },
     {
       "id": "eightPeek",
@@ -2741,7 +2742,7 @@
       "tier": "uncommon",
       "price": 10,
       "priceV1": 6,
-      "description": "−1 to the store's [[purge|Purge]] price per ♦-topped pile in this column (minimum 5)"
+      "description": "−1 to the shop's [[purge|Purge]] price per ♦-topped pile in this column (minimum 5)"
     },
     {
       "id": "bonusResetPeek",
@@ -3024,6 +3025,9 @@
         "3": 1,
         "4": 1
       }
+    },
+    "slyrex": {
+      "polarPickupChance": 0.5
     }
   },
   "mapCards": {

@@ -158,6 +158,7 @@ public final class DealViewController: UIViewController {
         // real layout when they land.
         if scene == nil {
             scene = DealScene(size: view.bounds.size)
+            scene.speed = CGFloat(Pace.speed)   // v7.35: Settings · DEAL SPEED
             scene.safeInsets = view.safeAreaInsets
             switch mode {
             case .debug(let setup):
@@ -176,7 +177,7 @@ public final class DealViewController: UIViewController {
                 controller.onOutcome = { [weak self] outcome in
                     guard let self else { return }
                     // Let the end presentation read, then hand the fold up.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + (outcome.won ? 1.4 : 1.2)) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Pace.t(outcome.won ? 1.4 : 1.2)) {
                         self.onOutcome?(outcome)
                     }
                 }
@@ -649,7 +650,12 @@ public final class DealViewController: UIViewController {
         // v7.22: the bark is bigger/bolder (the scene's kowboyBark) and the
         // beat holds longer before resolving — his call was too easy to miss.
         scene.kowboyBark(MysteryCast.kowboyCallBark(move.call), at: move.pile)
-        Sound.shared.encounter()
+        // v7.35: his call sounds like a CALL (the arrival cue fired on every move).
+        switch move.call {
+        case .higher: Sound.shared.guessHigher()
+        case .lower: Sound.shared.guessLower()
+        default: Sound.shared.guessSame()
+        }
         kowboyTimer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: false) { [weak self] t in
             t.invalidate()
             guard let self, let c = self.controller else { return }
@@ -812,6 +818,12 @@ public final class DealViewController: UIViewController {
                                                   standardColors: controller.isRedOrBlack,
                                                   excludedSuits: controller.excludedSuits()),
                         animated: false)
+            } else if case .zen = mode {
+                // v7.35 FIX: a Zen deal is not the campaign's deck — the
+                // inspector opened the saved CLIMB deck here (the wrong
+                // cards entirely). Zen's deck is the histogram: say so.
+                scene.showHelp(title: "Deck",
+                               body: "\(controller.remainingCardIds().count) cards to come. The bars above count them by rank.")
             } else {
                 present(DeckInspectViewController(campaign: sharedCampaign!), animated: false)
             }
@@ -821,6 +833,9 @@ public final class DealViewController: UIViewController {
         scene.setSelected(nil)
         controller.refreshAll()
     }
+
+    /// v7.35: re-read the deal speed (Settings changed it mid-deal).
+    func applyDealSpeed() { scene?.speed = CGFloat(Pace.speed) }
 
     // MARK: - Pile fan overlay (the web's openPileFan)
 

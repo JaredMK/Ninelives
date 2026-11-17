@@ -96,7 +96,7 @@ public final class TopShellView: UIView {
            let def = GameData.shared.samePowerTypes.get(pid) {
             showHelp(title: def.label, body: lastCampaign?.itemDescriptionMarkup(def) ?? def.descriptionMarkup)
         } else {
-            showHelp(title: "Same Power", body: "None equipped")
+            showHelp(title: "Same-Power", body: "None equipped")
         }
     }
 

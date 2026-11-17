@@ -87,7 +87,7 @@ final class V714BatchTests: XCTestCase {
         let c = climb()
         let def = data.pillarTypes.get("bulkRate")!
         XCTAssertEqual(def.value, 1, "the cut is 1 → 2 − 1 = +1 a purge")
-        XCTAssertTrue(def.description.hasPrefix("The store's Purge price climbs +1 per Purge instead of +2"))
+        XCTAssertTrue(def.description.hasPrefix("The shop's Purge price climbs +1 per Purge instead of +2"))
         c.pillarInventory["bulkRate", default: 0] += 1
         c.setColumnPillar(col: 0, typeId: "bulkRate")
         let p0 = Int(c.removalPrice())

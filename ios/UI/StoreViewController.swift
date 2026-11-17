@@ -614,7 +614,7 @@ public final class StoreViewController: UIViewController {
         // A family-blocked column (v6.76 sameTolerance) answers its tap with
         // the engine's reason, on the shared prompt bar.
         d.onBlocked = { [weak self] reason in
-            self?.prompt.show(reason, help: "Pick another column, or move the pillar that's there first.",
+            self?.prompt.show(reason, help: "Pick another column.",
                               actions: [.init("OK", role: .plain) { [weak self] in self?.prompt.hide() }])
         }
         d.frame = view.bounds
@@ -648,7 +648,7 @@ public final class StoreViewController: UIViewController {
                                                   mode: .buySticker(slot: slot, typeId: s.id)) { [weak self] picked in
                 guard let self else { return }
                 if picked != nil {
-                    Haptics.purchase()
+                    Haptics.purchase(sound: false)
                     self.setMessage("\(GameData.shared.stickerTypes.get(s.id)?.label ?? "Sticker") applied.")
                 }
                 self.render()
@@ -663,7 +663,7 @@ public final class StoreViewController: UIViewController {
                                                   mode: .removal(price: price)) { [weak self] picked in
                 guard let self else { return }
                 if picked != nil {
-                    Haptics.purchase()
+                    Haptics.purchase(sound: false)
                     self.setMessage("A card was purged. The deck is thinner.")
                 }
                 self.render()
@@ -704,7 +704,7 @@ public final class StoreViewController: UIViewController {
                         guard let self else { return }
                         if let replaceId, replaceId != sourceId,
                            self.campaign.buyService(slot: slot, cardId: sourceId, replacing: replaceId) {
-                            Haptics.purchase()
+                            Haptics.purchase(sound: false)
                             Sound.shared.swapCard()
                             PersistenceHolder.shared?.checkpoint(self.campaign)
                             self.setMessage("The copy took its place.")
@@ -720,7 +720,7 @@ public final class StoreViewController: UIViewController {
                                                   mode: .service(slot: slot, serviceId: s.id)) { [weak self] picked in
                 guard let self else { return }
                 if picked != nil {
-                    Haptics.purchase()
+                    Haptics.purchase(sound: false)
                     self.setMessage("The card is scrubbed clean.")
                 }
                 self.render()
@@ -1085,7 +1085,7 @@ public final class StoreViewController: UIViewController {
                 self.prompt.hide()
                 if self.campaign.rerollStore() {
                     Sound.shared.refresh()
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    Feel.impact(.light)
                     self.logShopRolls()   // the restocked shelf's rolls, climb-locked
                     self.render()
                 }
@@ -1490,14 +1490,16 @@ extension StoreTileView {
 
 /// Purchase feedback: the warm cha-ching + a medium haptic thump together.
 enum Haptics {
-    static func purchase() {
-        Sound.shared.purchase()
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    /// `sound: false` for a buy that ran through a card picker — the picker
+    /// already played its own landing cue (v7.35: the two used to stack).
+    static func purchase(sound: Bool = true) {
+        if sound { Sound.shared.purchase() }
+        Feel.impact(.medium)
     }
     /// Sale feedback: the reversed till (confirm, then the rising ting) + the
     /// same medium thump — a sale and a buy must not sound identical.
     static func sell() {
         Sound.shared.sell()
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Feel.impact(.medium)
     }
 }

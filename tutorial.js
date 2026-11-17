@@ -131,7 +131,7 @@ const NINELIVES_TUTORIAL = {
     "Ties kill on Higher or Lower. Call Same, or carry a Same-Safe.",
     "Anchor a tiny pile and it stops dragging your payout down.",
     "Pinky believes in you.",
-    "Rerolls climb in price within a shop visit. Next store, fresh price.",
+    "Restocks climb in price within a shop visit. Next shop, fresh price.",
     "Bosses always deal your whole deck. Keep it lean.",
     "Hold the histogram and drag. It counts how many cards are higher, lower, or same.",
     "Fan mode spreads a pile so you can see every card in it.",
@@ -251,7 +251,7 @@ const NINELIVES_TUTORIAL = {
     },
     slyrex: {
       start: "Six 2s, six Aces, one 8",
-      twist: "Extremes. A 2 only climbs, an Ace only falls.",
+      twist: "Half the cards he picks up arrive as a 2 or an Ace.",
       voice: {
         select: ["All teeth, no middle."],
         dealStart: ["Twos and Aces. Easy money.", "Mind the pairs. They bite."],

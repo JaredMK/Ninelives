@@ -101,7 +101,15 @@ public final class DealController {
     /// v7.25: a table game's `.won` lands INSIDE the losing hand's call —
     /// the finish waits for the bust/miss card to land and the popup to show.
     private var awaitingTableFinish = false
+    /// MOTION only (v7.35): the iOS Reduce Motion setting, or the autoplay
+    /// harness. Card flights, the cascade and the death sequence shorten;
+    /// prompts, music and cues are untouched.
     private var reduceMotion: Bool
+    /// The debug AUTOPLAY harness (the launch flag this used to share with
+    /// `reduceMotion`): consent prompts resolve themselves and the deal's
+    /// music stays quiet. Never set by an accessibility setting — a player
+    /// who reduces motion still answers their own Second Wind.
+    private var autoResolve: Bool
     private var redealCost: Double = DealPlanner.redealBaseCost
     public private(set) var reshuffleIndex = 0
     /// The deal's initial per-suit composition (the deck band's "8/13").
@@ -125,7 +133,8 @@ public final class DealController {
     public init(setup: Setup, scene: DealScene) {
         self.mode = .debug(setup)
         self.scene = scene
-        self.reduceMotion = setup.reduceMotion
+        self.autoResolve = setup.reduceMotion
+        self.reduceMotion = setup.reduceMotion || UIAccessibility.isReduceMotionEnabled
         self.campaign = CampaignState()
         self.runMap = nil
         campaign.setDeck(setup.deckId)
@@ -133,7 +142,7 @@ public final class DealController {
         campaign.setSeedOverride(setup.seed)
         campaign.reset()
         scene.controller = self
-        scene.reduceMotion = setup.reduceMotion
+        scene.reduceMotion = self.reduceMotion
     }
 
     /// Campaign/Zen entry on the SHARED campaign.
@@ -143,11 +152,12 @@ public final class DealController {
         self.scene = scene
         self.campaign = campaign
         self.runMap = runMap
-        self.reduceMotion = reduceMotion
+        self.autoResolve = reduceMotion
+        self.reduceMotion = reduceMotion || UIAccessibility.isReduceMotionEnabled
         if case .campaign(let p) = mode { plan = p; redealCost = p.redealCost; reshuffleIndex = p.reshuffleIndex }
         if case .zen(let p, _) = mode { plan = p }
         scene.controller = self
-        scene.reduceMotion = reduceMotion
+        scene.reduceMotion = self.reduceMotion
         // v7.29 THE DECK-CHANGE HOOK: any campaign deck write while a deal is
         // live (a Commons carrier re-reading its rank/suit, an inventory
         // sticker, a purge from the tray…) re-syncs the board's faces and the
@@ -363,9 +373,9 @@ public final class DealController {
         engine.start(seedOverride: setup.seed)
         engine.startRun(pillars: pillars, bases: bases, samePower: .some(samePower))
         DebugEventLog.shared.resetEngineCursor()
-        engine.run.rippleNeedsConsent = onRippleOffer != nil && !reduceMotion
-        engine.run.secondWindNeedsConsent = onSecondWindOffer != nil && !reduceMotion
-        engine.run.samePowerNeedsConsent = onPowerShuffleOffer != nil && !reduceMotion
+        engine.run.rippleNeedsConsent = onRippleOffer != nil && !autoResolve
+        engine.run.secondWindNeedsConsent = onSecondWindOffer != nil && !autoResolve
+        engine.run.samePowerNeedsConsent = onPowerShuffleOffer != nil && !autoResolve
         _ = specs
         scene.slotsVisible = true   // debug deals are campaign-shaped
         scene.isZen = false
@@ -492,9 +502,9 @@ public final class DealController {
         // FIRST-RUN TUTORIAL: the guided Zen deal rearranges its opening (a 3
         // on pile 1, an Ace on the deck) BEFORE anything renders.
         if isZen { preDealArrange?(engine) }
-        engine.run.rippleNeedsConsent = onRippleOffer != nil && !reduceMotion
-        engine.run.secondWindNeedsConsent = onSecondWindOffer != nil && !reduceMotion
-        engine.run.samePowerNeedsConsent = onPowerShuffleOffer != nil && !reduceMotion
+        engine.run.rippleNeedsConsent = onRippleOffer != nil && !autoResolve
+        engine.run.secondWindNeedsConsent = onSecondWindOffer != nil && !autoResolve
+        engine.run.samePowerNeedsConsent = onPowerShuffleOffer != nil && !autoResolve
         // MID-DEAL RESUME (anti-savescum): a kill mid-deal left an exact
         // snapshot. Restore it over the freshly-dealt engine (same plan, same
         // seed) and the deal CONTINUES — same piles, same remaining deck
@@ -595,7 +605,7 @@ public final class DealController {
         interactionLocked = true
         assistGate.dealOutStarted()   // idempotent — boot armed it already
         scene.charReset()
-        if !reduceMotion { Sound.shared.deal() }
+        if !autoResolve { Sound.shared.deal() }
         let n = engine.board.size
         let tops: [CardArt.Face?] = (0..<n).map { i in
             // v7.25: his hole card flies face-DOWN in the cascade.
@@ -661,7 +671,7 @@ public final class DealController {
             tableDealsInFlight += 1
             animQueue.add(priority: 0) { [weak self] done in
                 guard let self else { done(); return }
-                if !self.reduceMotion { Sound.shared.deal() }
+                if !self.autoResolve { Sound.shared.deal() }
                 self.scene.flyDraw(face: face, to: index, stickers: faceDown ? [] : card.stickers) { [weak self] in
                     guard let self else { done(); return }
                     self.scene.endHold(index)
@@ -875,11 +885,9 @@ public final class DealController {
             // NO cue here (sound audit): the accompanying `.resolved` lands
             // through handleResolved, whose tieSafeSave branch already rings
             // `saveTieSafe()` for this same flip — a cue here would double it.
+            // v7.35: NO ring here either — handleResolved's tieSafeSave branch
+            // draws SAVED · Tie-Safe for this same flip (it played twice).
             Haptics2.medium()
-            animQueue.add(priority: 1) { [weak self] done in
-                self?.scene.savedIndicator(at: index, label: "Tie-Safe")
-                done()
-            }
 
         case .wildAceFlipped(let index, let col):
             // v6.50: the Ace playing LOW is announced at the pillar, so the
@@ -896,8 +904,27 @@ public final class DealController {
             // Shield Drain / Base Drain / Spoiler: a red verdict at the pile;
             // the drained state itself repaints on the next refresh (shield
             // alpha, base light, bonus tally).
+            // v7.35 THE REAPER kills a pile no call was made on: it gets the
+            // death a pile deserves — flash, dissolve, the heavy thump —
+            // instead of snapping dead a beat before its ring.
+            if detail == "REAPED" {
+                Haptics2.heavy()
+                Sound.shared.death()
+                scene.playImmediateDeath(at: index)
+                animQueue.add(priority: 1) { [weak self] done in
+                    self?.scene.curseIndicator(at: index, label: detail)
+                    done()
+                }
+                break
+            }
+            // v7.35 THE THIEF: the peel that precedes this already drew its
+            // ring on the same pile — one ring per theft, not two.
+            if detail == "STOLEN" { Haptics2.medium(); Sound.shared.powerDown(); break }
             Haptics2.medium()
-            Sound.shared.coinLoss()
+            // v7.35: a charge draining is a power-down; only the Spoiler's
+            // wiped bonus is coins leaving.
+            let coins = detail.uppercased().contains("COIN") || detail.uppercased().contains("BONUS")
+            if coins { Sound.shared.coinLoss() } else { Sound.shared.powerDown() }
             animQueue.add(priority: 1) { [weak self] done in
                 self?.scene.curseIndicator(at: index, label: detail)
                 done()
@@ -908,7 +935,7 @@ public final class DealController {
             // which card blew it, so a "correct guess died" reads as the
             // curse and not a rules bug.
             Haptics2.heavy()
-            Sound.shared.death()
+            Sound.shared.betrayal()   // v7.35: not your mistake — not the mistake's sound
             animQueue.add(priority: 0) { [weak self] done in
                 guard let self else { done(); return }
                 self.scene.shuffleWiggle(at: index)
@@ -976,7 +1003,7 @@ public final class DealController {
                 onCheckpoint?(self)
             }
             Haptics2.heavy()
-            Sound.shared.death()
+            Sound.shared.betrayal()
             animQueue.add(priority: 0) { [weak self] done in
                 guard let self else { done(); return }
                 self.scene.floatCueAtPillar("DESTROYED", col: col, color: CRT.suitRed)
@@ -1010,9 +1037,13 @@ public final class DealController {
 
         case .sameBanked(let index, let charged):
             if charged {
-                Haptics2.medium()   // web: MEDIUM on same-banked
-                Sound.shared.sameBanked()
-                scene.floatCue("＝ CHARGED", at: index, color: CRT.gold)
+                // v7.35: after the landing, like every other effect of it.
+                animQueue.add(priority: 1) { [weak self] done in
+                    Haptics2.medium()   // web: MEDIUM on same-banked
+                    Sound.shared.sameBanked()
+                    self?.scene.floatCue("＝ CHARGED", at: index, color: CRT.gold)
+                    done()
+                }
             }
 
         case .stickerCoins(let index, _, let amount):
@@ -1084,14 +1115,14 @@ public final class DealController {
                     guard let self else { done(); return }
                     self.scene.floatCue("FINAL CUT", at: p, color: CRT.suitRed)
                     self.scene.run(.sequence([
-                        .wait(forDuration: 0.9),
+                        .wait(forDuration: 0.5),   // v7.35: the queue lock halved (was 0.9 + 1.3)
                         .run { [weak self] in
                             guard let self else { return }
                             let body = spec.map { "\(CardInfo.title(for: $0)) killed the column's last pile — purged from the deck" }
                                 ?? "The killing card is purged from the deck"
                             self.scene.showNotice(DealNotice(title: "FINAL CUT", lines: [body], card: spec))
                         },
-                        .wait(forDuration: 1.3),
+                        .wait(forDuration: 0.6),
                         .run { done() },
                     ]))
                 }
@@ -1115,18 +1146,23 @@ public final class DealController {
             }
 
         case .pillarFired(let col, let effect, _, let amount, let moves):
-            scene.pulseColumn(col, base: false)
-            if effect == "shuffler" {
-                // A shuffle the player can SEE (Shuffler Pillar / Diamond Snob /
-                // Diamond Ripple). Every firer is COLUMN-scoped, so only that
-                // column wiggles — the whole board doing the dance claimed
-                // piles the engine never touched (router batch).
-                Sound.shared.shufflePile()
-                for i in alivePiles() where engine?.run.pileColumns?[safe: i] == col {
-                    scene.shuffleWiggle(at: i)
+            // v7.35: the plaque answers the LANDING, not the swipe.
+            animQueue.add(priority: 1) { [weak self] done in
+                guard let self else { done(); return }
+                self.scene.pulseColumn(col, base: false)
+                if effect == "shuffler" {
+                    // A shuffle the player can SEE (Shuffler Pillar / Diamond Snob /
+                    // Diamond Ripple). Every firer is COLUMN-scoped, so only that
+                    // column wiggles — the whole board doing the dance claimed
+                    // piles the engine never touched (router batch).
+                    Sound.shared.shufflePile()
+                    for i in self.alivePiles() where self.engine?.run.pileColumns?[safe: i] == col {
+                        self.scene.shuffleWiggle(at: i)
+                    }
+                } else {
+                    Sound.shared.pillarFire()
                 }
-            } else {
-                Sound.shared.pillarFire()
+                done()
             }
             if amount != 0 {
                 coinGain(.pillar(col), amount: Int(amount))   // v7.02: shared router
@@ -1217,12 +1253,14 @@ public final class DealController {
         case .reviveOffer(let col, _):
             // Surfaced after the triggering guess settles (drainPrompts).
             pendingReviveCol = col
+            animQueue.add(priority: 1) { done in Sound.shared.offer(); done() }   // v7.35: an offer is heard
 
         case .secondWindOffer(let index, _, _, _, let drawn, _):
             // v6.56 SEQUENCING: the killer's draw and the dying beat play
             // FIRST; the save prompt surfaces only once the card has landed
             // (drainPrompts gates on secondWindDrawInFlight). Reduced motion
             // skips the flight, so nothing gates there.
+            animQueue.add(priority: 1) { done in Sound.shared.offer(); done() }   // v7.35
             guard !reduceMotion else { break }
             flySecondWindKiller(drawn: drawn, to: index)
 
@@ -1243,6 +1281,8 @@ public final class DealController {
             // reward line and the outcome fold, and each read re-flips.
             guard r.index != nil || (isOver && !dealEndRollsShown.contains(r.id)) else { break }
             if r.index == nil { dealEndRollsShown.insert(r.id) }
+            // v7.35: a roll is HEARD — a rise that lands, or a dud.
+            if r.hit { Sound.shared.rollHit() } else { Sound.shared.rollMiss() }
             floatRollIndicator(r)
 
         case .revived(_, let index):
@@ -1291,6 +1331,9 @@ public final class DealController {
         if !drawn.joker, !drawn.blank { suitsLanded[drawn.suit, default: 0] += 1 }
         let tieSafeSave = correct && guess != .same && drawn.value == current.value
         let fatalTie = !correct && guess != .same && drawn.value == current.value
+        // v7.35 THE STREAK LADDER: right calls in a row, read when the cue plays.
+        let rung = rightStreak
+        rightStreak = correct ? rightStreak + 1 : 0
 
         // First guess: the run counts as played (campaign), or the Zen game
         // counts (its own store). Exhibition banks nothing.
@@ -1331,7 +1374,9 @@ public final class DealController {
                     Sound.shared.saveTieSafe()
                 } else {
                     self.scene.goodPulse(at: index)
-                    Sound.shared.good()
+                    // v7.35: a correct SAME has its own sound; every other
+                    // right call climbs the streak ladder.
+                    if guess == .same { Sound.shared.sameCorrect() } else { Sound.shared.good(streak: rung) }
                 }
                 self.scene.refreshWeb()
                 // COMPOUND pays live (recT only, no dedicated engine event) —
@@ -1366,7 +1411,7 @@ public final class DealController {
                 self.scene.playDeathSequence(at: index) { [weak self] in
                     guard let self else { return }
                     if fatal {
-                        let beat = fatalTie ? 1.1 : 0.36
+                        let beat = Pace.t(fatalTie ? 1.1 : 0.36)
                         self.scene.run(.sequence([.wait(forDuration: beat), .run {
                             self.flushPendingFinish()
                         }]))
@@ -1636,7 +1681,8 @@ public final class DealController {
         let tableLoss = isKowboyTable && engine.run.result == "loss"
         if tableLoss { scene.charReact(.sad) }
         // WIN MUSIC timed to the dance; a run clear gets the grand tune.
-        if !reduceMotion {
+        // (v7.35: only the autoplay harness is quiet — Reduce Motion is not mute.)
+        if !autoResolve {
             if tableLoss {
                 Sound.shared.dealLost()
             } else if win {
@@ -1645,7 +1691,11 @@ public final class DealController {
                 let isRunBossWin = isCampaign && !isKowboyGame && campaign.currentNode().map {
                     $0.type == "boss" && campaign.isRunBoss($0.id)
                 } == true
-                if isRunBossWin { Sound.shared.runClear() } else { Sound.shared.dealWon() }
+                // v7.35: a boss that falls mid-climb is a bigger win than a deal.
+                let bossFell = isCampaign && !isKowboyGame && campaign.currentNode()?.type == "boss"
+                if isRunBossWin { Sound.shared.runClear() }
+                else if bossFell { Sound.shared.bossWon() }
+                else { Sound.shared.dealWon() }
             } else {
                 Sound.shared.dealLost()
             }
@@ -1792,6 +1842,7 @@ public final class DealController {
         if selecting { scene.charLookAt(pile: pile) } else { scene.charReleaseLook() }
         refreshControls()
         syncOddsDisplay(gateOpen: assistGate.allows(true))   // v7.33: the rail's chances follow the selection
+        scene.rankGlows()
     }
 
     public func guess(_ g: Guess, pile: Int? = nil) {
@@ -1821,7 +1872,9 @@ public final class DealController {
         // it was set — "shuffle the highlighted pile" with nothing lit.
         if !isOver { scene.setSelected(nil); scene.charReleaseLook() }
         drainPrompts()
+        landingGate = true    // v7.35: this refresh follows a draw
         refreshAll()
+        landingGate = false
     }
 
     // MARK: - The Standoff: the Kowboy's turn (v7.19)
@@ -1913,7 +1966,7 @@ public final class DealController {
             return
         }
         if let t = engine.run.pendingTributes.first {
-            guard let handler = onTributeOffer, !reduceMotion else {
+            guard let handler = onTributeOffer, !autoResolve else {
                 engine.answerTribute(false)
                 drainPrompts()
                 return
@@ -1934,7 +1987,7 @@ public final class DealController {
             // PICK, not a yes/no — its own handler, ahead of the generic
             // offer. No handler / reduce-motion declines, like every offer.
             if a.kind == "pauperPurge" {
-                guard let handler = onPurgeOffer, !reduceMotion else {
+                guard let handler = onPurgeOffer, !autoResolve else {
                     engine.answerAction(false)
                     drainPrompts()
                     return
@@ -1950,7 +2003,7 @@ public final class DealController {
                 }
                 return
             }
-            guard let handler = onActionOffer, !reduceMotion else {
+            guard let handler = onActionOffer, !autoResolve else {
                 engine.answerAction(false)
                 drainPrompts()
                 return
@@ -1978,7 +2031,7 @@ public final class DealController {
         // Diamond Ripple consent: the engine parked its ♦-top shuffle for a
         // player decision. With no UI (auto-play) resolve the web's way — AUTO.
         if let pending = engine.run.pendingRipple {
-            guard let handler = onRippleOffer, !reduceMotion else {
+            guard let handler = onRippleOffer, !autoResolve else {
                 engine.answerRipple(true)
                 drainPrompts()
                 return
@@ -2011,7 +2064,7 @@ public final class DealController {
             // re-drains. Guesses stay locked meanwhile (secondWindDrawInFlight
             // is checked in guess()).
             guard !secondWindDrawInFlight else { return }
-            guard let handler = onSecondWindOffer, !reduceMotion else {
+            guard let handler = onSecondWindOffer, !autoResolve else {
                 engine.answerSecondWind(true)
                 drainPrompts()
                 return
@@ -2040,7 +2093,7 @@ public final class DealController {
         // Link Shuffler consent (v6.55): a correct Same parked the board-wide
         // shuffle. No-UI default is the web's way — FIRE.
         if engine.run.pendingPowerShuffle != nil {
-            guard let handler = onPowerShuffleOffer, !reduceMotion else {
+            guard let handler = onPowerShuffleOffer, !autoResolve else {
                 engine.answerPowerShuffle(true)
                 drainPrompts()
                 return
@@ -2067,7 +2120,7 @@ public final class DealController {
         if let col = pendingReviveCol {
             pendingReviveCol = nil
             let dead = (0..<engine.board.size).filter { !engine.board.isActive($0) }
-            guard let handler = onReviveOffer, !reduceMotion, !dead.isEmpty else { return }
+            guard let handler = onReviveOffer, !autoResolve, !dead.isEmpty else { return }
             promptActive = true
             handler(dead) { [weak self] target in
                 guard let self else { return }
@@ -2633,6 +2686,8 @@ public final class DealController {
     // MARK: - v7.33 THE COACH and the BARKS
 
     private var voice: TutorialData.DeckVoice? { GameData.shared.tutorial.decks[campaign.deckId] }
+    /// Right calls in a row — the correct-call cue's pitch rung.
+    private var rightStreak = 0
     private var barksThisDeal = 0
     private var callsSinceBark = 99
     private var oddsStreak = 0
@@ -2875,7 +2930,7 @@ public final class DealController {
             guard let pid = engine?.equippedSamePower(),
                   let def = GameData.shared.samePowerTypes.get(pid) else {
                 // v6.96: the EMPTY slot is a live chip too (tap or hold).
-                return ("Same Power", "None equipped")
+                return ("Same-Power", "None equipped")
             }
             return (def.label, campaign.itemDescriptionMarkup(def))
         case "dealStatus":
@@ -2890,14 +2945,40 @@ public final class DealController {
 
     // MARK: - Refresh
 
+    /// v7.35 EFFECTS WAIT FOR THE LANDING. `guess()` refreshes the board the
+    /// instant the finger lifts (input must never wait on animation), but
+    /// the card is still a quarter-second from its pile — and the
+    /// histogram, the deck count, the reward line, a Pillar's pulse and its
+    /// coins all used to move BEFORE the card that caused them arrived.
+    /// While the gate is up (the refresh that follows a draw) those reads
+    /// queue behind the flight at the effects' own priority and paint the
+    /// state as it stands when they run; everything else — selection,
+    /// controls, the snapshot — stays immediate.
+    private var landingGate = false
+    private func afterLanding(_ body: @escaping () -> Void) {
+        guard landingGate, !reduceMotion else { body(); return }
+        animQueue.add(priority: 1) { done in body(); done() }
+    }
+
+    /// v7.35 THE BED: is this the tense part — a boss, or the last pile?
+    public var bedTense: Bool {
+        guard engine != nil, !isOver, !isKowboyGame else { return false }
+        return plan?.isBoss == true || (engine.board.aliveCount() == 1 && engine.run.started)
+    }
+    private var lastBedTense = false
+    /// The flow re-reads `bedTense` when it flips.
+    public var onBedChange: (() -> Void)?
+
     public func refreshAll() {
         guard engine != nil else { return }
+        if bedTense != lastBedTense { lastBedTense = bedTense; onBedChange?() }
         // Feed the debug EVENT LOG (v6.52): any engine logbook entries the
         // last action appended flow into the run-long record.
         DebugEventLog.shared.drainEngine(engine.run)
         refreshBoard()
         refreshHUD()
         refreshControls()
+        scene.rankGlows()   // v7.35: at most two kinds of loop pulse at once
         emitActionSnapshot()
     }
 
@@ -2933,7 +3014,7 @@ public final class DealController {
         if def.effect == "purgeDiscount", let cut = engine?.baseLiveCounter(col) {
             let cur = Int(campaign.removalPrice())
             let new = Int(campaign.removalPrice(extraCut: cut))
-            out += "\nRight now: the store's Purge ◉\(cur) → ◉\(new)."
+            out += "\nRight now: the shop's Purge ◉\(cur) → ◉\(new)."
         }
         if out.contains("{rank}") {
             if let r = engine?.mostCopiedRank(),
@@ -3032,7 +3113,9 @@ public final class DealController {
         coinGrants.append((source, amt, positive ?? (amount > 0)))
         guard !coinFlushScheduled else { return }
         coinFlushScheduled = true
-        DispatchQueue.main.async { [weak self] in self?.flushCoinGrants() }
+        // v7.35: the popup leaves its source AFTER the card that earned it
+        // has landed (it used to launch on release, ahead of the flight).
+        animQueue.add(priority: 1) { [weak self] done in self?.flushCoinGrants(); done() }
     }
 
     private func flushCoinGrants() {
@@ -3204,16 +3287,21 @@ public final class DealController {
         // — the engine's player-visible distribution (the draw pile plus, on
         // a subset deal, the run-deck cards left out of this deal, which the
         // player can't tell apart from cards still to come).
-        scene.syncDeckPanel(counts: engine.visibleRankCounts(),
-                            suitCounts: engine.visibleSuitCounts(),
-                            total: engine.deck.remaining(),
-                            remaining: engine.deck.remaining(),
-                            deckId: campaign.deckId,
-                            mood: mood(),
-                            tier: isZen ? "regular" : campaign.difficultyTier,
-                            suitTotals: dealSuitTotals,
-                            rankTotals: dealRankTotals,
-                            showJoker: !isZen)   // Zen never holds a ★
+        // v7.35: after a draw the bars and the deck count tick when the card
+        // LANDS (afterLanding), reading the state as it stands then.
+        afterLanding { [weak self] in
+            guard let self, self.engine != nil else { return }
+            self.scene.syncDeckPanel(counts: self.engine.visibleRankCounts(),
+                                     suitCounts: self.engine.visibleSuitCounts(),
+                                     total: self.engine.deck.remaining(),
+                                     remaining: self.engine.deck.remaining(),
+                                     deckId: self.campaign.deckId,
+                                     mood: self.mood(),
+                                     tier: self.isZen ? "regular" : self.campaign.difficultyTier,
+                                     suitTotals: self.dealSuitTotals,
+                                     rankTotals: self.dealRankTotals,
+                                     showJoker: !self.isZen)   // Zen never holds a ★
+        }
         // v6.94: the engine's peek read carries the REAL card — the peek chip
         // shows its stickers/curses, not just the face. v7.30: PEEK OUTRANKS
         // the REVEAL-3 (Revealer / Diamond Reveal) — the engine already drops
@@ -3250,8 +3338,13 @@ public final class DealController {
             scene.syncRewardCallTheSuit(payout: CallTheSuit.payout(pileCardCounts: engine.pileCardCounts()),
                                         mult: CallTheSuit.payoutMult())
         } else if !isZen {
-            scene.syncReward(base: plan?.flatReward ?? dealBaseDebug(), bonus: liveBonus(),
-                             alive: engine.board.aliveCount(), minAlive: engine.board.minAliveCards())
+            // v7.35: the reward line ticks with the landing too.
+            afterLanding { [weak self] in
+                guard let self, self.engine != nil else { return }
+                self.scene.syncReward(base: self.plan?.flatReward ?? self.dealBaseDebug(), bonus: self.liveBonus(),
+                                      alive: self.engine.board.aliveCount(),
+                                      minAlive: self.engine.board.minAliveCards())
+            }
         }
     }
 
@@ -3367,9 +3460,9 @@ public final class DealController {
                 if let pid = d.string(forKey: "dealPillar"), !pillars.isEmpty { pillars[0] = pid }
                 self.engine.startRun(pillars: pillars, bases: self.debugBases ?? setup.bases,
                                      samePower: .some(d.string(forKey: "dealSamePower") ?? setup.samePower))
-                self.engine.run.rippleNeedsConsent = self.onRippleOffer != nil && !self.reduceMotion
-                self.engine.run.secondWindNeedsConsent = self.onSecondWindOffer != nil && !self.reduceMotion
-                self.engine.run.samePowerNeedsConsent = self.onPowerShuffleOffer != nil && !self.reduceMotion
+                self.engine.run.rippleNeedsConsent = self.onRippleOffer != nil && !self.autoResolve
+                self.engine.run.secondWindNeedsConsent = self.onSecondWindOffer != nil && !self.autoResolve
+                self.engine.run.samePowerNeedsConsent = self.onPowerShuffleOffer != nil && !self.autoResolve
                 self.refreshAll()
                 self.startCascade()
             }
@@ -3460,21 +3553,56 @@ enum CardInfoText {
 }
 
 /// Key-moment haptics (extended by the Chunk E sound pass).
+/// v7.35 DEAL SPEED (Settings): 1× / 1.5× / 2×. The deal scene's SpriteKit
+/// clock runs at this rate (every card flight, wash and float), and the few
+/// wall-clock waits the deal's end makes divide by it (`Pace.t`).
+enum Pace {
+    static let steps: [Double] = [1, 1.5, 2]
+    static var speed: Double {
+        get {
+            let v = UserDefaults.standard.double(forKey: "ninelives.pref.dealSpeed")
+            return steps.contains(v) ? v : 1
+        }
+        set { UserDefaults.standard.set(newValue, forKey: "ninelives.pref.dealSpeed") }
+    }
+    static var label: String { speed == 1 ? "1×" : (speed == 1.5 ? "1.5×" : "2×") }
+    static func cycle() { speed = steps[((steps.firstIndex(of: speed) ?? 0) + 1) % steps.count] }
+    /// A wall-clock wait, shortened by the deal speed.
+    static func t(_ seconds: Double) -> Double { seconds / speed }
+}
+
+/// v7.35: EVERY haptic goes through here — one switch (Settings · HAPTICS,
+/// `ninelives.pref.haptics`), so nothing can buzz past it.
+enum Feel {
+    static var enabled: Bool {
+        get { UserDefaults.standard.string(forKey: "ninelives.pref.haptics") != "0" }
+        set { UserDefaults.standard.set(newValue ? "1" : "0", forKey: "ninelives.pref.haptics") }
+    }
+    static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
+        guard enabled else { return }
+        UIImpactFeedbackGenerator(style: style).impactOccurred()
+    }
+    static func notify(_ type: UINotificationFeedbackGenerator.FeedbackType) {
+        guard enabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(type)
+    }
+}
+
 enum Haptics2 {
     static func land(correct: Bool) {
-        if correct { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-        else { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+        if correct { Feel.impact(.light) }
+        else { Feel.notify(.error) }
     }
     static func dealEnd(won: Bool) {
-        UINotificationFeedbackGenerator().notificationOccurred(won ? .success : .warning)
+        Feel.notify(won ? .success : .warning)
     }
     /// Web parity: MEDIUM on every save (guarded / second-wind / same-saved)
     /// and on same-banked.
     static func medium() {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Feel.impact(.medium)
     }
     /// A curse landing a real blow (malfunction kill, sabotage).
     static func heavy() {
-        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        Feel.impact(.heavy)
     }
 }

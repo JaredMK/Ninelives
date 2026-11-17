@@ -918,7 +918,7 @@ public final class CampaignState {
             // v7.27 (a DELIBERATE reversal of v6.73's bare rule): the locked
             // card rolls the items.js `mapCards.stickerChance` for ONE
             // sticker, so the node shows exactly what it hands over.
-            rollMapCardSticker(cardId: id, keys: [.s("mapsticker"), .n(node.id)])
+            dressMapCard(cardId: id, keys: [.s("mapsticker"), .n(node.id)])
         }
         // v7.31 ENDLESS: the doubled pickup locks its extra cards beside the
         // first, so the map shows the pair it hands over.
@@ -958,7 +958,7 @@ public final class CampaignState {
             let pool = idsOfSuit(suit).filter { !taken.contains($0) }
             let id = pool.isEmpty ? mintSuitCardId(suit, rank: nil, rng: rng) : pool[rng.index(pool.count)]
             extras.append(id)
-            rollMapCardSticker(cardId: id, keys: [.s("mapsticker"), .n(node.id), .n(slot)])
+            dressMapCard(cardId: id, keys: [.s("mapsticker"), .n(node.id), .n(slot)])
         }
         packCards[node.id] = extras
         return extras
@@ -980,6 +980,28 @@ public final class CampaignState {
     /// Garden (stickerEverything) is skipped whole — his coat already
     /// dressed the card on the pool. Jokers and Blanks never take stickers.
     /// Idempotent: a card already wearing a sticker is left alone.
+    /// Everything a map card rolls as its node LOCKS it (v7.35): the deck's
+    /// own re-rank first (Slyrex), then the v7.27 sticker chance. One call
+    /// at every lock site, so a new site cannot forget half of it.
+    func dressMapCard(cardId: Int, keys: [RunKey]) {
+        rollPolarRank(cardId: cardId, keys: keys)
+        rollMapCardSticker(cardId: cardId, keys: keys)
+    }
+
+    /// v7.35 SLYREX's lasting rule: a card he takes off the map has
+    /// `decks.slyrex.polarPickupChance` to arrive as a 2 or an Ace — a
+    /// durable re-rank (the "changeRank" history records it) on its own
+    /// keyed substream, rolled once as the node locks the card, so the node
+    /// shows exactly what it hands over and a reload agrees. Every other
+    /// deck's chance is 0: no draw is taken and its maps stay bit-identical.
+    func rollPolarRank(cardId: Int, keys: [RunKey]) {
+        let chance = data.items.decks.polarPickupChance(deckId)
+        guard chance > 0, let i = index(of: cardId), !baseDeck[i].joker, !baseDeck[i].blank else { return }
+        let rng = runRng(seed: runSeed, keys + [.s("polar")])
+        guard rng.next() < chance else { return }
+        setCardRank(cardId, to: rng.next() < 0.5 ? minRank : maxRank)
+    }
+
     func rollMapCardSticker(cardId: Int, keys: [RunKey]) {
         guard !rules().noStickers, !rules().stickerEverything else { return }
         let chance = data.items.mapCards.stickerChance
@@ -1196,7 +1218,7 @@ public final class CampaignState {
                 // v7.27 reversal) each card rolls the map-card sticker
                 // chance once, here, when it locks. Sealed pack CONTENTS keep
                 // their own table — see resolvePack.
-                rollMapCardSticker(cardId: id, keys: [.s("mapsticker"), .n(node.id), .n(slot)])
+                dressMapCard(cardId: id, keys: [.s("mapsticker"), .n(node.id), .n(slot)])
             }
         }
         return packCards[node.id]
@@ -1525,6 +1547,12 @@ public final class CampaignState {
             twosResolved += 1
             twoEncounterNodeId = nil
         }
+        // v7.35: a boss falling puts the Purge ladder back on its first rung
+        // (`store.removal.resetAtBoss`). The Coupon's banked cut and Bulk
+        // Rate's paid-purge count are separate counters and stay.
+        if data.items.store.removal.resetAtBoss, runMap?.byId[id]?.type == "boss" {
+            removalsBought = 0
+        }
         // ENDLESS: the TOP endless stage's boss falling generates the next
         // stage — lazily, from the PREDICTED entry-deck series (v7.28:
         // `entry0 + N × predictedRouteCards`, the same series stages 1–3
@@ -1655,7 +1683,7 @@ public final class CampaignState {
                 // without this the next slot's pickSuitDraftId re-rolls the
                 // same unowned card and a +N pack grants N identical cards.
                 if !ownedIds.contains(id) { ownedIds.append(id) }
-                rollMapCardSticker(cardId: id, keys: [.s("mapsticker"), .n(node.id), .n(slot)])
+                dressMapCard(cardId: id, keys: [.s("mapsticker"), .n(node.id), .n(slot)])
             }
         }
         var out: [CardSpec] = []

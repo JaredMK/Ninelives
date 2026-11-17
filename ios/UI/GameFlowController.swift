@@ -386,6 +386,20 @@ public final class GameFlowController: UIViewController {
         old?.willMove(toParent: nil)
         old?.view.removeFromSuperview()
         old?.removeFromParent()
+        syncBed()
+    }
+
+    /// v7.35 THE BED follows the screen: thinned under an end card or any
+    /// phase overlay, pad + pulse in a deal (plus the lead on a boss or the
+    /// last pile), the pad alone everywhere else.
+    func syncBed() {
+        if overlay != nil { Sound.shared.setBed(.thin); return }
+        if let deal = current as? DealViewController {
+            deal.controller?.onBedChange = { [weak self] in self?.syncBed() }
+            Sound.shared.setBed(deal.controller?.bedTense == true ? .tense : .deal)
+        } else {
+            Sound.shared.setBed(.calm)
+        }
     }
 
     // MARK: - Boot + persistence
@@ -663,6 +677,18 @@ public final class GameFlowController: UIViewController {
     func showSettings() {
         let sheet = SettingsSheetView(campaign: campaign)
         sheet.onColorfulCardsChanged = { [weak self] in self?.resyncForColorfulCards() }
+        // v7.35: the speed and odds rows reach a live deal at once; the
+        // guided Zen deal is replayed from here (? opens the manual now).
+        sheet.onDealSpeedChanged = { [weak self] in
+            guard let deal = self?.current as? DealViewController else { return }
+            deal.applyDealSpeed()
+            deal.controller?.refreshAll()
+        }
+        sheet.onReplayTutorial = { [weak self, weak sheet] in
+            sheet?.dismiss()
+            self?.tutorialReplayArmed = true
+            self?.startZen(diff: "easy")
+        }
         sheet.onResetProgress = { [weak self, weak sheet] in
             guard let self else { return }
             self.view.insertSubview(self.prompt, belowSubview: self.crt)
@@ -1332,7 +1358,7 @@ public final class GameFlowController: UIViewController {
             self.runUnlockPops { self.showMenu() }
         }
         presentOverlay(overlay)
-        crt.flicker()
+        // (v7.35: no second CRT flicker — the deal's own end already fired one.)
     }
 
     func showPinkyHome() {
@@ -1463,10 +1489,13 @@ public final class GameFlowController: UIViewController {
         v.frame = view.bounds
         view.insertSubview(v, belowSubview: crt)
         overlay = v
+        syncBed()
     }
     func dismissOverlay() {
+        let had = overlay != nil
         overlay?.removeFromSuperview()
         overlay = nil
+        if had { syncBed() }
     }
     func currentOverlayView() -> PhaseOverlayView? { overlay as? PhaseOverlayView }
 
@@ -2112,7 +2141,7 @@ extension GameFlowController: MapScreenDelegate {
                 self?.dismissOverlay()
                 self?.completeMystery(node.id)
             })
-            Sound.shared.encounter()
+            Sound.shared.encounter(MysteryConfig.queenKeys.contains(key) ? .queen : .two)   // v7.35: each character has a signature
             return
         }
         autopilot?.noteMystery(key)
@@ -2231,7 +2260,7 @@ extension GameFlowController: MapScreenDelegate {
         oldJokerView?.removeFromSuperview()
         oldJokerView = view
         view.present(in: view.superview ?? self.view)
-        Sound.shared.encounter()
+        Sound.shared.encounter(.two)   // v7.35: each character has a signature
     }
 
     /// THE TWO'S GAME — one RED-or-BLACK call against the COLOR of its hidden
@@ -2298,7 +2327,7 @@ extension GameFlowController: MapScreenDelegate {
         oldJokerView?.removeFromSuperview()
         oldJokerView = view
         view.present(in: view.superview ?? self.view)
-        Sound.shared.encounter()
+        Sound.shared.encounter(.two)   // v7.35: each character has a signature
     }
 
     // MARK: - The Kowboy (v7.18)
@@ -2375,7 +2404,7 @@ extension GameFlowController: MapScreenDelegate {
         oldJokerView?.removeFromSuperview()
         oldJokerView = view
         view.present(in: view.superview ?? self.view)
-        Sound.shared.encounter()
+        Sound.shared.encounter(.kowboy)   // v7.35: each character has a signature
     }
 
     // MARK: - The Kowboy's table games (v7.25: Blackjack / Inside or Outside on the deal board)
@@ -2716,7 +2745,7 @@ extension GameFlowController: MapScreenDelegate {
         oldJokerView?.removeFromSuperview()
         oldJokerView = view
         view.present(in: view.superview ?? self.view)
-        Sound.shared.encounter()
+        Sound.shared.encounter(.oldJoker)   // v7.35: each character has a signature
     }
 
     private func resolveOldJoker(_ offer: OldJoker.Offer, choice: OldJoker.Choice,

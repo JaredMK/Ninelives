@@ -1,6 +1,6 @@
 {
- "version": "v7.32",
- "generatedAt": "2026-11-16 05:01",
+ "version": "v7.35",
+ "generatedAt": "2026-11-16 06:00",
  "rows": [
   {
    "cls": "Stickers",
@@ -1083,7 +1083,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "The store's Purge price climbs +1 per Purge instead of +2\nAt deal end → +X coins, X = the store's current Purge price",
+   "description": "The shop's Purge price climbs +1 per Purge instead of +2\nAt deal end → +X coins, X = the shop's current Purge price",
    "flags": "",
    "flagNotes": ""
   },
@@ -1108,7 +1108,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "One random item in every store costs 0\nWhen a stickered card lands in this column → +1 coin",
+   "description": "One random item in every shop costs 0\nWhen a stickered card lands in this column → +1 coin",
    "flags": "",
    "flagNotes": ""
   },
@@ -1133,7 +1133,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "Rare items appear in the store twice as often\nAt deal end → +1 coin per sticker bought in the shop this climb",
+   "description": "Rare items appear in the shop twice as often\nAt deal end → +1 coin per sticker bought in the shop this climb",
    "flags": "",
    "flagNotes": ""
   },
@@ -1532,7 +1532,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "A Same-Power is always offered in the store\nStart each deal with the Same Shield charged",
+   "description": "A Same-Power is always offered in the shop\nStart each deal with the Same Shield charged",
    "flags": "",
    "flagNotes": ""
   },
@@ -1897,7 +1897,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "On purchase → halve the store's Purge price\nAt deal end → +X coins, X = the store's current Purge price",
+   "description": "On purchase → halve the shop's Purge price\nAt deal end → +X coins, X = the shop's current Purge price",
    "flags": "",
    "flagNotes": ""
   },
@@ -1922,7 +1922,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "First restock of each store and first reshuffle of each deal are free\nAt deal end → +2 coins",
+   "description": "First restock of each shop and first reshuffle of each deal are free\nAt deal end → +2 coins",
    "flags": "",
    "flagNotes": ""
   },
@@ -2731,7 +2731,7 @@
    "cursed": false,
    "packSize": null,
    "packKeep": null,
-   "description": "−1 to the store's Purge price per ♦-topped pile in this column (minimum 5)",
+   "description": "−1 to the shop's Purge price per ♦-topped pile in this column (minimum 5)",
    "flags": "",
    "flagNotes": ""
   },

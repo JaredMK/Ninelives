@@ -737,7 +737,7 @@ public final class PhaseOverlayView: UIView {
             stickerBullets.map { ("Sticker", $0.0, $0.1) }
             + pillarBullets.map { ("Pillar", $0.0, $0.1) }
             + baseBullets.map { ("Base", $0.0, $0.1) }
-            + sameBullets.map { ("Same Power", $0.0, $0.1) }
+            + sameBullets.map { ("Same-Power", $0.0, $0.1) }
         let itemTotal = stickerTotal + pillarTotal + baseTotal + sameTotal
         py += 12
         rows.append(mainRow("Item rewards", itemTotal)); kinds.append(.main)

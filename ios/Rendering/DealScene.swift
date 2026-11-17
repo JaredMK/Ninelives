@@ -733,6 +733,9 @@ public final class DealScene: SKScene {
 
     /// Each pile's best call and its chance ("▼56%"), keyed by pile; `best`
     /// marks the board-best ones. Piles missing from the map clear.
+    /// v7.35: re-rank the board's always-on loops (see GlowBudget).
+    public func rankGlows() { GlowBudget.apply() }
+
     public func syncOddsTags(_ tags: [Int: (text: String, best: Bool)]) {
         for (i, p) in piles.enumerated() {
             if let t = tags[i] { p.syncOddsTag(t.text, best: t.best) } else { p.syncOddsTag(nil, best: false) }
@@ -1349,6 +1352,7 @@ public final class DealScene: SKScene {
                         .fadeAlpha(to: 0.25, duration: 0.42),
                         .fadeAlpha(to: 1.0, duration: 0.42),
                     ])), withKey: "blink")
+                    GlowBudget.register(led, rank: GlowBudget.baseLight, key: "blink")
                 }
             } else {
                 led.removeAction(forKey: "blink")
@@ -1574,6 +1578,7 @@ public final class DealScene: SKScene {
                     .fadeAlpha(to: 0.45, duration: 0.45),
                     .fadeAlpha(to: 1.0, duration: 0.45),
                 ])), withKey: "pt")
+                GlowBudget.register(node, rank: GlowBudget.pillarTarget, key: "pt")
             } else if !on {
                 node.removeAction(forKey: "pt")
                 node.alpha = 1
@@ -2191,7 +2196,12 @@ public final class DealScene: SKScene {
     public func coinPopup(atPoint origin: CGPoint, amount: Int, positive: Bool, delay: Double = 0) {
         let color = positive ? CRT.gold : CRT.suitRed
         let text = "◉\(positive ? "+" : "−")\(abs(amount))"
-        guard !reduceMotion, let target = coinChipPoint() else {
+        // v7.35: in-deal coins land on the REWARD line — where they are
+        // actually counted — and the line answers when they arrive. (The
+        // purse chip is the target only where there is no reward line.)
+        let toReward = !rewardLine.isHidden && rewardLine.alpha > 0
+        let rewardPoint = CGPoint(x: size.width / 2 - 24, y: rewardLine.position.y)
+        guard !reduceMotion, let target = toReward ? rewardPoint : coinChipPoint() else {
             floatCue(text, atPoint: origin, color: color)
             return
         }
@@ -2215,6 +2225,12 @@ public final class DealScene: SKScene {
                 .follow(path, asOffset: false, orientToPath: false, duration: 0.55),
                 .sequence([.wait(forDuration: 0.4), .fadeOut(withDuration: 0.15)]),
             ]),
+            .run { [weak self] in
+                guard toReward, let line = self?.rewardLine else { return }
+                line.removeAction(forKey: "coinTick")
+                line.run(.sequence([.scaleY(to: 1.3, duration: 0.07), .scaleY(to: 1.0, duration: 0.1)]),
+                         withKey: "coinTick")
+            },
             .removeFromParent(),
         ]))
     }
@@ -2450,6 +2466,16 @@ public final class DealScene: SKScene {
             return
         }
         for p in piles { p.setContentHidden(true) }
+        var finished = false
+        let finish: () -> Void = { [weak self] in
+            guard !finished else { return }
+            finished = true
+            self?.removeAction(forKey: "cascade-done")
+            self?.piles.forEach { $0.setContentHidden(false) }
+            completion()
+        }
+        // The last pile that actually gets a flight.
+        let lastFlight = piles.indices.last { $0 < tops.count && tops[$0] != nil && pileCenters[$0] != nil } ?? -1
         let blank = Double(BoardFX.cascadeBlankMS) / 1000
         let step = Double(BoardFX.cascadeStepMS) / 1000
         let dur = Double(BoardFX.cascadeDurMS) / 1000
@@ -2467,17 +2493,18 @@ public final class DealScene: SKScene {
                     Sound.shared.place()
                     p.setContentHidden(false)
                     p.landPop()
+                    // v7.35: the LAST landing hands control back — the deal
+                    // used to sit a third of a second longer on the safety
+                    // timer below with every card already down.
+                    if i == lastFlight { finish() }
                 }
             }]), withKey: "cascade-\(i)")
         }
         // Safety net: every card revealed + control handed back even if a
-        // flight is lost to a relayout.
+        // flight is lost to a relayout. (`finish` fires once.)
         run(.sequence([
             .wait(forDuration: blank + Double(piles.count) * step + dur + 0.25),
-            .run { [weak self] in
-                self?.piles.forEach { $0.setContentHidden(false) }
-                completion()
-            },
+            .run { finish() },
         ]), withKey: "cascade-done")
     }
 

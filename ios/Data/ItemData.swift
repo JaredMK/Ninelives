@@ -32,6 +32,8 @@ public struct StoreRemovalConfig: Sendable {
     public let price: Double
     /// Added to the price for each removal already bought this climb (0 = flat).
     public let priceStep: Double
+    /// v7.35: a cleared boss puts the ladder back on its first rung.
+    public var resetAtBoss = false
 }
 
 /// MYSTERY SAME-POWER (v6.51): the samepower shelf slot's fixed-price unknown
@@ -161,6 +163,11 @@ public struct DecksConfig: Sendable {
             for (k, v) in w { if let n = Int(k), (2...4).contains(n), let d = v.asNumber, d > 0 { out[n] = d } }
         }
         return out.isEmpty ? [2: 1, 3: 1, 4: 1] : out
+    }
+    /// v7.35 SLYREX: the chance a card taken off the map arrives as a 2 or
+    /// an Ace (`decks.<id>.polarPickupChance`; 0 = the deck has no such rule).
+    public func polarPickupChance(_ deckId: String) -> Double {
+        min(1, max(0, raw[deckId]?.asObject?["polarPickupChance"]?.asNumber ?? 0))
     }
 }
 
@@ -503,7 +510,8 @@ public struct ItemData: Sendable {
                     id: rm?["id"]?.asString ?? "removal", label: rm?["label"]?.asString ?? "Removal",
                     icon: rm?["icon"]?.asString ?? "", description: rm?["description"]?.asString ?? "",
                     price: rm?["price"]?.asNumber ?? 0,
-                    priceStep: rm?["priceStep"]?.asNumber ?? 0),
+                    priceStep: rm?["priceStep"]?.asNumber ?? 0,
+                    resetAtBoss: rm?["resetAtBoss"]?.asBool ?? false),
                 mysterySamePower: StoreMysterySamePowerConfig(
                     label: ms?["label"]?.asString ?? "Mystery Same-Power",
                     icon: ms?["icon"]?.asString ?? "",

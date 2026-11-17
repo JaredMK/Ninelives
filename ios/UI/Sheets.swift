@@ -586,7 +586,7 @@ final class ManualSheetView: SheetView {
                     v.addSubview(lab)
                 }
                 return v
-            }, lead: "Spend coins in the store", body: [
+            }, lead: "Spend coins in the shop", body: [
                 ("Stores on the map sell upgrades in seven classes. Buy with coins, then place them: a sticker on a ", false),
                 ("card", true), (", a pillar on a ", false), ("column", true),
                 (" top, a base at its foot.", false),
@@ -627,31 +627,60 @@ final class SettingsSheetView: SheetView {
     var onColorfulCardsChanged: (() -> Void)?
 
     private let campaign: CampaignState
-    private let soundButton = PixelButtonView("", role: .plain, fontSize: 16)
+    // v7.35 THE SPLIT: music and sound FX each on a 0–5 level, haptics on
+    // its own switch, the deal's speed, the odds mode — one row each, every
+    // row a tap that cycles its value. The list scrolls inside the sheet so
+    // it never outgrows a small phone.
+    private let scroll = UIScrollView()
+    private let musicButton = PixelButtonView("", role: .plain, fontSize: 16)
+    private let sfxButton = PixelButtonView("", role: .plain, fontSize: 16)
+    private let hapticsButton = PixelButtonView("", role: .plain, fontSize: 16)
+    private let speedButton = PixelButtonView("", role: .plain, fontSize: 16)
     /// COLORFUL CARDS (v6.96): ♦ blue / ♣ green for suit readability. The
     /// toggle itself is `CRT.setColorfulCards` (persist + cache flush); the
     /// flow owns the screen re-sync via onColorfulCardsChanged.
     private let colorfulButton = PixelButtonView("", role: .plain, fontSize: 16)
-    /// ODDS ASSIST (v6.71): visible even while LOCKED — the locked row is a
-    /// goal, not a secret. Unlocks on the first Straight (Legendary) win with
-    /// any deck; the state derives from DeckUnlocks, so it persists like
-    /// every other unlock and survives save/restore and the deck renames.
+    /// ODDS (v7.33): on from the first climb; a three-way choice once a
+    /// climb is won.
     private let assistButton = PixelButtonView("", role: .plain, fontSize: 16)
     private let assistHint = CRTKit.label("", size: 14, color: CRT.muted)
+    private let tutorialButton = PixelButtonView("REPLAY ZEN TUTORIAL", role: .plain, fontSize: 16)
     private let shareButton = PixelButtonView("", role: .plain, fontSize: 16)
     private let shareHint = CRTKit.label("", size: 14, color: CRT.muted)
     private let resetButton = PixelButtonView("RESET PROGRESS", role: .danger, fontSize: 16)
     private let foot = CRTKit.label(BuildStamp.line, size: 14, color: CRT.muted)
+    /// The guided Zen deal, replayed (the menu's ? opens the manual now).
+    var onReplayTutorial: (() -> Void)?
+    /// A deal-speed change must reach a live deal's scene at once.
+    var onDealSpeedChanged: (() -> Void)?
+
+    private static func meter(_ level: Int) -> String {
+        String(repeating: "▮", count: level) + String(repeating: "▯", count: 5 - level)
+    }
 
     init(campaign: CampaignState) {
         self.campaign = campaign
         super.init(title: "Settings")
-        setBodyHeight(384)
-        soundButton.setTitle("SOUND: \(Sound.shared.enabled ? "ON" : "OFF")")
-        soundButton.onTap = { [weak self] in
-            Sound.shared.enabled.toggle()
-            self?.soundButton.setTitle("SOUND: \(Sound.shared.enabled ? "ON" : "OFF")")
+        setBodyHeight(430)
+        musicButton.onTap = { [weak self] in
+            Sound.shared.musicLevel = (Sound.shared.musicLevel + 1) % 6
+            self?.refreshAudioRows()
         }
+        sfxButton.onTap = { [weak self] in
+            Sound.shared.sfxLevel = (Sound.shared.sfxLevel + 1) % 6
+            self?.refreshAudioRows()
+        }
+        hapticsButton.onTap = { [weak self] in
+            Feel.enabled.toggle()
+            Feel.impact(.medium)
+            self?.refreshAudioRows()
+        }
+        speedButton.onTap = { [weak self] in
+            Pace.cycle()
+            self?.refreshAudioRows()
+            self?.onDealSpeedChanged?()
+        }
+        refreshAudioRows()
         colorfulButton.onTap = { [weak self] in
             CRT.setColorfulCards(!CRT.colorfulCards)
             self?.refreshColorfulRow()
@@ -662,8 +691,10 @@ final class SettingsSheetView: SheetView {
             guard let self, self.campaign.oddsAssistIsChoice() else { return }
             self.campaign.cycleOddsAssistMode()
             self.refreshAssistRow()
+            self.onDealSpeedChanged?()   // the same "repaint the live deal" hook
         }
         refreshAssistRow()
+        tutorialButton.onTap = { [weak self] in self?.onReplayTutorial?() }
         // TELEMETRY (v6.92): the sharing switch — reads/writes the pref the
         // bridge consults live, so OFF stops the very next signal.
         shareButton.onTap = { [weak self] in
@@ -677,14 +708,19 @@ final class SettingsSheetView: SheetView {
         foot.textAlignment = .center
         foot.numberOfLines = 2
         foot.alpha = 0.6
-        body.addSubview(soundButton)
-        body.addSubview(colorfulButton)
-        body.addSubview(assistButton)
-        body.addSubview(assistHint)
-        body.addSubview(shareButton)
-        body.addSubview(shareHint)
-        body.addSubview(resetButton)
-        body.addSubview(foot)
+        scroll.showsVerticalScrollIndicator = false
+        body.addSubview(scroll)
+        for v in [musicButton, sfxButton, hapticsButton, speedButton, colorfulButton, assistButton,
+                  assistHint, tutorialButton, shareButton, shareHint, resetButton, foot] as [UIView] {
+            scroll.addSubview(v)
+        }
+    }
+
+    private func refreshAudioRows() {
+        musicButton.setTitle("MUSIC  \(Self.meter(Sound.shared.musicLevel))")
+        sfxButton.setTitle("SOUND FX  \(Self.meter(Sound.shared.sfxLevel))")
+        hapticsButton.setTitle("HAPTICS: \(Feel.enabled ? "ON" : "OFF")")
+        speedButton.setTitle("DEAL SPEED: \(Pace.label)")
     }
 
     private func refreshColorfulRow() {
@@ -724,16 +760,21 @@ final class SettingsSheetView: SheetView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        scroll.frame = body.bounds
         let w = body.bounds.width - 28
         guard w > 0 else { return }
-        soundButton.frame = CGRect(x: 14, y: 8, width: w, height: 48)
-        colorfulButton.frame = CGRect(x: 14, y: 66, width: w, height: 48)
-        assistButton.frame = CGRect(x: 14, y: 118, width: w, height: 48)
-        assistHint.frame = CGRect(x: 14, y: 170, width: w, height: 16)
-        shareButton.frame = CGRect(x: 14, y: 196, width: w, height: 48)
-        shareHint.frame = CGRect(x: 14, y: 248, width: w, height: 16)
-        resetButton.frame = CGRect(x: 14, y: 276, width: w, height: 48)
-        foot.frame = CGRect(x: 14, y: 336, width: w, height: 34)
+        var y: CGFloat = 8
+        func row(_ v: UIView, _ h: CGFloat = 44, gap: CGFloat = 8) {
+            v.frame = CGRect(x: 14, y: y, width: w, height: h)
+            y += h + gap
+        }
+        row(musicButton); row(sfxButton); row(hapticsButton); row(speedButton); row(colorfulButton)
+        row(assistButton, gap: 2); row(assistHint, 16)
+        row(tutorialButton)
+        row(shareButton, gap: 2); row(shareHint, 16)
+        row(resetButton)
+        row(foot, 34)
+        scroll.contentSize = CGSize(width: body.bounds.width, height: y + 4)
     }
 }
 

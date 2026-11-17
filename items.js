@@ -155,9 +155,14 @@ const NINELIVES_ITEMS = {
     // with each new climb, like the reroll ladder resets each shop visit.
     // v7.14: the step is back to +2 per Purge (Bulk Rate cuts it to +1).
     // v7.19: the base (and with it every purge-price floor) is 5, not 3.
+    // v7.35: `resetAtBoss` — every cleared boss puts the ladder back on its
+    // first rung (the Coupon's banked cut and Bulk Rate's paid-purge count
+    // are untouched). A stage adds about fifteen cards and used to pay for
+    // one or two purges on a ladder that only ever climbed; now each stage
+    // opens with a cheap first cut, so shrinking the deck is a build.
     removal: {
-      id: "removal", label: "Purge", icon: "∅", price: 5, priceStep: 2,
-      description: "Permanently purge a card from your deck — the price climbs each use",
+      id: "removal", label: "Purge", icon: "∅", price: 5, priceStep: 2, resetAtBoss: true,
+      description: "Permanently purge a card from your deck — the price climbs each use and resets at each boss",
     },
     // ITEM VALUE by tier. v7.02: selling equipped items for coins was
     // removed — this is no longer a store sell price. Its one remaining use
@@ -554,7 +559,7 @@ const NINELIVES_ITEMS = {
     // clause as Flat Purge — they differ in the ladder each one leaves.
     { id: "bulkRate", unlock: { type: "behavior", stat: "removalsUsed", count: 16 }, label: "Bulk Rate", icon: "🏷️",
       kind: "meta", effect: "purgeStepDiscount", value: 1, payoutPurge: "price", tier: "uncommon", price: 4, priceV1: 6,
-      description: "The store's [[purge|Purge]] price climbs +1 per Purge instead of +2\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price" },
+      description: "The shop's [[purge|Purge]] price climbs +1 per Purge instead of +2\n[[dealEnd|At deal end]] → +X coins, X = the shop's current Purge price" },
     // FREEBIE: one random shelf item per store visit costs 0 — rolled from
     // the same seeded store stream, so a reload shows the same gift.
     // v7.08: meta items gain an IN-DEAL leg. stickerLandCoin = coins per
@@ -562,14 +567,14 @@ const NINELIVES_ITEMS = {
     // moved to a deal-end per-sticker-bought leg in v7.09).
     { id: "freebie", unlock: { type: "behavior", stat: "pinkyTipsSeen", count: 2 }, label: "Freebie", icon: "🎁",
       kind: "meta", effect: "freebie", stickerLandCoin: 1, tier: "uncommon", price: 5, priceV1: 6,
-      description: "One random item in every store costs 0\nWhen a stickered card lands in this column → +1 coin" },
+      description: "One random item in every shop costs 0\nWhen a stickered card lands in this column → +1 coin" },
     // RARE HUNTER: the store's rare tier weight is multiplied by `value`
     // while equipped (20 → 40 against common 100 / uncommon 50).
     // v7.09: payoutStickersBought = coins per sticker BOUGHT in the shop this
     // climb, paid at deal end (standalone sticker purchases; packs don't count).
     { id: "rareHunter", unlock: { type: "behavior", stat: "pillarsPlaced", count: 25 }, label: "Rare Hunter", icon: "🦅",
       kind: "meta", effect: "rareHunter", value: 2, payoutStickersBought: 1, tier: "uncommon", price: 4, priceV1: 6,
-      description: "Rare items appear in the store twice as often\n[[dealEnd|At deal end]] → +1 coin per sticker bought in the shop this climb" },
+      description: "Rare items appear in the shop twice as often\n[[dealEnd|At deal end]] → +1 coin per sticker bought in the shop this climb" },
     // BOUNCER: a campaign-level ward — 30% to turn JUST A TWO away at a ?
     // node; CERTAIN when the deck holds no 2s at all (v6.87 — reads the
     // full deck at the node). He still appears, says "Ah, nothing for you
@@ -684,7 +689,7 @@ const NINELIVES_ITEMS = {
     // charged. RARE (two strong legs) at the flat pillar price of 6.
     { id: "samePowerMagnet", label: "Same-Power Magnet", icon: "🧲",
       kind: "meta", effect: "samePowerMagnet", tier: "rare", price: 9, priceV1: 6,
-      description: "A Same-Power is always offered in the store\nStart each deal with the Same Shield charged" },
+      description: "A Same-Power is always offered in the shop\nStart each deal with the Same Shield charged" },
 
     /* ====================== ARCHETYPE BATCH v6.76 =======================
        Engine-implemented since v6.76. GATING (v6.80, user-approved): the
@@ -865,13 +870,13 @@ const NINELIVES_ITEMS = {
     // store's CURRENT Purge price, "count" the Purges bought this climb.
     { id: "purgeFlatFive", label: "Flat Purge", icon: "✋",
       kind: "meta", effect: "purgeHalve", fraction: 0.5, payoutPurge: "price", tier: "uncommon", price: 4, priceV1: 6,
-      description: "On purchase → halve the store's [[purge|Purge]] price\n[[dealEnd|At deal end]] → +X coins, X = the store's current Purge price" },
+      description: "On purchase → halve the shop's [[purge|Purge]] price\n[[dealEnd|At deal end]] → +X coins, X = the shop's current Purge price" },
     // ON THE HOUSE: covers the FIRST restock per store visit AND the FIRST
     // reshuffle per deal, and pays `value` coins at each cleared deal's end
     // (v7.05 — the coin leg is new; a flat deal-end bonus, no condition).
     { id: "firstFree", label: "On the House", icon: "🆓",
       kind: "meta", effect: "firstFree", value: 2, tier: "uncommon", price: 7, priceV1: 6,
-      description: "First restock of each store and first reshuffle of each deal are free\n[[dealEnd|At deal end]] → +2 coins" },
+      description: "First restock of each shop and first reshuffle of each deal are free\n[[dealEnd|At deal end]] → +2 coins" },
     // EIGHT BALL (v6.97): a TELL trigger on an 8 landing — the tell arms on
     // the landing pile, reading the next draw's direction. No knobs. The peek
     // retired with the old `eightPeek` effect key (the item id is STABLE —
@@ -1096,7 +1101,7 @@ const NINELIVES_ITEMS = {
     // TUNE: price 5 proposed (R4).
     { id: "purgeDiscount", iconSuit: "♦", unlock: { type: "behavior", stat: "removalsUsed", count: 3 }, label: "Purge Coupon", icon: "🎟️",
       kind: "active", effect: "purgeDiscount", perDiamond: 1, min: 5, tier: "uncommon", price: 10, priceV1: 6,
-      description: "−1 to the store's [[purge|Purge]] price per ♦-topped pile in this column (minimum 5)" },
+      description: "−1 to the shop's [[purge|Purge]] price per ♦-topped pile in this column (minimum 5)" },
     // BONUS RESET (v6.88): trade the deal's banked bonus coins for sight.
     // Only fireable while MORE than 1 bonus coin is banked and the deck
     // still holds a card to show. Rarity/cost/unlock proposed — STOP-FLAGGED
@@ -1269,6 +1274,12 @@ const NINELIVES_ITEMS = {
   -------------------------------------------------------------------- */
   decks: {
     blubbery: { suitCountWeights: { 2: 1, 3: 1, 4: 1 } },
+    // v7.35 SLYREX's lasting rule: every card he takes off the map (a +1
+    // pickup, a revealed pack card, a sealed pack's contents) has this
+    // chance to arrive as a 2 or an Ace (even odds each), re-ranked for good
+    // the moment the node locks it — so the map shows what it hands over.
+    // His all-extremes start used to dissolve after one stage of pickups.
+    slyrex: { polarPickupChance: 0.5 },
   },
 
   /* --------------------------------------------------------------------

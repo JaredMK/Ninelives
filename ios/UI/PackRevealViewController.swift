@@ -146,6 +146,7 @@ public final class PackRevealViewController: UIViewController {
         view.addSubview(prompt)
 
         Sound.shared.pack()
+        Feel.impact(.medium)   // v7.35: a pack opening is felt
         buildItems()
         refreshChrome()
     }

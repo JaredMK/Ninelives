@@ -425,6 +425,7 @@ public final class PileNode: SKNode {
                 .fadeAlpha(to: 1.0, duration: 0.9),
                 .fadeAlpha(to: 0.85, duration: 0.9),
             ])), withKey: "assistPulse")
+            GlowBudget.register(g, rank: GlowBudget.assist, key: "assistPulse")
             addChild(g)
         }
     }
@@ -520,10 +521,12 @@ public final class PileNode: SKNode {
         glow.blendMode = .add
         glow.zPosition = -0.5
         glow.run(.repeatForever(.sequence([.fadeAlpha(to: 0.10, duration: 0.6),
-                                           .fadeAlpha(to: 0.32, duration: 0.6)])))
+                                           .fadeAlpha(to: 0.32, duration: 0.6)])), withKey: "glow")
+        GlowBudget.register(glow, rank: GlowBudget.tell, steady: 0.28, key: "glow")
         n.addChild(glow)
         n.run(.repeatForever(.sequence([.fadeAlpha(to: 0.8, duration: 0.6),
-                                        .fadeAlpha(to: 1.0, duration: 0.6)])))
+                                        .fadeAlpha(to: 1.0, duration: 0.6)])), withKey: "glow")
+        GlowBudget.register(n, rank: GlowBudget.tell, key: "glow")
         addChild(n)
         hintChip = n
     }
@@ -820,6 +823,7 @@ public final class PileNode: SKNode {
                 .fadeAlpha(to: 1.0, duration: 0.5),
             ])), withKey: "sel")
         }
+        if let ring = selectRing { GlowBudget.register(ring, rank: GlowBudget.selection, key: "sel") }
         guard role != .plain else { return }
         let tag = PileNode.roleTagNode(role == .from ? "FROM" : "TO",
                                        color: role == .from ? CRT.phosphor : CRT.gold)

@@ -168,6 +168,16 @@ The game targets phones. Four invariants, all currently enforced — keep them:
   rng. A bark rides the reward row for a couple of seconds and NEVER
   blocks input; the coach panel takes the reward row and grows down over
   the Pillar row — neither may cover the histogram or a pile.
+- **Player-facing nouns (v7.35): SHOP, PURGE, RESTOCK, RESHUFFLE,
+  SAME-POWER.** Never "store", "removal", "reroll", "redeal" or "Same
+  Power" in a string a player reads (item text included — V735BatchTests
+  pins it). The code keeps `store` / `removal` / `reroll` / `redeal`,
+  exactly as it keeps `run` for a climb.
+- **A deal node says what it is (v7.35).** `MapArt.dealChip` carries the
+  reward, the danger (1–3 pips: the rating the reward ladder reads) and
+  the pile count — only when the deal will seat exactly that many
+  (`MapViewController.knownPiles`: a subset deal solves its piles when it
+  is dealt, so its chip shows danger alone rather than promise a number).
 - **Hold-for-help everywhere.** Every meaningful interactive element (store
   tiles, pillars, bases, stickers, HUD chips, map nodes, cards) shows its help
   on press-and-hold. New UI elements need a hold-help path; copy comes from
@@ -670,6 +680,14 @@ purges and re-rasters where Safari never does). Every one is load-bearing.
   persisted** (`openingFloor`, `kowboyChanceRun`) — the map regenerates on
   restore, and a slider moved mid-climb must not move a node. New
   generation-affecting toggles follow the same rule.
+- **The Purge ladder resets at each boss (v7.35)** — `store.removal
+  .resetAtBoss`; `markNodeCleared` zeroes `removalsBought` for a boss node
+  (the Coupon's `purgePriceCut` and Bulk Rate's `purgesBought` are separate
+  and stay).
+- **Slyrex's lasting rule (v7.35)**: `decks.slyrex.polarPickupChance` —
+  every map card is dressed through `dressMapCard` as its node LOCKS it
+  (the deck's re-rank, then the v7.27 sticker roll); a new lock site calls
+  `dressMapCard`, never `rollMapCardSticker` directly.
 - **The opening floor**: until a climb is won, stage-1 opening-row deals
   seat at least `review.openingFloorPiles` (5). `applyOpeningFloor()` runs
   after EVERY generation (fresh / next stage / restore) and lowers the
@@ -949,6 +967,34 @@ landing, the player sees the PEEK and never the three-card row:
 before the card's own peek armed. `revealedDeckCards()` is empty under a
 peek, and DealController reads the peek first. The reveal's recT still
 counts the fire — only its display state goes. Pinned in `V730BatchTests`.
+
+### Feedback order, glows, motion and sound (v7.35)
+
+- **Effects wait for the landing.** `guess()` refreshes on release (input
+  never waits on animation), but anything the LANDING causes runs behind
+  the draw flight: route it through `afterLanding { }` (the deck panel,
+  the reward line) or `animQueue.add(priority: 1)` (Pillar pulses, coin
+  popups via `coinGain`, floats). Never fire a landing effect
+  synchronously from the event handler. In-deal coins fly to the REWARD
+  line (where they are counted), which ticks on arrival.
+- **At most two kinds of glow pulse at once** (`GlowBudget`, BoardFX.swift):
+  selection ring > Tell chip > peek halo > Odds Assist > ready-Base light >
+  Pillar target. A new always-on loop on the deal board registers with a
+  rank (`GlowBudget.register(node, rank:, steady:, key:)`) — the rest hold
+  steady, they do not vanish.
+- **`reduceMotion` is MOTION only**: the iOS setting (or the autoplay
+  harness). It never answers a prompt and never mutes a cue — that is
+  `autoResolve`, the autoplay harness alone.
+- **DEAL SPEED** (`Pace`): the deal scene's SpriteKit `speed`, plus
+  `Pace.t()` on the deal-end wall-clock waits. A new wall-clock wait in a
+  deal goes through `Pace.t`.
+- **Haptics go through `Feel`** (one Settings switch) — never a raw
+  UIFeedbackGenerator.
+- **The music bed** (`Sound.setBed`): one 12s loop rendered as three
+  sample-locked layers by the cue synth; only volumes move. The flow sets
+  the state per screen (`GameFlowController.syncBed`): `.calm` map / shop /
+  menus, `.deal`, `.tense` (a boss, the last pile), `.thin` under any
+  overlay. MUSIC and SOUND FX are separate 0–5 levels; SOUND OFF mutes both.
 
 ### Debug
 

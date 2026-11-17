@@ -464,6 +464,9 @@ final class StoreDetailView: UIView {
             part("Replace ", cream); part(old.label, CRT.gold); part(" with ", cream)
             part(nt.label, CRT.gold)
             part(kind == "samepower" ? " as your Same-Power?" : " on column \((placeCol ?? 0) + 1)?", cream)
+            // v7.35: say what the purchase COSTS beyond coins — the old item
+            // is gone for good (items cannot be moved or sold).
+            part("\n\(old.label) is discarded. No refund.", CRT.suitRed.blended(with: CRT.cardFace, amount: 0.3))
         } else {
             part(kind == "samepower" ? "Equip " : "Place ", cream)
             part(nt.label, CRT.gold)

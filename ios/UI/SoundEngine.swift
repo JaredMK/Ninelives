@@ -92,6 +92,7 @@ public final class Sound {
         set {
             enabledCache = newValue
             UserDefaults.standard.set(newValue ? "1" : "0", forKey: "ninelives.pref.sound")
+            queue.async { self.applyBed(fade: 0.2) }   // v7.35: the master switch mutes the bed too
             if newValue {
                 play("soundOn", clickLayer(gain: 0.026, bright: 1.0, seed: 41) + [
                     Voice(freq: 660, dur: 0.09, type: .triangle, gain: 0.04, at: 0.01,
@@ -102,6 +103,184 @@ public final class Sound {
     }
 
     private init() {}
+
+    // MARK: - v7.35 Levels (SOUND FX and MUSIC, each 0…5)
+
+    private static func level(_ key: String, _ fallback: Int) -> Int {
+        UserDefaults.standard.string(forKey: key).flatMap(Int.init).map { min(5, max(0, $0)) } ?? fallback
+    }
+    private var sfxLevelCache = Sound.level("ninelives.pref.sfxLevel", 4)
+    private var musicLevelCache = Sound.level("ninelives.pref.musicLevel", 3)
+    /// 4 = the mix as authored; 5 lifts it a quarter.
+    private var sfxGain: Float { Float(sfxLevelCache) / 4 }
+
+    /// The SOUND FX level. 0 switches the cues (and the master switch) off;
+    /// raising it from 0 switches them back on.
+    public var sfxLevel: Int {
+        get { enabledCache ? sfxLevelCache : 0 }
+        set {
+            let v = min(5, max(0, newValue))
+            if v > 0 { sfxLevelCache = v }
+            UserDefaults.standard.set(String(sfxLevelCache), forKey: "ninelives.pref.sfxLevel")
+            enabled = v > 0
+            if v > 0 { tap() }
+        }
+    }
+    /// The MUSIC level (the bed's volume). 0 = no music.
+    public var musicLevel: Int {
+        get { musicLevelCache }
+        set {
+            musicLevelCache = min(5, max(0, newValue))
+            UserDefaults.standard.set(String(musicLevelCache), forKey: "ninelives.pref.musicLevel")
+            queue.async { self.applyBed(fade: 0.25) }
+        }
+    }
+
+    // MARK: - v7.35 THE BED (adaptive, three layers)
+
+    /// What the bed should be doing. One 12-second loop in A minor
+    /// (Am · Dm · F · E at 80 bpm) rendered as THREE sample-locked layers:
+    /// a slow PAD (always, when music is on), a PULSE (bass and a soft hat —
+    /// deals), and a sparse LEAD (the last pile and bosses). The layers start
+    /// together and only their volumes move, so a change of state is a fade,
+    /// never a restart. Rendered once with the cue synth; zero live DSP.
+    public enum Bed { case off, calm, deal, tense, thin }
+
+    private var bedPlayers: [AVAudioPlayerNode] = []
+    private var bedBuffers: [AVAudioPCMBuffer] = []
+    private var bedRunning = false
+    private var bedState: Bed = .off
+    private var bedFade: DispatchSourceTimer?
+    private let bedLoopSeconds = 12.0
+
+    /// Set the bed's state. Cheap to call on every screen change.
+    public func setBed(_ state: Bed) {
+        queue.async {
+            guard state != self.bedState else { return }
+            self.bedState = state
+            self.applyBed(fade: 0.7)
+        }
+    }
+
+    /// Per-layer target volumes for a state, already scaled by the level.
+    private func bedTargets() -> [Float] {
+        guard enabledCache, musicLevelCache > 0 else { return [0, 0, 0] }
+        let lvl = Float(musicLevelCache) / 5
+        switch bedState {
+        case .off:   return [0, 0, 0]
+        case .calm:  return [0.9 * lvl, 0, 0]
+        case .deal:  return [0.8 * lvl, 0.8 * lvl, 0]
+        case .tense: return [0.8 * lvl, 0.9 * lvl, 0.8 * lvl]
+        case .thin:  return [0.45 * lvl, 0, 0]
+        }
+    }
+
+    /// On `queue`: make sure the layers are attached and looping, then fade
+    /// each to its target. Silence (music off, state off) stops the nodes so
+    /// a muted bed costs nothing.
+    private func applyBed(fade: Double) {
+        let targets = bedTargets()
+        bedFade?.cancel(); bedFade = nil
+        guard targets.contains(where: { $0 > 0 }) else {
+            bedPlayers.forEach { $0.volume = 0; $0.stop() }
+            bedRunning = false
+            return
+        }
+        startIfNeeded()
+        guard engine.isRunning else { return }
+        if bedBuffers.isEmpty { bedBuffers = renderBedLayers() }
+        guard bedBuffers.count == 3 else { return }
+        if bedPlayers.isEmpty {
+            for _ in 0..<3 {
+                let p = AVAudioPlayerNode()
+                engine.attach(p)
+                engine.connect(p, to: engine.mainMixerNode, format: format)
+                p.volume = 0
+                bedPlayers.append(p)
+            }
+        }
+        if !bedRunning {
+            // One shared start time: the three loops stay sample-locked.
+            let start = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.08))
+            for (p, buf) in zip(bedPlayers, bedBuffers) {
+                p.stop()
+                p.scheduleBuffer(buf, at: nil, options: .loops)
+                p.play(at: start)
+            }
+            bedRunning = true
+        }
+        let from = bedPlayers.map(\.volume)
+        let steps = max(1, Int(fade / 0.05))
+        var i = 0
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now(), repeating: 0.05)
+        t.setEventHandler { [weak self] in
+            guard let self else { return }
+            i += 1
+            let k = Float(i) / Float(steps)
+            for (n, p) in self.bedPlayers.enumerated() { p.volume = from[n] + (targets[n] - from[n]) * min(1, k) }
+            if i >= steps { self.bedFade?.cancel(); self.bedFade = nil }
+        }
+        bedFade = t
+        t.resume()
+    }
+
+    /// Render one layer to EXACTLY the loop length: the synth's tail past the
+    /// loop point is folded back onto the start, so the seam is silent.
+    private func renderLoop(_ key: String, _ voices: [Voice]) -> AVAudioPCMBuffer? {
+        guard let raw = render(key, voices) else { return nil }
+        let n = AVAudioFrameCount(bedLoopSeconds * format.sampleRate)
+        guard let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: n) else { return nil }
+        out.frameLength = n
+        let src = raw.floatChannelData![0], dst = out.floatChannelData![0]
+        for i in 0..<Int(n) { dst[i] = i < Int(raw.frameLength) ? src[i] : 0 }
+        var i = Int(n)
+        while i < Int(raw.frameLength) { dst[i - Int(n)] += src[i]; i += 1 }
+        return out
+    }
+
+    private func renderBedLayers() -> [AVAudioPCMBuffer] {
+        let bar = 3.0, beat = 0.75
+        // Am · Dm · F · E — root (bass), then the three pad tones.
+        let chords: [(root: Double, tones: [Double])] = [
+            (110.00, [220.00, 261.63, 329.63]),   // Am
+            (146.83, [220.00, 293.66, 349.23]),   // Dm
+            (87.31,  [220.00, 261.63, 349.23]),   // F
+            (82.41,  [207.65, 246.94, 329.63]),   // E
+        ]
+        var pad: [Voice] = [], pulse: [Voice] = [], lead: [Voice] = []
+        for (b, c) in chords.enumerated() {
+            let t0 = Double(b) * bar
+            for (k, f) in c.tones.enumerated() {
+                pad.append(Voice(freq: f, dur: bar + 0.5, type: .triangle, gain: 0.011, at: t0,
+                                 attack: 0.6, release: 0.9, vibrato: 4, vibratoDepth: 3,
+                                 cutoff: 900 + Double(k) * 120))
+            }
+            pad.append(Voice(freq: c.root, dur: bar + 0.4, type: .sine, gain: 0.016, at: t0,
+                             attack: 0.5, release: 0.8, cutoff: 500))
+            // PULSE: root · root · fifth · root on the eighths, a soft hat off the beat.
+            for e in 0..<8 {
+                let f = e % 4 == 2 ? c.root * 1.5 : c.root
+                pulse.append(Voice(freq: f, dur: 0.26, type: .triangle, gain: e % 2 == 0 ? 0.03 : 0.02,
+                                   at: t0 + Double(e) * beat / 2, attack: 0.008, release: 0.09, cutoff: 620))
+                if e % 2 == 1 {
+                    pulse.append(Voice(freq: 0, dur: 0.035, type: .noise, gain: 0.006,
+                                       at: t0 + Double(e) * beat / 2, attack: 0.002, release: 0.02,
+                                       cutoff: 6000, hpf: 4200, seed: UInt64(77 + b * 8 + e)))
+                }
+            }
+        }
+        // LEAD: eight notes across the loop, mostly on the pentatonic.
+        let motif: [(Double, Double, Double)] = [   // (beat in loop, freq, beats long)
+            (0, 329.63, 1.5), (2.5, 440.00, 1), (4, 349.23, 1.5), (6, 293.66, 1.5),
+            (8, 523.25, 1.5), (10.5, 440.00, 1), (12, 415.30, 1.5), (14, 493.88, 1.5),
+        ]
+        for (at, f, len) in motif {
+            lead.append(Voice(freq: f, dur: len * beat, type: .triangle, gain: 0.02, at: at * beat,
+                              attack: 0.02, release: 0.18, vibrato: 5, vibratoDepth: 5, cutoff: 1900))
+        }
+        return [("bed-pad", pad), ("bed-pulse", pulse), ("bed-lead", lead)].compactMap { renderLoop($0.0, $0.1) }
+    }
 
     /// Pre-arm the session + engine off-main (called at app boot).
     public func warmUp() {
@@ -145,6 +324,8 @@ public final class Sound {
     private func buildGraph() {
         players.removeAll()
         longPlayer = nil
+        bedPlayers.removeAll()   // v7.35: a rebuilt engine re-attaches the bed on demand
+        bedRunning = false
         for _ in 0..<6 {
             let p = AVAudioPlayerNode()
             engine.attach(p)
@@ -164,6 +345,9 @@ public final class Sound {
             try AVAudioSession.sharedInstance().setActive(true)
             try engine.start()
             NSLog("[SND] engine started")
+            // v7.35: a restarted engine has stopped the bed's loops — re-arm them.
+            bedRunning = false
+            if bedState != .off { applyBed(fade: 0.3) }
         } catch {
             fail("engine start failed: \(error)")
         }
@@ -425,6 +609,7 @@ public final class Sound {
                 p = players[nextPlayer]
                 nextPlayer = (nextPlayer + 1) % players.count
             }
+            p.volume = sfxGain     // v7.35: the SOUND FX level
             p.scheduleBuffer(buf, at: nil)
             p.play()
         }
@@ -686,6 +871,114 @@ public final class Sound {
     public func good() {
         seq("good", [(587, 0.09, 0, .sine, 0.048, 660), (880, 0.14, 0.075, .sine, 0.044, nil)],
             cutoff: 3200)
+    }
+
+    // MARK: - v7.35 The cue table's gaps
+
+    /// THE STREAK LADDER: the correct-call cue, one scale step higher for
+    /// each right call in a row (major pentatonic, eight rungs, then it
+    /// holds). A wrong call drops the next one back to the bottom. Each
+    /// rung is its own cached buffer.
+    public func good(streak: Int) {
+        let rungs: [Double] = [0, 2, 4, 7, 9, 12, 14, 16]
+        let step = min(max(0, streak), rungs.count - 1)
+        guard step > 0 else { good(); return }
+        let k = pow(2.0, rungs[step] / 12)
+        seq("good-\(step)", [(587 * k, 0.09, 0, .sine, 0.046, 660 * k),
+                              (880 * k, 0.14, 0.075, .sine, 0.042, nil)], cutoff: 3600)
+    }
+
+    /// A CORRECT SAME — the title of the game gets its own sound: the two
+    /// equals bars as a doubled unison that opens into the octave.
+    public func sameCorrect() {
+        play("sameCorrect", [
+            Voice(freq: 660, dur: 0.11, type: .triangle, gain: 0.045, attack: 0.006, release: 0.04, cutoff: 3000),
+            Voice(freq: 660, dur: 0.11, type: .triangle, gain: 0.045, at: 0.085, attack: 0.006, release: 0.04, cutoff: 3000),
+            Voice(freq: 990, dur: 0.2, type: .sine, gain: 0.04, at: 0.17, attack: 0.008, release: 0.08, cutoff: 3400),
+            Voice(freq: 1320, dur: 0.22, type: .sine, gain: 0.03, at: 0.19, attack: 0.008, release: 0.1, cutoff: 3400),
+        ])
+    }
+
+    /// A %-chance roll HIT: a short rise that lands.
+    public func rollHit() {
+        seq("rollHit", [(520, 0.05, 0, .triangle, 0.035, 620), (780, 0.1, 0.045, .sine, 0.04, nil)], cutoff: 3200)
+    }
+    /// …and a MISS: the same start, falling flat — a dud, not a punishment.
+    public func rollMiss() {
+        play("rollMiss", [Voice(freq: 420, dur: 0.11, type: .triangle, gain: 0.03, glideTo: 330,
+                                attack: 0.006, release: 0.05, cutoff: 1500)])
+    }
+
+    /// An OFFER is on the table (Second Wind, Revive): one held, unresolved
+    /// note — the answer's own cue resolves it.
+    public func offer() {
+        play("offer", [
+            Voice(freq: 494, dur: 0.42, type: .triangle, gain: 0.034, attack: 0.03, release: 0.16,
+                  vibrato: 5, vibratoDepth: 5, cutoff: 2200),
+            Voice(freq: 740, dur: 0.42, type: .sine, gain: 0.02, at: 0.02, attack: 0.04, release: 0.16, cutoff: 2600),
+        ])
+    }
+
+    /// A BETRAYAL (Malfunction, Saboteur): your own thing turning on you
+    /// must not sound like your own mistake — a sour two-note stab, then the thud.
+    public func betrayal() {
+        play("betrayal", [
+            Voice(freq: 392, dur: 0.09, type: .sawtooth, gain: 0.03, attack: 0.004, release: 0.03, cutoff: 1700),
+            Voice(freq: 370, dur: 0.16, type: .sawtooth, gain: 0.03, at: 0.07, glideTo: 180,
+                  attack: 0.004, release: 0.06, cutoff: 1500),
+            Voice(freq: 0, dur: 0.09, type: .noise, gain: 0.03, at: 0.1, attack: 0.002, release: 0.05,
+                  cutoff: 500, seed: 913),
+        ])
+    }
+
+    /// A charge DRAINING (the Same Shield, a Base): a power-down, not coins leaving.
+    public func powerDown() {
+        play("powerDown", [Voice(freq: 520, dur: 0.24, type: .triangle, gain: 0.04, glideTo: 130,
+                                 attack: 0.006, release: 0.08, cutoff: 2200, cutoffTo: 500)])
+    }
+
+    /// A refused action (can't afford it, nothing to do): a low double buzz.
+    public func deny() {
+        play("deny", [
+            Voice(freq: 170, dur: 0.06, type: .triangle, gain: 0.04, attack: 0.004, release: 0.02, cutoff: 900),
+            Voice(freq: 150, dur: 0.08, type: .triangle, gain: 0.04, at: 0.08, attack: 0.004, release: 0.03, cutoff: 900),
+        ])
+    }
+
+    /// A light tick for a quiet acknowledgement (a carousel step, a discard).
+    public func tick() {
+        play("tick", clickLayer(gain: 0.02, bright: 1.5, seed: 57, thump: 420))
+    }
+
+    /// A BOSS falls (and the climb goes on): the deal win, a size larger —
+    /// the same rise with a low fifth under it and a longer tail.
+    public func bossWon() {
+        seq("bossWon", [
+            (196, 0.5, 0, .triangle, 0.04, nil), (294, 0.5, 0, .triangle, 0.03, nil),
+            (523, 0.12, 0, .sine, 0.045, nil), (659, 0.12, 0.11, .sine, 0.045, nil),
+            (784, 0.12, 0.22, .sine, 0.045, nil), (1047, 0.34, 0.33, .sine, 0.05, nil),
+            (1319, 0.3, 0.42, .sine, 0.03, nil),
+        ], cutoff: 3400)
+    }
+
+    /// THE CAST's signatures: each mystery character arrives on its own
+    /// three-note figure (the shared `encounter` cue named none of them).
+    public enum Cast { case oldJoker, queen, two, kowboy }
+    public func encounter(_ who: Cast) {
+        switch who {
+        case .oldJoker:   // low, chromatic, unresolved
+            seq("cast-joker", [(196, 0.14, 0, .triangle, 0.045, nil), (185, 0.14, 0.13, .triangle, 0.045, nil),
+                               (233, 0.26, 0.26, .triangle, 0.04, 220)], cutoff: 1800)
+        case .queen:      // gentle, falling, past-tense
+            seq("cast-queen", [(784, 0.16, 0, .sine, 0.04, nil), (659, 0.16, 0.14, .sine, 0.04, nil),
+                               (523, 0.3, 0.28, .sine, 0.04, nil)], cutoff: 3000)
+        case .two:        // small, sour, clipped
+            seq("cast-two", [(330, 0.07, 0, .sawtooth, 0.026, nil), (311, 0.07, 0.09, .sawtooth, 0.026, nil),
+                             (247, 0.16, 0.18, .sawtooth, 0.026, 233)], cutoff: 1500)
+        case .kowboy:     // loud, open fifths, a whoop up
+            seq("cast-kowboy", [(294, 0.1, 0, .triangle, 0.05, nil), (440, 0.1, 0.09, .triangle, 0.05, nil),
+                                (587, 0.24, 0.18, .triangle, 0.05, 880)], cutoff: 2800)
+        }
     }
 
     /// A generic BAD thing (a curse landing): low, wobbling, falling.

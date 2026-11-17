@@ -124,7 +124,8 @@ public final class DeckPanel: SKNode {
                 halo.blendMode = .add
                 halo.zPosition = -0.5
                 halo.run(.repeatForever(.sequence([.fadeAlpha(to: 0.10, duration: 0.55),
-                                                   .fadeAlpha(to: 0.28, duration: 0.55)])))
+                                                   .fadeAlpha(to: 0.28, duration: 0.55)])), withKey: "glow")
+                GlowBudget.register(halo, rank: GlowBudget.peek, steady: 0.22, key: "glow")
                 cardNode.addChild(halo)
             }
             // v6.94: the peeked card's sticker/curse chips — the shared chip

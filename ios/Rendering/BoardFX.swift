@@ -73,6 +73,50 @@ public final class AnimQueue {
     public var isIdle: Bool { queue.isEmpty && !busy }
 }
 
+/// v7.35 GLOW RANKING — at most TWO kinds of always-on loop pulse on the
+/// deal board at once. Up to six used to breathe together (selection ring,
+/// Tell chip, peek halo, Odds Assist glow, ready-Base light, Pillar target)
+/// and none of them read as "look here". Each loop registers with a rank;
+/// after every board refresh the two highest-ranked KINDS that are live keep
+/// pulsing and the rest hold steady at their resting alpha — still visible,
+/// just still. The deck character's idle is not a signal and is not ranked.
+public enum GlowBudget {
+    public static let selection = 1, tell = 2, peek = 3, assist = 4, baseLight = 5, pillarTarget = 6
+    private struct Entry { weak var node: SKNode?; let rank: Int; let steady: CGFloat; let key: String }
+    private static var entries: [Entry] = []
+
+    /// A loop running on `node` under action key `key`; `steady` is the
+    /// alpha it rests at when it is not one of the two pulsing.
+    public static func register(_ node: SKNode, rank: Int, steady: CGFloat = 1, key: String) {
+        entries.removeAll { $0.node == nil || ($0.node === node && $0.key == key) }
+        entries.append(Entry(node: node, rank: rank, steady: steady, key: key))
+    }
+
+    private static func visible(_ n: SKNode) -> Bool {
+        var cur: SKNode? = n
+        while let c = cur { if c.isHidden { return false }; cur = c.parent }
+        return n.scene != nil
+    }
+
+    public static func apply(limit: Int = 2) {
+        entries.removeAll { $0.node == nil || $0.node?.scene == nil }
+        let live = entries.filter { e in
+            guard let n = e.node else { return false }
+            return n.action(forKey: e.key) != nil && visible(n)
+        }
+        let pulsing = Set(Set(live.map(\.rank)).sorted().prefix(limit))
+        for e in live {
+            guard let n = e.node, let a = n.action(forKey: e.key) else { continue }
+            if pulsing.contains(e.rank) {
+                a.speed = 1
+            } else {
+                a.speed = 0
+                n.alpha = e.steady
+            }
+        }
+    }
+}
+
 /// The traveling card + the shared floating cues.
 public enum BoardFX {
 

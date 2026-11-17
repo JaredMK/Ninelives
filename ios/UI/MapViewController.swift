@@ -559,11 +559,25 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         }
     }
 
+    /// The pile count a deal node will actually seat, when the map can know
+    /// it (v7.35): a boss and any full-deck deal seat the node's own count.
+    /// A deal that will play a SUBSET (the deck is past the subset threshold,
+    /// or Blubbery's suit deals) solves its piles when it is dealt — nil, so
+    /// the chip never promises a number the deal may not keep.
+    private func knownPiles(_ n: MapNode) -> Int? {
+        guard let p = n.piles else { return nil }
+        if n.type == "boss" { return p }
+        if campaign.dealSuitsInPlay(n) != nil { return nil }
+        return campaign.deckSize() > runMap.subset.threshold ? nil : p
+    }
+
     private func composeDeal(_ n: MapNode, big: Bool) -> UIImage {
         let cluster = MapArt.synapseCluster(big: big)
         let stage = (n.phase ?? 0) + 1
         let rating = big ? 3 : runMap.difficultyScore(targetD: n.targetD ?? 0, phaseIndex: n.phase, isBoss: false)
-        let chip = MapArt.rewardChip(Int(economy.dealFlat(stage: stage, rating: rating, isBoss: big)))
+        // v7.35: the chip says what the deal IS — reward, danger, piles.
+        let chip = MapArt.dealChip(reward: Int(economy.dealFlat(stage: stage, rating: rating, isBoss: big)),
+                                   danger: max(1, min(3, rating)), piles: knownPiles(n))
         // v7.26 BLUBBERY: the suits the deal plays, under the reward chip —
         // the SAME read the deal plan makes (dealSuitsInPlay), so the badge
         // can never promise suits the deal doesn't play.
@@ -902,15 +916,18 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         case "mystery": return "Anything could be waiting"
         case "boss":
             let reward = Int(economy.dealFlat(stage: (n.phase ?? 0) + 1, rating: 3, isBoss: true))
-            return "BOSS · full deck · reward \(reward) coins"
+            return "BOSS · full deck\(n.piles.map { " · \($0) piles" } ?? "") · reward \(reward) coins"
         case "deal":
             let rating = runMap.difficultyScore(targetD: n.targetD ?? 0, phaseIndex: n.phase, isBoss: false)
             let reward = Int(economy.dealFlat(stage: (n.phase ?? 0) + 1, rating: rating, isBoss: false))
             // v7.26 BLUBBERY: name the suits in play.
+            // v7.35: the label says what the chip says — piles and danger.
+            let danger = ["easy", "middling", "hard"][max(1, min(3, rating)) - 1]
+            let piles = knownPiles(n).map { " · \($0) piles" } ?? ""
             if let suits = campaign.dealSuitsInPlay(n) {
-                return "Deal · \(suits.joined()) in play · reward \(reward) coins"
+                return "Deal · \(suits.joined()) in play · \(danger) · reward \(reward) coins"
             }
-            return "Deal · reward \(reward) coins"
+            return "Deal\(piles) · \(danger) · reward \(reward) coins"
         case "store": return "Shop"
         case "home": return "Home · mama ♥ is waiting"
         case "kowboy": return "Usually fun"
@@ -1154,7 +1171,7 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         var shown = max(0, total - cards.count)
         avatar.setCount(shown)
         avatar.collectBounce()
-        if !cards.isEmpty { Sound.shared.mapCollect() }
+        if !cards.isEmpty { Sound.shared.mapCollect(); Feel.impact(.light) }   // v7.35: a pickup is felt
         let toPt = avatar.center
         for (i, card) in cards.prefix(5).enumerated() {
             let img = UIImageView(image: CardArt.image(CardArt.Face(card), scale: .half))
