@@ -190,39 +190,6 @@ public enum PixelTexture {
 
     // MARK: - Dither tiles (§1 optical mixing)
 
-    private static var ditherCache: [UInt64: SKTexture] = [:]
-
-    /// Intermediate hues exist ONLY as a 2×2 checker of two palette colors.
-    /// Flat intermediate hex values are forbidden.
-    public static func dither(_ a: UIColor, _ b: UIColor) -> SKTexture {
-        let key = UInt64(a.packed) << 32 | UInt64(b.packed)
-        if let cached = ditherCache[key] { return cached }
-        let img = image(size: CGSize(width: 2, height: 2)) { cg in
-            cg.setFillColor(a.cgColor)
-            cg.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
-            cg.fill(CGRect(x: 1, y: 1, width: 1, height: 1))
-            cg.setFillColor(b.cgColor)
-            cg.fill(CGRect(x: 1, y: 0, width: 1, height: 1))
-            cg.fill(CGRect(x: 0, y: 1, width: 1, height: 1))
-        }
-        let tex = texture(from: img)
-        ditherCache[key] = tex
-        return tex
-    }
-
-    /// A dithered fill of arbitrary size, tiled from the 2×2 checker.
-    public static func ditheredFill(size: CGSize, _ a: UIColor, _ b: UIColor) -> SKTexture {
-        let img = image(size: size) { cg in
-            for y in stride(from: 0, to: Int(size.height), by: 1) {
-                for x in stride(from: 0, to: Int(size.width), by: 1) {
-                    cg.setFillColor(((x + y) % 2 == 0 ? a : b).cgColor)
-                    cg.fill(CGRect(x: x, y: y, width: 1, height: 1))
-                }
-            }
-        }
-        return texture(from: img)
-    }
-
     /// Purge the caches (a resize rebuilds every panel at new pixel sizes).
     public static func flushLayoutCaches() {
         panelCache.removeAll(keepingCapacity: true)

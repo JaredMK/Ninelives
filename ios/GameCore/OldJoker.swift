@@ -285,11 +285,6 @@ extension CampaignState {
         return buildOffer(picked, rng: rng)
     }
 
-    /// The offers whose preconditions hold right now, in `offerKeys` order.
-    static func offerKeysEligibleList(_ c: CampaignState) -> [String] {
-        OldJoker.offerKeysEligible(in: c)
-    }
-
     // MARK: Offer construction
 
     private func buildOffer(_ key: String, rng: RNG) -> OldJoker.Offer? {

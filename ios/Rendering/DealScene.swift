@@ -788,7 +788,6 @@ public final class DealScene: SKScene {
             self?.redrawRowOverlay()
         }]), withKey: "bark")
     }
-    public var barkShowing: Bool { rowBark != nil }
 
     // THE COACH (v7.33): the first climb's three coached calls. The panel
     // takes the reward row and grows DOWN over the Pillar row (empty on a
@@ -1721,14 +1720,6 @@ public final class DealScene: SKScene {
         return r.contains(p)
     }
 
-    /// Anywhere on the deck band (suit counts + histogram, NOT the deck stack
-    /// — that has its own tap/hold). Drives the band's hold-for-help.
-    public func isDeckBand(_ p: CGPoint) -> Bool {
-        guard !isDeckPanel(p) else { return false }
-        let r = CGRect(x: deckPanel.position.x, y: deckPanel.position.y - DealScene.deckBandH,
-                       width: size.width - 16, height: DealScene.deckBandH)
-        return r.contains(p)
-    }
     private static let deckBandH: CGFloat = 78
 
     public func press(_ button: PixelButton?, down: Bool) {
@@ -1754,17 +1745,6 @@ public final class DealScene: SKScene {
 
     /// The pile currently showing its full fan (hint armed + pile tap).
     private var fannedPile: Int?
-    public var fannedPileIndex: Int? { fannedPile }
-
-    /// The armed-mode pile tap: splay that pile's cards face-up in place (the
-    /// web's `openPileFan`). Tapping the pile again, tapping empty felt, or
-    /// any board change collapses it.
-    public func showPileFan(_ index: Int, cards: [LiveCard]) {
-        hidePileFan()
-        guard index < piles.count, cards.count > 1 else { return }
-        fannedPile = index
-        piles[index].showFan(cards, full: true)
-    }
 
     public func hidePileFan() {
         if let i = fannedPile, i < piles.count { piles[i].hideFan() }
@@ -2306,8 +2286,6 @@ public final class DealScene: SKScene {
         let c = deckPanel.characterCenter
         return CGPoint(x: deckPanel.position.x + c.x, y: deckPanel.position.y + c.y)
     }
-
-    public func pileCardCenter(_ i: Int) -> CGPoint { pileCenters[i] ?? .zero }
 
     /// Begin/end a visual hold on one pile (the traveling card owns its face).
     public func beginHold(_ i: Int) { guard i < piles.count else { return }; piles[i].beginHold() }

@@ -134,9 +134,6 @@ public struct Economy: Sendable {
             total: max(0, flat + extraCoinBonus + pillarBonus + eventBonus))
     }
 
-    /// Coins earned (the total of `breakdown()`).
-    public func computeRunPayout(_ stats: PayoutStats) -> Double { breakdown(stats).total }
-
     /// LIVE bonus tracker — coins items have paid DURING the deal only
     /// (v6.94). Deal-end awards (scoring-pillar payouts, Payout sticker
     /// units) are deliberately EXCLUDED: they don't exist until the final

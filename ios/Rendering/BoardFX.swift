@@ -70,7 +70,6 @@ public final class AnimQueue {
         busy = false
     }
 
-    public var isIdle: Bool { queue.isEmpty && !busy }
 }
 
 /// v7.35 GLOW RANKING — at most TWO kinds of always-on loop pulse on the
@@ -128,7 +127,6 @@ public enum BoardFX {
     public static let buryFlightMS = 240       // deck → pile face-down travel
     public static let returnFlightMS = 270     // pile → deck return travel
     public static let deathFlashDelayMS = 340  // beat after the card settles
-    public static let deathFlashMS = 340       // red flash length
     public static let deathDissolveAfterMS = 300  // flash start → dissolve
 
     /// The flight arc: mid-point lifted like the web's

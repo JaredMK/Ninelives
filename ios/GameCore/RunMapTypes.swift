@@ -54,7 +54,6 @@ public struct MapConfig: Sendable {
     public var maxLightRouteCards = 15
     /// FULL-MAP GENERATION: later stages need a PREDICTED entry-deck size.
     public var predictedRouteCards = 13
-    public var addOptions = [1, 2, 3, 4, 5]
     public var packMax = 5
 
     /// Pile bounds for any deal.
@@ -135,8 +134,6 @@ public final class PhaseMap {
     public var bossId: Int
     public var bossIds: [Int]
     public var row0: [Int]
-    /// Diagnostics from the winning attempt (`_gen` in the JS).
-    public var gen: GenReport?
 
     public init(phaseIndex: Int, suit: String, rows: Int, bossRow: Int,
                 nodes: [MapNode], bossId: Int, bossIds: [Int], row0: [Int]) {
@@ -147,17 +144,6 @@ public final class PhaseMap {
         self.bossId = bossId; self.bossIds = bossIds; self.row0 = row0
     }
 
-    public func reindex() {
-        byId = Dictionary(nodes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-    }
-}
-
-public struct GenReport: Sendable {
-    public var attempt: Int
-    public var relax: Int
-    public var entryDeck: Int
-    public var warnings: [String]
-    public var report: StageReport
 }
 
 /// Per-stage metadata in a stacked run map.

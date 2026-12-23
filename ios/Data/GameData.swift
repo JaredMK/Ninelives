@@ -150,10 +150,18 @@ public final class GameData: @unchecked Sendable {
     /// boot-time validation does.
     public static func loadBundled() throws -> GameData { try load(from: resourceBundle) }
 
+    /// The app validates the data at boot (so a failure can be reported
+    /// before anything else runs) and hands the result here, so `shared`
+    /// doesn't parse and validate the same four files a second time. Call it
+    /// before the first read of `shared`; later calls change nothing.
+    public static func adoptShared(_ data: GameData) { adopted = data }
+    nonisolated(unsafe) private static var adopted: GameData?
+
     /// The process-wide instance the engine reads, mirroring the web globals.
     /// A validation failure here is fatal by design — the web build throws at
     /// script load and the game never boots.
     public static let shared: GameData = {
+        if let booted = adopted { return booted }
         do { return try loadBundled() }
         catch { fatalError("GameCore data validation FAILED:\n\(error)") }
     }()

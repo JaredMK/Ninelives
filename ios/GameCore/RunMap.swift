@@ -25,8 +25,6 @@ public final class RunMap {
 
     /// The ACTIVE difficulty tier — set by the campaign before any generation.
     private var activeTier = "regular"
-    /// Generation-failure histogram (`__genFails`), for diagnostics.
-    public private(set) var genFails: [Int: Int] = [:]
 
     public init(data: GameData = .shared) { self.data = data }
 
@@ -84,12 +82,6 @@ public final class RunMap {
         let lo = minP ?? config.minPiles, hi = maxP ?? config.maxPiles
         let raw = targetD > 0 ? Int((Double(surviveCount) / targetD).rounded()) : lo
         return max(lo, min(hi, raw == 0 ? lo : raw))
-    }
-
-    @discardableResult
-    private func genFail(_ tag: Int) -> PhaseMap? {
-        genFails[tag, default: 0] += 1
-        return nil
     }
 
     // MARK: - Node type roll
@@ -272,9 +264,9 @@ public final class RunMap {
                 bestScore = score; lightTarget = Int(lm); heavyCap = Int(hm); bestSlack = Int(hm - lm)
             }
         }
-        if bestSlack < 2 { return genFail(6) }   // no workable window at this relax rung
+        if bestSlack < 2 { return nil }   // no workable window at this relax rung
 
-        guard let st = drawStructure(rng, phaseIndex: phaseIndex) else { return genFail(1) }
+        guard let st = drawStructure(rng, phaseIndex: phaseIndex) else { return nil }
         let R = st.R, bossRow = st.bossRow
 
         // ── nodes, id row-major (row asc, lane asc) ──
@@ -292,12 +284,17 @@ public final class RunMap {
                 all.append(n); nid += 1
             }
         }
-        var byId: [Int: MapNode] = [:]
-        for n in all { byId[n.id] = n }
+        // Ids are dense and row-major (id == index into `all`), and a stage
+        // holds at most rows × lanes = 42 nodes — so node lookups are plain
+        // array reads and a node SET is one UInt64 bitmask. This loop runs
+        // hundreds of attempts per map on the main thread; hashing was most
+        // of its cost.
+        precondition(all.count <= 64, "a stage must fit the 64-bit node masks")
+        let byId = all
         for e in st.edges {
-            byId[cellId[e.r * 16 + e.from]!]!.next.append(cellId[(e.r + 1) * 16 + e.to]!)
+            byId[cellId[e.r * 16 + e.from]!].next.append(cellId[(e.r + 1) * 16 + e.to]!)
         }
-        for n in all { n.next.sort { (byId[$0]!.lane ?? 0) < (byId[$1]!.lane ?? 0) } }
+        for n in all { n.next.sort { (byId[$0].lane ?? 0) < (byId[$1].lane ?? 0) } }
 
         let bossNodes = all.filter { $0.row == bossRow }
         for n in bossNodes { n.type = "boss"; n.suit = suit }
@@ -308,18 +305,19 @@ public final class RunMap {
         //    mutation flows through noteChange, which keeps per-route sums
         //    incrementally. Values, selection order and rng draws are IDENTICAL
         //    to the re-walk this replaces.
-        var routesAt: [Int: [Int]]? = nil
+        var routeMask: [UInt64] = []      // empty until the routes are enumerated
         var cardSum: [Int] = [], dealCnt: [Int] = []
         /// v7.21: a KOWBOY node occupies a DEAL SLOT — every route quota
         /// (deal counts, store gaps) counts it exactly like a deal.
         func dealSlot(_ n: MapNode) -> Bool { n.type == "deal" || n.type == "kowboy" }
         func noteChange(_ n: MapNode, _ fn: () -> Void) {
-            guard let ra = routesAt else { fn(); return }
+            if routeMask.isEmpty { fn(); return }
             let a0 = n.addOf, d0 = dealSlot(n) ? 1 : 0
             fn()
             let dA = n.addOf - a0, dD = (dealSlot(n) ? 1 : 0) - d0
             if dA != 0 || dD != 0 {
-                for i in ra[n.id] ?? [] { cardSum[i] += dA; dealCnt[i] += dD }
+                let bit: UInt64 = 1 << UInt64(n.id)
+                for i in 0..<routeMask.count where routeMask[i] & bit != 0 { cardSum[i] += dA; dealCnt[i] += dD }
             }
         }
 
@@ -370,7 +368,7 @@ public final class RunMap {
             // sibling children all one type
             for par in all {
                 if par.next.count < 2 { continue }
-                let kids = par.next.map { byId[$0]! }
+                let kids = par.next.map { byId[$0] }
                 if Set(kids.map(rowTypeKey)).count > 1 { continue }
                 let flip = kids.filter { !isStore($0) && $0.type != "boss" }
                 if flip.isEmpty { continue }
@@ -390,26 +388,26 @@ public final class RunMap {
             var path: [Int] = []
             func walk(_ id: Int) {
                 path.append(id)
-                let nx = byId[id]!.next
+                let nx = byId[id].next
                 if nx.isEmpty { ROUTES.append(path) } else { for t in nx { walk(t) } }
                 path.removeLast()
             }
             for l in rowsArr[0] { walk(cellId[l]!) }
         }
-        var ra: [Int: [Int]] = [:]
-        for n in all { ra[n.id] = [] }
         cardSum = [Int](repeating: 0, count: ROUTES.count)
         dealCnt = [Int](repeating: 0, count: ROUTES.count)
+        let addAt = all.map(\.addOf), dealAt = all.map { dealSlot($0) ? 1 : 0 }
+        var masks = [UInt64](repeating: 0, count: ROUTES.count)
         for (i, rt) in ROUTES.enumerated() {
-            var cs = 0, dc = 0
+            var cs = 0, dc = 0, mask: UInt64 = 0
             for id in rt {
-                ra[id]!.append(i)
-                cs += byId[id]!.addOf
-                dc += dealSlot(byId[id]!) ? 1 : 0
+                mask |= 1 << UInt64(id)
+                cs += addAt[id]
+                dc += dealAt[id]
             }
-            cardSum[i] = cs; dealCnt[i] = dc
+            cardSum[i] = cs; dealCnt[i] = dc; masks[i] = mask
         }
-        routesAt = ra
+        routeMask = masks
 
         // ── DEAL-COUNT repair. Cap the repair target at 4 (not the hard max 5):
         //    a 5-deal route with a store stop leaves too few card slots.
@@ -426,12 +424,12 @@ public final class RunMap {
                 // A KOWBOY slot can be handed back to a pack when a route is
                 // over the deal-slot cap — it counts as a deal, it repairs
                 // like one.
-                let cand = rt.filter { dealSlot(byId[$0]!) && !(firstRowDeal && byId[$0]!.row == 0) }
-                if !cand.isEmpty { setType(byId[pickOne(rng, cand)]!, "pack") } else { break }
+                let cand = rt.filter { dealSlot(byId[$0]) && !(firstRowDeal && byId[$0].row == 0) }
+                if !cand.isEmpty { setType(byId[pickOne(rng, cand)], "pack") } else { break }
             } else {
                 let rt = pickOne(rng, under)
-                let cand = rt.filter { let n = byId[$0]!; return n.type == "pack" || n.type == "pickup" }
-                if !cand.isEmpty { setType(byId[pickOne(rng, cand)]!, "deal") } else { break }
+                let cand = rt.filter { let n = byId[$0]; return n.type == "pack" || n.type == "pickup" }
+                if !cand.isEmpty { setType(byId[pickOne(rng, cand)], "deal") } else { break }
             }
         }
 
@@ -444,13 +442,14 @@ public final class RunMap {
         /// Is there a DEAL-FREE directed path srcId → targetId? (deals fill the
         /// gap so they block; an intervening store blocks too.)
         func dealFreeReaches(_ srcId: Int, _ targetId: Int) -> Bool {
-            var seen = Set<Int>()
-            var stack = byId[srcId]!.next
+            var seen: UInt64 = 0
+            var stack = byId[srcId].next
             while let id = stack.popLast() {
-                if seen.contains(id) { continue }
-                seen.insert(id)
+                let bit: UInt64 = 1 << UInt64(id)
+                if seen & bit != 0 { continue }
+                seen |= bit
                 if id == targetId { return true }
-                let nd = byId[id]!
+                let nd = byId[id]
                 if nd.type == "store" || nd.type == "deal" || nd.type == "kowboy" || nd.type == "boss" { continue }
                 stack.append(contentsOf: nd.next)
             }
@@ -490,8 +489,8 @@ public final class RunMap {
             makeStore(pickOne(rng, cands))
             placed += 1
         }
-        if placed < C.stores[0] { return genFail(2) }
-        if !hasLateStore() { return genFail(7) }   // pre-boss shop guarantee unmet
+        if placed < C.stores[0] { return nil }
+        if !hasLateStore() { return nil }   // pre-boss shop guarantee unmet
 
         // ── The two tail repairs ALTERNATE until both ends of the window hold.
         func raiseNode(_ n: MapNode) {
@@ -527,12 +526,12 @@ public final class RunMap {
                 }
                 if lo >= lightTarget { break }
                 let loRt = ROUTES[loIdx]
-                var raisable = loRt.map { byId[$0]! }.filter { ($0.type == "pack" || $0.type == "pickup") && $0.addOf < config.packMax }
+                var raisable = loRt.map { byId[$0] }.filter { ($0.type == "pack" || $0.type == "pickup") && $0.addOf < config.packMax }
                 // prefer raising a node the HEAVIEST routes don't share
                 if hi >= heavyCap - 1 && raisable.count > 1 {
-                    var heavyIds = Set<Int>()
-                    for (i, c) in cardSum.enumerated() where c >= heavyCap - 1 { heavyIds.formUnion(ROUTES[i]) }
-                    let safe = raisable.filter { !heavyIds.contains($0.id) }
+                    var heavyIds: UInt64 = 0
+                    for (i, c) in cardSum.enumerated() where c >= heavyCap - 1 { heavyIds |= routeMask[i] }
+                    let safe = raisable.filter { heavyIds & (1 << UInt64($0.id)) == 0 }
                     if !safe.isEmpty { raisable = safe }
                 }
                 if !raisable.isEmpty && (dealCnt[loIdx] <= 3 || rng.next() < 0.55) {
@@ -541,9 +540,9 @@ public final class RunMap {
                     // free a card slot: convert a (non-opening) deal slot on
                     // this route to a pack — a KOWBOY node frees the same way
                     // (v7.21: it occupies a deal slot).
-                    let dealCand = loRt.filter { dealSlot(byId[$0]!) && !(firstRowDeal && byId[$0]!.row == 0) }
+                    let dealCand = loRt.filter { dealSlot(byId[$0]) && !(firstRowDeal && byId[$0].row == 0) }
                     if !dealCand.isEmpty && dealCnt[loIdx] > 3 {
-                        setType(byId[pickOne(rng, dealCand)]!, "pack")
+                        setType(byId[pickOne(rng, dealCand)], "pack")
                     } else if !raisable.isEmpty {
                         raiseNode(pickOne(rng, raisable))
                     } else { break }
@@ -556,12 +555,13 @@ public final class RunMap {
                 if under.isEmpty { break }
                 let rt = pickOne(rng, under)
                 let cand = rt.filter { id in
-                    let n = byId[id]!
+                    let n = byId[id]
                     if n.type != "pack" && n.type != "pickup" { return false }
                     // "no route through this node may exceed the cap"
-                    return (routesAt?[id] ?? []).allSatisfy { dealCnt[$0] < C.dealsPerRouteMax }
+                    let bit: UInt64 = 1 << UInt64(id)
+                    return routeMask.indices.allSatisfy { routeMask[$0] & bit == 0 || dealCnt[$0] < C.dealsPerRouteMax }
                 }
-                if !cand.isEmpty { setType(byId[pickOne(rng, cand)]!, "deal") } else { break }
+                if !cand.isEmpty { setType(byId[pickOne(rng, cand)], "deal") } else { break }
             }
             // ── HEAVY-ROUTE repair.
             for _ in 0..<120 {
@@ -571,12 +571,12 @@ public final class RunMap {
                     if cds < lo2 { lo2 = cds }
                 }
                 if hi <= heavyCap { break }
-                var shrinkable = ROUTES[hiIdx].map { byId[$0]! }.filter { $0.type == "pack" }
+                var shrinkable = ROUTES[hiIdx].map { byId[$0] }.filter { $0.type == "pack" }
                 // prefer shrinking a node the LIGHTEST routes don't share
                 if lo2 <= lightTarget && shrinkable.count > 1 {
-                    var lightIds = Set<Int>()
-                    for (i, c) in cardSum.enumerated() where c <= lightTarget { lightIds.formUnion(ROUTES[i]) }
-                    let safe = shrinkable.filter { !lightIds.contains($0.id) }
+                    var lightIds: UInt64 = 0
+                    for (i, c) in cardSum.enumerated() where c <= lightTarget { lightIds |= routeMask[i] }
+                    let safe = shrinkable.filter { lightIds & (1 << UInt64($0.id)) == 0 }
                     if !safe.isEmpty { shrinkable = safe }
                 }
                 if shrinkable.isEmpty { break }                       // validation will arbitrate
@@ -700,7 +700,7 @@ public final class RunMap {
                                    ((Double(e.min) + Double(e.max)) / 2 / (capHi + 1) - 1e-9).rounded(.up))
                     let pMax = min(Double(C.maxPiles), (Double(e.min) / (band[0] + 1) + 1e-9).rounded(.down))
                     if pMin > pMax {
-                        if isFirst { return genFail(3) }              // the openings must stay deals
+                        if isFirst { return nil }              // the openings must stay deals
                         setType(n, "card"); converted = true; break   // no in-band pile count → +1 CARD
                     }
                     let pT = max(Int(pMin), min(Int(pMax), Int((((Double(e.min) + Double(e.max)) / 2) / (nodeTarget + 1)).rounded())))
@@ -727,12 +727,13 @@ public final class RunMap {
                             }
                             d2 += 1
                         }
-                        if p == nil { return genFail(3) }
+                        if p == nil { return nil }
                     }
                     if p == nil {                                    // distinct value impossible on this row
                         // Convert to a +1 CARD — unless that would starve a route
                         // below 3 deals; then accept a DUPLICATE pile value.
-                        let starves = (routesAt?[n.id] ?? []).contains { dealCnt[$0] <= 3 }
+                        let bit: UInt64 = 1 << UInt64(n.id)
+                        let starves = routeMask.indices.contains { routeMask[$0] & bit != 0 && dealCnt[$0] <= 3 }
                         if !starves { setType(n, "card"); converted = true; break }
                         var d2 = 0
                         while d2 <= C.maxPiles && p == nil {
@@ -756,10 +757,10 @@ public final class RunMap {
                 }
             }
             if !converted { break }                                  // all deals piled cleanly
-            if restart == 3 { return genFail(4) }                    // conversions didn't settle
+            if restart == 3 { return nil }                    // conversions didn't settle
         }
         if !assignBossPiles(ph, entryDeck: entryDeck, phaseIndex: phaseIndex, bandHiExtra: bandHiExtra) {
-            return genFail(5)
+            return nil
         }
         // ── THE KOWBOY's deal-slot flips (genV ≥ 6, v7.21): the LAST word on
         //    types — AFTER every repair and the pile assignment, so the deal
@@ -879,36 +880,48 @@ public final class RunMap {
         var ok: PhaseMap?
         var best: PhaseMap?
         var bestErrs: Int = Int.max
-        var lastErrors: [String]?
-        var hist: [String: Int] = [:]
     }
+
+    /// Attempts built side by side per batch (see `stageAttemptLoop`).
+    static let attemptBatch = 8
 
     /// One full attempt×relax ladder at ONE seed. Every attempt derives its own
     /// rng from (seed, phase, attempt), so runs at different seeds are fully
-    /// independent.
+    /// independent — and so are the attempts of one ladder: they build in
+    /// concurrent batches and are JUDGED in attempt order, so the winner (and
+    /// the best effort) is always the one the one-at-a-time ladder picks.
     func stageAttemptLoop(phaseIndex: Int, seed: UInt32, entryDeck: Int, opts: GenOptions) -> AttemptResult {
         let C = config
-        var out = AttemptResult()
-        for attempt in 0..<(C.attempts * (1 + C.relaxSteps)) {
+        let total = C.attempts * (1 + C.relaxSteps)
+        func build(_ attempt: Int) -> (ph: PhaseMap, errors: Int)? {
             let relax = min(C.relaxSteps, attempt / C.attempts)
             let rng = RNG(seed: stageSeed(seed: seed, phaseIndex: phaseIndex, attempt: attempt))
             guard let ph = tryBuildStage(phaseIndex: phaseIndex, rng: rng, entryDeck: entryDeck, relax: relax, opts: opts) else {
-                out.hist["build-null", default: 0] += 1
-                continue
+                return nil
             }
             mergeForcedPackChains(ph, genV: opts.genVersion)   // corridors collapse BEFORE validation
             let bandX = Double(relax) * C.relaxBandStep
             let v = validateStage(ph, entryDeck: entryDeck,
                                   opts: ValidateOptions(phaseIndex: phaseIndex, bandHiExtra: bandX,
-                                                        genVersion: opts.genVersion))
-            ph.gen = GenReport(attempt: attempt, relax: relax, entryDeck: entryDeck,
-                               warnings: v.warnings, report: v.report)
-            if v.ok { out.ok = ph; return out }
-            let cat = Self.failCategory(v.errors.first)
-            out.hist[cat, default: 0] += 1
-            if v.errors.count < out.bestErrs {
-                out.best = ph; out.bestErrs = v.errors.count; out.lastErrors = v.errors
+                                                        genVersion: opts.genVersion,
+                                                        diagnostics: false))
+            return (ph, v.errors.count)
+        }
+        var out = AttemptResult()
+        var start = 0
+        while start < total {
+            // The first attempt often lands, so it goes alone.
+            let n = start == 0 ? 1 : min(Self.attemptBatch, total - start)
+            var built = [(ph: PhaseMap, errors: Int)?](repeating: nil, count: n)
+            built.withUnsafeMutableBufferPointer { buf in
+                nonisolated(unsafe) let slots = buf
+                DispatchQueue.concurrentPerform(iterations: n) { slots[$0] = build(start + $0) }
             }
+            for case let b? in built {
+                if b.errors == 0 { out.ok = b.ph; return out }
+                if b.errors < out.bestErrs { out.best = b.ph; out.bestErrs = b.errors }
+            }
+            start += n
         }
         return out
     }

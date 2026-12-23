@@ -82,9 +82,6 @@ public enum CRT {
         public static let heading: CGFloat = 20
         /// Screen titles (VT323 or Press Start 2P at title size).
         public static let title: CGFloat = 22
-        /// Heroes: the wordmark, big numerals, overlay banners. Sized to the
-        /// container, never below `title`.
-        public static let displaySize: CGFloat = 28
 
         /// The legibility floor = the `caption` step. v6.46 raised it from 13
         /// after the on-device ramp test (`-typeRamp 1`): 13pt VT323 on felt

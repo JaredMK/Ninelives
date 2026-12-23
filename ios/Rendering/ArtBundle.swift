@@ -55,22 +55,6 @@ public enum ArtBundle {
         return out
     }
 
-    /// The sticker's own hand-authored face icon (`pxi-stk-<id>`), the
-    /// cursed faces, or nil for stickers without one.
-    public static func stickerIcon(_ def: ItemDef) -> UIImage? {
-        if def.cursed {
-            return image(def.id.hasSuffix("2") ? "pxi-stickerCursed2" : "pxi-stickerCursed")
-        }
-        return image("pxi-stk-\(def.id)")
-    }
-
-    /// A pack's packet art by its kind/size.
-    public static func packArt(_ def: ItemDef) -> UIImage? {
-        if def.kind == "sticker" { return image("pxi-packSticker") }
-        if def.int("size", 1) >= 5 { return image("pxi-packLarge") }
-        return image("pxi-packCard")
-    }
-
     /// An SKTexture wrapper (nearest) for scene use.
     public static func texture(_ name: String) -> SKTexture? {
         guard let img = image(name) else { return nil }

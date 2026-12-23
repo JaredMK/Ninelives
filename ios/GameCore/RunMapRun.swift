@@ -37,6 +37,8 @@ extension RunMap {
         private var homeNode: MapNode?
         private var p = 0                 // next stage to build
         private var halted = false        // null entry / failed stage / drained
+        /// Stages `finish()` built ahead of time, by index.
+        private var prebuilt: [PhaseMap?] = []
 
         /// Authored stages (3); p ≥ base = ENDLESS.
         private var base: Int { owner.config.phaseSuits.count }
@@ -56,7 +58,9 @@ extension RunMap {
             if halted { return false }
             // Later stages: not yet entered.
             if p >= entryDecks.count || entryDecks[p] == nil { halted = true; return false }
-            guard let ph = owner.buildPhase(phaseIndex: p, seed: seed, entryDeck: entryDecks[p], opts: opts) else {
+            let built = p < prebuilt.count ? prebuilt[p]
+                : owner.buildPhase(phaseIndex: p, seed: seed, entryDeck: entryDecks[p], opts: opts)
+            guard let ph = built else {
                 halted = true; return false   // truly unsatisfiable → stop growing
             }
             let NS = RunMap.namespaceStride
@@ -116,8 +120,30 @@ extension RunMap {
             return p < entryDecks.count && entryDecks[p] != nil
         }
 
+        /// Build every remaining stage at once, one per core. A stage depends
+        /// only on (seed, its index, its entry deck, opts) — never on another
+        /// stage — and `buildPhase` writes nothing outside the PhaseMap it
+        /// returns, so the result is identical to building them in turn. The
+        /// caller (a new climb, a resume, the next endless stage) waits on
+        /// the main thread, so this is a wait the player sees.
+        private func prebuildStages() {
+            let end = entryDecks[p...].firstIndex { $0 == nil } ?? entryDecks.count
+            guard !halted, prebuilt.isEmpty, end - p > 1 else { return }
+            let first = p
+            var out = [PhaseMap?](repeating: nil, count: end)
+            out.withUnsafeMutableBufferPointer { buf in
+                nonisolated(unsafe) let slots = buf
+                DispatchQueue.concurrentPerform(iterations: end - first) { i in
+                    slots[first + i] = owner.buildPhase(phaseIndex: first + i, seed: seed,
+                                                        entryDeck: entryDecks[first + i], opts: opts)
+                }
+            }
+            prebuilt = out
+        }
+
         /// Drain remaining stages, run the post-pass wiring, return the map.
         public func finish() -> RunMapGraph {
+            prebuildStages()
             while step() {}
             // Wire each phase's single boss → all of the next phase's openings.
             // A post-boss Joker corridor takes the boss's place as the stage exit.

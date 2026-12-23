@@ -78,14 +78,6 @@ public struct TutorialData: Sendable {
 
     public func steps(_ key: String) -> [TutorialStep] { groups[key] ?? [] }
 
-    /// Iterate every writer step (the Tutorial module audits anchor keys with this).
-    public func eachStep(_ body: (TutorialStep, String) -> Void) {
-        for (key, _) in Self.stepCounts {
-            guard let list = groups[key] else { continue }
-            for (i, s) in list.enumerated() { body(s, "groups.\(key)[\(i)]") }
-        }
-    }
-
     public static func decode(_ data: Data) throws -> TutorialData {
         let root: [String: JSONValue]
         do {

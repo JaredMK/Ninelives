@@ -45,8 +45,6 @@ public struct DifficultyData: Sendable {
     /// holding it falls back to regular on restore, and its deck-unlock key is
     /// migrated forward (see DeckUnlocks).
     public static let tierIds = ["regular", "legendary"]
-    /// Retired tier ids, kept only so old saves can be recognised and migrated.
-    public static let retiredTierIds = ["master"]
     public static let zenIds = ["easy", "medium", "hard"]
 
     public let endlessBandStep: Double

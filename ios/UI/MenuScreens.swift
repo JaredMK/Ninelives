@@ -80,14 +80,6 @@ class MenuScreenBase: UIViewController {
     /// different gestures depending on which screen you were looking at.
     private(set) var cornerBack: PixelButtonView?
 
-    func addCornerBack(_ action: @escaping () -> Void) {
-        let b = PixelButtonView("←", role: .plain, fontSize: 20)
-        b.onTap = action
-        b.frame = CGRect(x: 8, y: 8, width: 48, height: 40)
-        view.addSubview(b)
-        cornerBack = b
-    }
-
     /// The recognizer, exposed so a screen with its own horizontal swipes (the
     /// deck carousel) can make them yield to an edge drag.
     private(set) var backEdgePan: UIScreenEdgePanGestureRecognizer?
@@ -545,106 +537,6 @@ final class MainMenuViewController: MenuScreenBase {
 }
 
 // MARK: - Settings
-
-/// SOUND + RESET live under SETTINGS (the web tucks them off the main menu).
-/// UNWIRED in v6.68 (batch 2.3): Settings opens as SettingsSheetView now —
-/// this full-page screen is kept deliberately (it may come back) but nothing
-/// navigates here.
-final class SettingsViewController: MenuScreenBase {
-    /// Left-edge swipe = the ← control.
-    override var backGestureAction: (() -> Void)? { { [weak self] in self?.flow.showMenu() } }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        addCornerBack { [weak self] in self?.flow.showMenu() }
-        build()
-    }
-
-    override var centersContentVertically: Bool { true }
-
-    private func build() {
-        resetLayout()
-        // The header block at the MAIN MENU's exact sizes and rhythm (v6.67,
-        // batch item 9): tagline 14 → gap 26 → 64pt logo → gap 22 → wordmark
-        // at 28pt in 36pt rows — the two screens used to disagree (24pt lines,
-        // 46/39/27 gaps) and the mark visibly jumped between them.
-        addText("HIGHER OR LOWER?", size: 14, color: CRT.cardFace)
-        addGap(26)
-        let logo = UIImageView(image: MapArt.menuLogo(width: 64))
-        logo.layer.magnificationFilter = .nearest
-        logo.contentMode = .scaleAspectFit
-        let holder = UIView()
-        logo.frame = CGRect(x: (view.bounds.width - 64) / 2, y: 0, width: 64, height: 40)
-        holder.addSubview(logo)
-        addView(holder, height: 46)
-        addGap(22)
-        let line1 = CRTKit.label("Shoulda said", size: 28, color: CRT.cardFace, display: true)
-        line1.textAlignment = .center
-        line1.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: 36)
-        let w1 = UIView(); w1.addSubview(line1)
-        addView(w1, height: 36)
-        let line2 = CRTKit.label("same", size: 28, color: CRT.phosphor, display: true, glow: true)
-        line2.textAlignment = .center
-        line2.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: 36)
-        let w2 = UIView(); w2.addSubview(line2)
-        addView(w2, height: 36)
-        addGap(22)
-        addButton("SOUND: \(Sound.shared.enabled ? "ON" : "OFF")") { [weak self] in
-            Sound.shared.enabled.toggle()
-            self?.build()
-        }
-        // (STATS left Settings in v6.67 — it has its own front-door icon now.)
-        addButton("RESET PROGRESS", role: .danger) { [weak self] in
-            self?.confirmReset()
-        }
-        addGap(20)
-        // The web's exact build line (same stamp as the main menu footer) —
-        // 7 quick taps toggle debug access here too (both web footers wire it).
-        let foot = CRTKit.label(BuildStamp.line, size: 14, color: CRT.muted)
-        foot.textAlignment = .center
-        foot.numberOfLines = 2
-        foot.alpha = 0.6
-        foot.frame = CGRect(x: 24, y: layoutY, width: view.bounds.width - 48, height: 30)
-        foot.isUserInteractionEnabled = true
-        foot.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(buildFooterTapped)))
-        content.addSubview(foot)
-        buildFoot = foot
-        addGap(38)
-        view.setNeedsLayout()
-    }
-
-    private weak var buildFoot: UILabel?
-
-    @objc private func buildFooterTapped() {
-        guard flow.noteFooterTap() else { return }
-        if let f = buildFoot { flashFooterPhosphor(f) }
-    }
-
-    /// Double-confirmed through the shared bar — the web's destructive idiom
-    /// (index.html:31645-31653 chains two showMenuConfirms, both commits
-    /// phosphor .primary). Nothing but the sound pref survives.
-    private func confirmReset() {
-        flow.prompt.show("Reset ALL progress?",
-                         help: "Campaign, decks, unlocks, stats and the tutorial are wiped. Only the sound setting survives.",
-                         actions: [
-            .init("Cancel", role: .plain) { [weak self] in self?.flow.prompt.hide() },
-            .init("Reset", role: .cta) { [weak self] in self?.confirmResetFinal() },
-        ]) { [weak self] in self?.flow.prompt.hide() }
-    }
-
-    private func confirmResetFinal() {
-        flow.prompt.show("Really erase everything?",
-                         help: "The campaign, decks, unlocks, stats and tutorial all reset. This can't be undone.",
-                         actions: [
-            .init("Cancel", role: .plain) { [weak self] in self?.flow.prompt.hide() },
-            .init("Erase everything", role: .cta) { [weak self] in
-                guard let self else { return }
-                self.flow.prompt.hide()
-                self.flow.resetAllProgress()
-            },
-        ]) { [weak self] in self?.flow.prompt.hide() }
-    }
-}
 
 // MARK: - Deck select
 

@@ -559,5 +559,4 @@ public final class SaveStore {
 
     public func pref(_ name: String) -> String? { store.string(forKey: "ninelives.pref.\(name)") }
     public func setPref(_ name: String, _ value: String) { store.set(value, forKey: "ninelives.pref.\(name)") }
-    public func clearPref(_ name: String) { store.remove(forKey: "ninelives.pref.\(name)") }
 }

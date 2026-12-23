@@ -27,12 +27,6 @@ extension CampaignState {
         return true
     }
 
-    /// Take a held pack card OUT of the tray (pre-run replacement).
-    public func takePackCard(_ index: Int) -> CardSpec? {
-        guard index >= 0, index < packTray.count else { return nil }
-        return packTray.remove(at: index)
-    }
-
     /// PERMANENT deck replacement: remove `dealtId` from the campaign deck (its
     /// stickers gone forever) and put the tray card in its place. A BLANK tray
     /// card is a removal tool — it removes the chosen card and adds nothing, so

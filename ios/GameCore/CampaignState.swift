@@ -1821,7 +1821,6 @@ public final class CampaignState {
         for c in getRunDeck() where out[c.suit] != nil { out[c.suit]! += 1 }
         return out
     }
-    public func jokerCount() -> Int { getRunDeck().filter(\.joker).count }
 
     // MARK: - Card edits
 
@@ -2414,8 +2413,6 @@ public final class CampaignState {
     }
 
     public func columnPillar(_ col: Int) -> String? { columnPillars[safe: col] ?? nil }
-    public func pillarCount() -> Int { columnPillars.compactMap { $0 }.count }
-    public func firstEmptyColumn() -> Int? { columnPillars.firstIndex { $0 == nil } }
 
     /// SAME-TOLERANCE family guard (v6.76): at most ONE pillar of the
     /// sameTolerance family per column, enforced at PLACEMENT. Engine-side so
@@ -2465,14 +2462,8 @@ public final class CampaignState {
         guard col >= 0, col < columnPillars.count else { return }
         columnPillars[col] = typeId
     }
-    public func swapColumnPillars(_ a: Int, _ b: Int) {
-        guard a >= 0, b >= 0, a < columnPillars.count, b < columnPillars.count else { return }
-        columnPillars.swapAt(a, b)
-    }
 
     public func columnBase(_ col: Int) -> String? { columnBases[safe: col] ?? nil }
-    public func baseCount() -> Int { columnBases.compactMap { $0 }.count }
-    public func firstEmptyBaseColumn() -> Int? { columnBases.firstIndex { $0 == nil } }
     @discardableResult
     public func buyBaseToInventory(_ typeId: String, priceOverride: Double? = nil) -> Bool {
         guard data.baseTypes.get(typeId) != nil else { return false }
@@ -2494,20 +2485,9 @@ public final class CampaignState {
         columnBases[col] = typeId
         return true
     }
-    @discardableResult
-    public func unplaceBase(col: Int) -> Bool {
-        guard col >= 0, col < columnBases.count, let id = columnBases[col] else { return false }
-        columnBases[col] = nil
-        baseInventory[id, default: 0] += 1
-        return true
-    }
     public func setColumnBase(col: Int, typeId: String?) {
         guard col >= 0, col < columnBases.count else { return }
         columnBases[col] = typeId
-    }
-    public func swapColumnBases(_ a: Int, _ b: Int) {
-        guard a >= 0, b >= 0, a < columnBases.count, b < columnBases.count else { return }
-        columnBases.swapAt(a, b)
     }
 
     @discardableResult

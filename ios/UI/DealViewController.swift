@@ -36,7 +36,6 @@ public final class DealViewController: UIViewController {
     private var deckPanelNode: DeckPanel? {
         scene?.children.first { $0 is DeckPanel } as? DeckPanel
     }
-    private var pressedButton: PixelButton?
     private var holdShown = false
     /// The shared bottom prompt bar (offers, base confirms) over the SKView.
     private let promptBar = PromptBar()

@@ -288,6 +288,39 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         return CGPoint(x: x, y: MapViewController.pad + CGFloat(R - 1 - n.row) * MapViewController.rowH)
     }
 
+    /// The control point of every drawn edge, keyed by its two node ids
+    /// (`Int.min` = the home hut). Routing an edge tests it against every
+    /// node on the map, and the answer only moves when a node's position or
+    /// footprint does — so it is worked out once per map, not once per
+    /// render. `routeSignature` is what the cache was built against.
+    /// Static: the flow builds a fresh map screen after every deal and shop,
+    /// and the map it shows is still the same map.
+    private static var routeCache: [[Int]: CGPoint] = [:]
+    private static var routeSignature = 0
+    /// What the edge image on screen was baked from — an identical render
+    /// (same map, same cleared set, same position) keeps the image.
+    private var edgesBakeKey: [Int] = []
+
+    /// Everything `routeControl` reads: each node's id, position and
+    /// footprint (its type).
+    private func mapRouteSignature(_ map: RunMapGraph) -> Int {
+        var h = Hasher()
+        h.combine(map.totalRows)
+        for n in map.nodes {
+            h.combine(n.id); h.combine(n.type); h.combine(n.row); h.combine(n.x)
+            h.combine(layoutX[n.id])
+        }
+        return h.finalize()
+    }
+
+    private func cachedRouteControl(_ A: CGPoint, _ B: CGPoint, fromId: Int?, toId: Int?) -> CGPoint {
+        let key = [fromId ?? Int.min, toId ?? Int.min]
+        if let q = Self.routeCache[key] { return q }
+        let q = routeControl(A, B, fromId: fromId, toId: toId)
+        Self.routeCache[key] = q
+        return q
+    }
+
     /// Edge routing: quadratic control point clear of every non-endpoint node.
     func routeControl(_ A: CGPoint, _ B: CGPoint, fromId: Int?, toId: Int?) -> CGPoint {
         guard let map = campaign.runMap else { return CGPoint(x: (A.x + B.x) / 2, y: (A.y + B.y) / 2) }
@@ -356,7 +389,16 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
 
         // ---- edges (one baked image) ----
         edgesView.frame = CGRect(x: 0, y: 0, width: MapViewController.mapW, height: height)
-        edgesView.image = bakeEdges(map: map, cleared: cleared, pos: pos, R: R, height: height)
+        let signature = mapRouteSignature(map)
+        if signature != Self.routeSignature { Self.routeSignature = signature; Self.routeCache = [:] }
+        // The edge image is a pure function of the map, the cleared set and
+        // the position — most renders (a pickup, a settings change, a
+        // refresh after an overlay) change none of them.
+        let bakeKey = [signature, pos ?? Int.min, Int(height)] + cleared.sorted()
+        if bakeKey != edgesBakeKey || edgesView.image == nil {
+            edgesBakeKey = bakeKey
+            edgesView.image = bakeEdges(map: map, cleared: cleared, pos: pos, R: R, height: height)
+        }
 
         // ---- nodes ----
         var seen = Set<Int>()
@@ -476,18 +518,6 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
         case "♦": return "Diamonds"; case "♣": return "Clubs"
         case "♠": return "Spades"; case "♥": return "Hearts"
         default: return "Endless"
-        }
-    }
-    static func suitTint(_ s: String) -> UIColor {
-        // PHASE CHROME, not card-suit colour (v6.96): the map's phase bands
-        // keep their own tints (♣ phosphor by design) — the Colorful Cards
-        // setting does NOT reach here. Suit rendering goes through
-        // CRT.suitColor.
-        switch s {
-        case "♦", "♥": return CRT.suitRed
-        case "♣": return CRT.phosphor
-        case "♠": return CRT.cardFace
-        default: return CRT.gold
         }
     }
     /// Web `.pm-band` fills: felt-mid at .14/.24/.34, stepping up the climb.
@@ -726,7 +756,7 @@ public final class MapViewController: UIViewController, UIScrollViewDelegate {
     private func bakeEdges(map: RunMapGraph, cleared: Set<Int>, pos: Int?, R: Int, height: CGFloat) -> UIImage {
         PixelTexture.image(size: CGSize(width: MapViewController.mapW, height: height)) { cg in
             func draw(_ a: CGPoint, _ b: CGPoint, active: Bool, done: Bool, fromId: Int?, toId: Int?) {
-                let Q = routeControl(a, b, fromId: fromId, toId: toId)
+                let Q = cachedRouteControl(a, b, fromId: fromId, toId: toId)
                 // Web .map-edge: base cream 0.3 < active cream 0.55 < done
                 // phosphor 1; the signal dot (.map-dot) runs 0.3 / 0.7 / 1.
                 let color = done ? CRT.phosphor

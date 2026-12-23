@@ -499,20 +499,6 @@ public final class PhaseOverlayView: UIView {
         return "\(squash(name))-\(squash(tierLabel))-\(SeedCode.encode(c.runSeed))"
     }
 
-    /// The score/best tile pair: ONE continuous run score (endless keeps
-    /// accruing into it, v6.47) and its one record. Bests never claim a
-    /// record on exhibition runs.
-    private static func scoreTiles(_ c: CampaignState) -> [StatTileView] {
-        let s = c.stats.get()
-        let exhibition = c.isExhibition()
-        let dtKey = "\(c.deckId).\(c.difficultyTier)"
-        return [
-            StatTileView(value: tileValue("\(c.getRunScore())", size: 18), name: "Score"),
-            StatTileView(value: tileValue(exhibition ? "—" : "\(s.deckTierBest[dtKey] ?? 0)", size: 18),
-                         name: exhibition ? "Best · not recorded" : "Best"),
-        ]
-    }
-
     static func tileValue(_ text: String, size: CGFloat) -> NSAttributedString {
         CRTKit.attributed(text, size: size, color: CRT.phosphor, display: true, glow: true)
     }

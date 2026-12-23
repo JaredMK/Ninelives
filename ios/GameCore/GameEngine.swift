@@ -305,17 +305,6 @@ public final class GameEngine {
         logLine("\(def.label.isEmpty ? "Peek" : def.label): peeking the next upcoming card")
     }
 
-    /// The alive pile with the smallest (weighted) size, excluding `not`. Ties
-    /// break to the lowest index. nil if no other alive pile.
-    func smallestAlivePileExcept(_ not: Int) -> Int? {        var best: Int? = nil, bestSize = Int.max
-        for i in 0..<board.size {
-            if i == not || !board.isActive(i) { continue }
-            let sz = board.pileSize(i)
-            if sz < bestSize { bestSize = sz; best = i }
-        }
-        return best
-    }
-
     /// Pick one element from a list using the run rng (uniform).
     func pick<T>(_ list: [T]) -> T? {
         list.isEmpty ? nil : list[rng.index(list.count)]
@@ -576,13 +565,6 @@ public final class GameEngine {
             card.suitGuards.append(s)
         }
         return true
-    }
-
-    /// The "tally value" of a card for Suit Tally: number cards score their
-    /// value; face cards (J/Q/K) and the Ace score 10.
-    func tallyValue(_ card: LiveCard?) -> Int {
-        guard let card else { return 10 }
-        return card.value <= 10 ? card.value : 10
     }
 
     // MARK: - Start / startRun
@@ -1626,9 +1608,6 @@ public final class GameEngine {
     public func canApplyStickers() -> Bool { status == "playing" && run?.stickerWindow == true }
     /// True once Start Run has been pressed (active play has begun).
     public func isRunStarted() -> Bool { run?.started == true }
-    /// The seed that produced the current deal — persist it to replay the exact
-    /// same starting board on resume (no free redeal via refresh).
-    public func getSeed() -> UInt32? { run?.seed }
     /// The equipped Same-Power id for this deal (or nil).
     public func equippedSamePower() -> String? { run?.samePower ?? samePowerId }
     /// Last Resort's seal reads this (the config is internal).
@@ -1665,7 +1644,6 @@ public final class GameEngine {
 
     /// Push the synapse-link adjacency the UI computed (pile → linked piles).
     public func setLinks(_ map: [Int: [Int]]) { run?.links = map }
-    public func getLinks() -> [Int: [Int]] { run?.links ?? [:] }
 
     /// Tell: the directional hint for an armed pile, or nil. Returns the REAL
     /// next card's rank direction vs this pile's top card. DISPLAY ONLY — a pure
@@ -1945,7 +1923,6 @@ public final class GameEngine {
         public func setNextCardObj(_ card: LiveCard) -> LiveCard? {
             (e.deck != nil && e.status == "playing") ? e.deck.setNextCard(card) : nil
         }
-        public func setSamePower(_ id: String?) { e.run?.samePower = id }
         @discardableResult
         public func trimDeck(to n: Int) -> Int { e.deck?.trim(to: n) ?? 0 }
         @discardableResult

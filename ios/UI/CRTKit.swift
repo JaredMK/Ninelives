@@ -49,18 +49,6 @@ public enum CRTKit {
                                           size: size, color: color)
     }
 
-    /// The §1 dither tile as a UIColor pattern.
-    public static func ditherColor(_ a: UIColor, _ b: UIColor) -> UIColor {
-        let img = PixelTexture.image(size: CGSize(width: 2, height: 2)) { cg in
-            cg.setFillColor(a.cgColor)
-            cg.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
-            cg.fill(CGRect(x: 1, y: 1, width: 1, height: 1))
-            cg.setFillColor(b.cgColor)
-            cg.fill(CGRect(x: 1, y: 0, width: 1, height: 1))
-            cg.fill(CGRect(x: 0, y: 1, width: 1, height: 1))
-        }
-        return UIColor(patternImage: img)
-    }
 }
 
 /// Bounds-safe indexing for the UI layer (GameCore keeps its own internal twin).
@@ -334,12 +322,18 @@ public final class TissueView: UIImageView {
             // the diagonal of each 4px cell — the web tile's other two pixels
             // are transparent).
             cg.setFillColor(CRT.feltMid.cgColor)
+            // One fill for the whole nap (tens of thousands of dots on a
+            // phone screen) — filling them one call at a time was the single
+            // slowest thing on the launch path.
+            var dots: [CGRect] = []
+            dots.reserveCapacity((Int(h) / 4 + 1) * (Int(w) / 4 + 1) * 2)
             for y in stride(from: 0, to: Int(h), by: 4) {
                 for x in stride(from: 0, to: Int(w), by: 4) {
-                    cg.fill(CGRect(x: x, y: y, width: 2, height: 2))
-                    cg.fill(CGRect(x: x + 2, y: y + 2, width: 2, height: 2))
+                    dots.append(CGRect(x: x, y: y, width: 2, height: 2))
+                    dots.append(CGRect(x: x + 2, y: y + 2, width: 2, height: 2))
                 }
             }
+            cg.fill(dots)
 
             // Haze blobs: feltMid 0.22 → 0 at 68% radius, at the web's
             // .b1/.b2/.b3 positions (squares sized in vw, so the y-centre uses

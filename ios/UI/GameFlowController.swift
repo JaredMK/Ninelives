@@ -764,11 +764,13 @@ public final class GameFlowController: UIViewController {
         clearSave()
         campaign.setDeck(deckId)
         campaign.setTier(tier)
-        campaign.reset()
-        campaign.setDeck(deckId)
-        campaign.setTier(tier)
+        // The seed goes in BEFORE reset(): reset() ends in startNewRun(),
+        // which is the climb. (This used to reset — generating a whole
+        // throwaway map on a random seed — and then start again with the
+        // entered seed; startNewRun rebuilds everything it touches, so the
+        // one start lands in exactly the same state.)
         campaign.setSeedOverride(seedU32)
-        campaign.startNewRun()
+        campaign.reset()
         Telemetry.climbStarted(campaign: campaign, deck: deckId, tier: tier,
                                seed: seedU32 ?? campaign.runSeed)
         runMap.setDifficultyTier(tier)
@@ -1504,7 +1506,6 @@ public final class GameFlowController: UIViewController {
     /// Debug access (7 footer taps; the web's `body.debug-access`). Persisted so
     /// a playtester keeps it across relaunches; cleared from the panel.
     private(set) var debugAccess = UserDefaults.standard.bool(forKey: "debugAccess")
-    func debugAccessEnabled() -> Bool { debugAccess }
     func setDebugAccess(_ on: Bool) {
         debugAccess = on
         UserDefaults.standard.set(on, forKey: "debugAccess")

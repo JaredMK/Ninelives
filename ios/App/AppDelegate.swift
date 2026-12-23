@@ -23,6 +23,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // DifficultyData / TutorialData IIFEs running at script load.
         do {
             let data = try GameData.loadBundled()
+            GameData.adoptShared(data)
             mark("data loaded + validated")
             // The Phase 1 smoke exercise (generate a seeded map + deal a board,
             // results discarded) predates the real UI. It rode the launch path

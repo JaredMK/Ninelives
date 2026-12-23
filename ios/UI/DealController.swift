@@ -2133,11 +2133,6 @@ public final class DealController {
         }
     }
 
-    /// The revive-offer piles for tap routing while targeting.
-    public func deadPiles() -> [Int] {
-        (0..<engine.board.size).filter { !engine.board.isActive($0) }
-    }
-
     // MARK: - Second Wind sequencing (v6.56)
 
     /// The parked Second Wind's killer card flies to the pile and the pile
@@ -2477,8 +2472,6 @@ public final class DealController {
         if let sw = engine.run.pendingSecondWind { out.insert(sw.killingCard.id) }
         return out
     }
-    public var deckIsEmpty: Bool { engine.deck.isEmpty }
-    public var promptIsUp: Bool { promptActive }
 
     public func pileCards(_ index: Int) -> [LiveCard] {
         guard index < engine.board.piles.count else { return [] }
@@ -2495,7 +2488,6 @@ public final class DealController {
     /// MAGNET/MUTE curse state, for the autopilot and any picker that must
     /// respect the same gates the engine enforces.
     public func magnetPileSet() -> Set<Int> { Set(engine?.magnetPiles() ?? []) }
-    public func pileIsMuted(_ index: Int) -> Bool { engine?.pileMuted(index) ?? false }
     /// v7.14: every call a pile's top refuses (Mute / Higher Block / Lower Block).
     public func blockedCalls(for index: Int) -> Set<Guess> { engine?.blockedCalls(index) ?? [] }
     /// The guaranteed direction for a pile under Tell / Spade Whispers, if any.

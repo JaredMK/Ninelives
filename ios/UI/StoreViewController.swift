@@ -508,24 +508,6 @@ public final class StoreViewController: UIViewController {
 
     // MARK: - Hold-for-help
 
-    private func addHold(to v: UIView, _ show: @escaping () -> Void) {
-        let g = UILongPressGestureRecognizer(target: self, action: #selector(holdFired(_:)))
-        // Web attachStoreHoldHelp: 500ms — 350/450 was short enough that an
-        // ordinary mobile tap could trip it and swallow the buy tap.
-        g.minimumPressDuration = 0.5
-        v.addGestureRecognizer(g)
-        holdActions[ObjectIdentifier(v)] = show
-    }
-    private var holdActions: [ObjectIdentifier: () -> Void] = [:]
-    @objc private func holdFired(_ g: UILongPressGestureRecognizer) {
-        guard let v = g.view else { return }
-        switch g.state {
-        case .began: holdActions[ObjectIdentifier(v)]?()
-        case .ended, .cancelled, .failed: hideHoldHelp()
-        default: break
-        }
-    }
-
     /// HOLD-HELP LIVES AT THE TOP, over the shell's deck band — the same place
     /// the deal, the deck overview and the card pickers put it. The store used
     /// the bottom prompt bar, so the one gesture that works everywhere answered

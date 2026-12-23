@@ -143,31 +143,6 @@ public enum MapArt {
         }
     }
 
-    /// The gold coin-reward chip under a deal/boss cluster.
-    public static func rewardChip(_ amount: Int) -> UIImage {
-        baked("chip-\(amount)") {
-            let text = "◉\(amount)" as NSString
-            // The approaching-deal coin counter: sized to actually be read at
-            // a glance on the map, not a decorative tick. 18 → 22 (v6.52):
-            // at map zoom the number is the WHOLE point of the chip.
-            let font = CRT.Font.of(22)
-            let sz = text.size(withAttributes: [.font: font])
-            let w = ceil(sz.width) + 14, h: CGFloat = 26
-            return PixelTexture.image(size: CGSize(width: w + 2, height: h + 2)) { cg in
-                cg.setFillColor(CRT.shadow.cgColor)
-                cg.fill(CGRect(x: 2, y: 2, width: w, height: h))
-                cg.setFillColor(CRT.gold.cgColor)
-                cg.fill(CGRect(x: 0, y: 0, width: w, height: h))
-                cg.setFillColor(CRT.ink.cgColor)
-                for r in [CGRect(x: 0, y: 0, width: w, height: 2), CGRect(x: 0, y: h - 2, width: w, height: 2),
-                          CGRect(x: 0, y: 0, width: 2, height: h), CGRect(x: w - 2, y: 0, width: 2, height: h)] { cg.fill(r) }
-                UIGraphicsPushContext(cg)
-                text.draw(at: CGPoint(x: 6, y: (h - sz.height) / 2), withAttributes: [.font: font, .foregroundColor: CRT.ink])
-                UIGraphicsPopContext()
-            }
-        }
-    }
-
     // MARK: - Shop stall
 
     /// 44×40: cream body, ink door, striped suit-red/cream awning.
@@ -563,52 +538,6 @@ public enum MapArt {
                 for (u, v) in [(52.0, 40.0), (48.0, 60.0)] as [(CGFloat, CGFloat)] {
                     cg.fillEllipse(in: CGRect(x: X(u) - 3 * s, y: Y(v) - 3 * s,
                                               width: 6 * s, height: 6 * s))
-                }
-            }
-        }
-    }
-
-    /// Tiny 9×9 pixel glyphs for the menu buttons (the web's inline icons).
-    public static func menuIcon(_ key: String) -> UIImage {
-        baked("mi-\(key)") {
-            PixelTexture.image(size: CGSize(width: 9, height: 9)) { cg in
-                func px(_ x: Int, _ y: Int, _ c: UIColor = CRT.cardFace) {
-                    cg.setFillColor(c.cgColor)
-                    cg.fill(CGRect(x: x, y: y, width: 1, height: 1))
-                }
-                switch key {
-                case "spark":       // ✦ climb (web `spark`: 4-point star)
-                    for (x, y) in [(4,0),(4,1),(4,2),(4,3),(4,5),(4,6),(4,7),(4,8),
-                                   (0,4),(1,4),(2,4),(3,4),(5,4),(6,4),(7,4),(8,4),
-                                   (3,3),(5,3),(3,5),(5,5),(4,4)] { px(x,y) }
-                case "sun":         // continue (web `win`: disc + 8 rays)
-                    for (x, y) in [(4,0),(4,8),(0,4),(8,4),(1,1),(7,1),(1,7),(7,7)] { px(x,y) }
-                    for x in 3...5 { for y in 3...5 { px(x,y) } }
-                case "zen":         // ◎ circle-dot (web `swirl`)
-                    for (x, y) in [(3,0),(4,0),(5,0),(2,1),(6,1),(1,2),(7,2),(0,3),(8,3),(0,4),(8,4),
-                                   (0,5),(8,5),(1,6),(7,6),(2,7),(6,7),(3,8),(4,8),(5,8)] { px(x,y) }
-                    px(4,4)
-                case "search":      // magnifier
-                    for (x, y) in [(2,0),(3,0),(4,0),(1,1),(5,1),(0,2),(6,2),(0,3),(6,3),(1,4),(5,4),(2,5),(3,5),(4,5),(6,6),(7,7),(8,8)] { px(x,y) }
-                case "bars":        // stats
-                    for y in 5...8 { px(1,y) }
-                    for y in 3...8 { px(4,y) }
-                    for y in 1...8 { px(7,y) }
-                case "box":         // collection (web `die`: rounded square, 3 pips)
-                    for x in 2...6 { px(x,0); px(x,8) }
-                    for y in 2...6 { px(0,y); px(8,y) }
-                    for (x, y) in [(1,1),(7,1),(1,7),(7,7)] { px(x,y) }
-                    for (x, y) in [(2,2),(4,4),(6,6)] { px(x,y) }
-                case "gear":        // settings (web `reroll`: circular arrow)
-                    for (x, y) in [(2,1),(1,2),(0,3),(0,4),(0,5),(1,6),(2,7),(3,8),(4,8),(5,8),
-                                   (6,7),(7,6),(8,5),(8,4),(8,3),(7,2)] { px(x,y) }
-                    for (x, y) in [(6,0),(6,1),(6,2),(5,2),(4,2)] { px(x,y) }
-                case "back":        // ← (web `back`)
-                    for x in 2...8 { px(x,4) }
-                    for (x, y) in [(4,1),(3,2),(2,3),(1,4),(2,5),(3,6),(4,7)] { px(x,y) }
-                case "quit":        // ⃠
-                    for (x, y) in [(3,0),(4,0),(5,0),(1,1),(7,1),(0,3),(0,4),(0,5),(8,3),(8,4),(8,5),(1,7),(7,7),(3,8),(4,8),(5,8),(2,6),(3,5),(4,4),(5,3),(6,2)] { px(x, y, CRT.cardFace) }
-                default: break
                 }
             }
         }

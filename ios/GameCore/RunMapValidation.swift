@@ -200,10 +200,14 @@ extension RunMap {
         /// THAT band (v6.52: validating v5 maps against the narrow legacy band
         /// failed every attempt and the converge ladder thrashed ~120x).
         public var genVersion = 1
+        /// false = errors only: the generator's retry loop reads nothing but
+        /// `errors`, and the fork analysis (warnings + report) is the most
+        /// expensive part of a validation.
+        public var diagnostics = true
         public init(phaseIndex: Int? = nil, bandHiExtra: Double = 0, firstDeal: Bool = true,
-                    genVersion: Int = 1) {
+                    genVersion: Int = 1, diagnostics: Bool = true) {
             self.phaseIndex = phaseIndex; self.bandHiExtra = bandHiExtra; self.firstDeal = firstDeal
-            self.genVersion = genVersion
+            self.genVersion = genVersion; self.diagnostics = diagnostics
         }
     }
 
@@ -339,7 +343,7 @@ extension RunMap {
         }
         if mergeNoSplit > 0 { warnings.append("\(mergeNoSplit) merge node(s) don't re-split") }
         // LIGHT fork warning.
-        let forks = analyzeForks(ph)
+        let forks = opts.diagnostics ? analyzeForks(ph) : []
         let fakes = forks.filter { $0.verdict == "FAKE" }
         if !fakes.isEmpty {
             warnings.append("\(fakes.count) sibling fork(s) identical until rejoin ("
@@ -399,23 +403,6 @@ extension RunMap {
         report.forks = forks
         report.perDeal = perDeal
         return StageValidation(ok: errors.isEmpty, errors: errors, warnings: warnings, report: report)
-    }
-
-    /// Collapse an error string to a short bucket so the retry loop can report
-    /// WHICH constraint blocks convergence.
-    static func failCategory(_ err: String?) -> String {
-        guard let err else { return "no-candidate" }
-        if err.contains("cards (<") { return "cards<11" }
-        if err.contains("no restrained") { return "cards>15" }
-        if err.contains("regular deals (<") { return "deals<3" }
-        if err.contains("regular deals (>") { return "deals>5" }
-        if err.contains("too easy") { return "band-too-easy" }
-        if err.contains("too hard") { return "band-too-hard" }
-        if err.contains("hardest deal") { return "boss-not-hardest" }
-        if err.contains("store") { return "store-rule" }
-        if err.contains("planar") { return "planarity" }
-        if err.contains("boss nodes") { return "boss-count" }
-        return "other"
     }
 }
 

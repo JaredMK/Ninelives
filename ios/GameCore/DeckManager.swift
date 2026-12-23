@@ -214,15 +214,6 @@ public final class Deck {
         return cards.count
     }
 
-    /// Remove ONE random card from what is still to be drawn, and report it.
-    /// Never touches the board — only the future. Used by the Long Odds
-    /// Same-Power; the RNG is passed in so the removal stays seeded.
-    @discardableResult
-    public func removeRandomRemaining(_ rng: RNG) -> LiveCard? {
-        guard !cards.isEmpty else { return nil }
-        return cards.remove(at: rng.index(cards.count))
-    }
-
     @discardableResult
     public func drain() -> Int {
         let n = cards.count

@@ -152,11 +152,6 @@ public final class Tuning: @unchecked Sendable {
         }
         return false
     }
-    /// Every "class:id" a cut flag governs, cut or not (the debug list).
-    public func cutItems(_ f: DesignFlag) -> Set<String> {
-        lock.lock(); defer { lock.unlock() }
-        return cutIds[f] ?? []
-    }
 
     // MARK: Prices and tiers
 

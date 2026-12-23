@@ -11,16 +11,7 @@ public struct BoardLayout: Sendable, Equatable {
 public enum CampaignLayout {
     /// Column sizes per run index (1-based).
     public static let runLayouts: [[Int]] = [[3, 3, 3], [3, 4, 3], [4, 4, 4], [4, 5, 4]]
-    public static let maxStages = 3
-    public static let maxRunsPerStage = 4
     public static let columnSlots = runLayouts[0].count
-    public static let totalRuns = maxStages * maxRunsPerStage
-
-    public static func layoutForRun(_ runIndex: Int) -> BoardLayout {
-        let i = min(max(runIndex, 1), runLayouts.count) - 1
-        let cols = runLayouts[i]
-        return BoardLayout(cols: cols, piles: cols.reduce(0, +), rows: cols.max() ?? 0)
-    }
 
     /// The board layout with the equipped Pillars applied. A `columnPiles`
     /// Pillar (Fourth Seat) adds ONE seat to its column, capped at `value` —

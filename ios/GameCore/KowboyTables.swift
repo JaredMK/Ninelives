@@ -139,7 +139,6 @@ extension GameEngine {
     public var tableWins: Int { run?.tableWins ?? 0 }
     /// True between hands: the board is waiting for `tableNextHand()`.
     public var tableBetweenHands: Bool { run?.tablePhase == "between" }
-    public var tableIsOver: Bool { status != "playing" }
 
     // MARK: - The opening deal (from `start`)
 

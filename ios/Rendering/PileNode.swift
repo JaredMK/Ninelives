@@ -589,7 +589,6 @@ public final class PileNode: SKNode {
             applyFace(top: p.top, dead: p.dead)
         }
     }
-    public var isHeld: Bool { held }
 
     private func setDead(_ dead: Bool, animated: Bool = false) {
         guard dead != isDead || (dead && deadMark == nil) else { return }
@@ -879,26 +878,6 @@ public final class PileNode: SKNode {
     }
 
     // MARK: - Fan
-
-    /// Splay every card in the pile face-up (the memory aid). `hint` is the
-    /// light global fan; the full fan shows all cards.
-    public func showFan(_ cards: [LiveCard], full: Bool) {
-        hideFan()
-        guard cards.count > 1 else { return }
-        let shown = full ? cards : Array(cards.suffix(3))
-        // Bottom-of-stack first so the top card stays on top.
-        for (i, c) in shown.enumerated() where i < shown.count - 1 {
-            var face = CardArt.Face(c)
-            face.standardColors = standardSuits
-            let n = CardNode(face: face, scale: full ? cardScale : .half)
-            let step: CGFloat = full ? 16 : 6
-            let off = CGFloat(shown.count - 1 - i) * step
-            n.position = CGPoint(x: -off * 0.35, y: off)
-            n.zPosition = Layer.card - CGFloat(shown.count - i)
-            addChild(n)
-            fanNodes.append(n)
-        }
-    }
 
     public func hideFan() {
         fanNodes.forEach { $0.removeFromParent() }
