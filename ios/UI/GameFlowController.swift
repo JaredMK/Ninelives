@@ -2587,13 +2587,15 @@ extension GameFlowController: MapScreenDelegate {
             let after = MysteryOutcome(
                 key: "standoff",
                 title: "Standoff",
-                desc: won
-                    ? "He gunned down \(x) piles to your \(y). \(removed.count) card\(removed.count == 1 ? "" : "s") purged."
-                    : "You killed \(y) piles to his \(x). The table is his.",
+                desc: !won
+                    ? "You killed \(y) piles to his \(x). The table is his."
+                    : z == 0
+                    ? "Dead even at \(y) pile\(y == 1 ? "" : "s") each. Nothing to purge."
+                    : "He gunned down \(x) piles to your \(y). \(removed.count) card\(removed.count == 1 ? "" : "s") purged.",
                 cards: removed)
             let presenter = MysteryCast.Presenter(
                 name: MysteryCast.kowboyName,
-                art: won ? ItemArt.removal(width: 44, height: 62) : ItemArt.kowboy(scale: 4),
+                art: won && z > 0 ? ItemArt.removal(width: 44, height: 62) : ItemArt.kowboy(scale: 4),
                 line: MysteryCast.kowboyStandoffResultLine(won: won,
                                                            playerKills: y,
                                                            kowboyKills: x))
@@ -2604,7 +2606,10 @@ extension GameFlowController: MapScreenDelegate {
                 self.showMap()
             })
         }
-        guard won else { resultCard(); return }
+        // A DRAW (the cards or the piles ran out with the kills level) owes
+        // no purge: straight to the summary — never the "I shot my own piles"
+        // yelp and a "Pick 0 cards to purge" tally over a duel nobody won.
+        guard won, z > 0 else { resultCard(); return }
 
         // c. THE PICKS: Z forced removal picks at price 0 — the Old Joker
         // purge flow's exact shape (picker chain, deck snapshotted before

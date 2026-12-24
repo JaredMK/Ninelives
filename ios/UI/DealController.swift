@@ -551,6 +551,9 @@ public final class DealController {
             assistGate.dealOutFinished()
             refreshBoard()
             drainPrompts()
+            // THE STANDOFF: the kill landed during his beat — his pacer
+            // (the view controller's) picks the turn back up.
+            if kowboyTurn { onKowboyTurnResumed?() }
             // v7.25: a table hand resumes mid-beat — his draws continue, or
             // the between-hands clear runs and the next hand deals.
             if isKowboyTable, engine.status == "playing" {
@@ -1860,13 +1863,11 @@ public final class DealController {
         }
         engine.guess(target, g)
         // THE STANDOFF (v7.19): the player's turn resolves, then the Kowboy
-        // takes his — the UI's timer picks this flag up, walks his beat
-        // (highlight → bark → resolve) and clears it. A parked prompt only
+        // takes his — the engine flips `run.standoffKowboyTurn` as the call
+        // resolves; the UI's timer picks it up, walks his beat (highlight →
+        // bark → resolve) and the engine clears it. A parked prompt only
         // DELAYS his beat (kowboyCanAct stays shut until it's answered); a
         // guess that ended the duel leaves no turn to take.
-        if isStandoff, !isOver, engine.status == "playing", !engine.deck.isEmpty {
-            kowboyTurn = true
-        }
         // Deselect BEFORE the prompts drain: an action offer highlights its
         // target piles, and the old order cleared that highlight the instant
         // it was set — "shuffle the highlighted pile" with nothing lit.
@@ -1881,9 +1882,16 @@ public final class DealController {
 
     /// True while the duel is between turns — the player's call resolved and
     /// the Kowboy's is pending. Player input is refused for the duration.
-    /// Controller-side only (never snapshotted): a kill mid-beat resumes the
-    /// deal on the PLAYER's turn, the one harmless direction to drift.
-    public private(set) var kowboyTurn = false
+    /// The ENGINE owns it (`run.standoffKowboyTurn`), so it rides the
+    /// mid-deal snapshot: a kill mid-beat resumes the duel on HIS beat, and
+    /// the view controller re-arms his pacer after the resume boot.
+    public var kowboyTurn: Bool {
+        guard isStandoff, let engine, engine.run != nil else { return false }
+        return engine.run.standoffKowboyTurn
+    }
+
+    /// A resume restored the duel ON his turn — the UI re-arms his pacer.
+    public var onKowboyTurnResumed: (() -> Void)?
 
     /// His beat may run: his turn is up, the board is live, nothing is
     /// parked, and there is still a card to draw.
@@ -1909,8 +1917,10 @@ public final class DealController {
         case .lower:  Sound.shared.guessLower()
         default: break   // the duel has no other call
         }
-        kowboyTurn = false
         engine.guess(pile, call, actor: .kowboy)
+        // His beat is spent even if the engine refused the call — the turn
+        // must never stick on him.
+        engine.run.standoffKowboyTurn = false
         drainPrompts()
         refreshAll()
     }

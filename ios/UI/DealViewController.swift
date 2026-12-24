@@ -203,6 +203,11 @@ public final class DealViewController: UIViewController {
                     controller.onActionSnapshot = { [weak self] blob in
                         self?.onMidDealSnapshot?(blob)
                     }
+                    // THE STANDOFF: a resume that lands on his turn walks
+                    // his beat exactly as a fresh call of the player's does.
+                    controller.onKowboyTurnResumed = { [weak self] in
+                        self?.scheduleKowboyTurn()
+                    }
                 }
                 scene.showsMenuButton = true
                 scene.onMenuTapped = { [weak self] in self?.onMenu?() }

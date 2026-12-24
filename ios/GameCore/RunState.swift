@@ -266,6 +266,12 @@ public final class RunState {
     /// would restart the duel at love-all.
     public var standoffPlayerKills = 0
     public var standoffKowboyKills = 0
+    /// THE STANDOFF — whose call is next: true from the moment the player's
+    /// call resolves until the Kowboy's does. Set by `GameEngine.guess`, and
+    /// it round-trips the mid-deal snapshot: a kill during his beat resumes
+    /// ON his beat. (It used to live in the deal controller, unsaved, so a
+    /// resume skipped his move and handed the player two calls in a row.)
+    public var standoffKowboyTurn = false
 
     /// v7.25 THE KOWBOY's TABLE GAMES: the running tally (hands won / right
     /// calls), the hand count, the hand phase ("player" / "dealer" /

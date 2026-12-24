@@ -769,6 +769,16 @@ public final class GameEngine {
     /// `.player` (the default).
     public func guess(_ index: Int, _ g: Guess, actor: Standoff.Side = .player) {
         guard status == "playing", let run, run.started else { return }
+        // THE STANDOFF: the turn passes when a call RESOLVES (a refused call
+        // moves nothing). After the player's call the Kowboy is up — unless
+        // that call ended the duel or spent the last card; after his, the
+        // player is. Read here, at the end, so every exit below is covered.
+        let guessesBefore = run.totalGuesses
+        defer {
+            if runConfig.standoff, run.totalGuesses != guessesBefore {
+                run.standoffKowboyTurn = actor == .player && status == "playing" && !deck.isEmpty
+            }
+        }
         // v7.25 THE KOWBOY's TABLE GAMES take no call of any kind — HIT /
         // STAY / INSIDE / OUTSIDE go through KowboyTables' own methods.
         if runConfig.isKowboyTable { return }

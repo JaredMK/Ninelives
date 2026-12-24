@@ -169,6 +169,9 @@ enum MysteryCast {
 
     /// His reaction to the duel's end — delighted either way, never menacing.
     static func kowboyStandoffResultLine(won: Bool, playerKills: Int, kowboyKills: Int) -> String {
+        if won, kowboyKills <= playerKills {
+            return "Well I'll be — dead even, partner! Nobody's buyin' today. Come back and we'll go again!"
+        }
         if won { return "Fair's fair, partner — spend 'em well. Come back and we'll go again!" }
         return "HAW! Five piles full of holes, partner — table's mine this time! Come back and we'll go again!"
     }

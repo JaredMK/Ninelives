@@ -386,4 +386,79 @@ final class V719StandoffTests: XCTestCase {
         XCTAssertEqual(b.run.standoffPlayerKills, 2)
         XCTAssertEqual(b.run.standoffKowboyKills, 2)
     }
+
+    // MARK: - Whose call is next (the turn rides the snapshot)
+
+    /// A call that cannot kill: the next card ties the pile's top and the
+    /// call is SAME (legal in the duel since v7.22).
+    private func safeCall(_ e: GameEngine, pile: Int, id: Int, actor: Standoff.Side) {
+        guard let top = e.board.top(pile) else { return XCTFail("pile \(pile) has no top") }
+        e.debug.setNextCardObj(live(id, top.value, "♣"))
+        e.guess(pile, .same, actor: actor)
+    }
+
+    func testTheTurnPassesToTheKowboyAfterThePlayersCallAndBack() {
+        let e = standoffEngine()
+        XCTAssertFalse(e.run.standoffKowboyTurn, "the player opens the duel")
+        safeCall(e, pile: 0, id: 970, actor: .player)
+        XCTAssertTrue(e.run.standoffKowboyTurn, "the player's call resolved — he is up")
+        safeCall(e, pile: 1, id: 971, actor: .kowboy)
+        XCTAssertFalse(e.run.standoffKowboyTurn, "his call resolved — the player is up")
+    }
+
+    func testARefusedCallDoesNotPassTheTurn() {
+        let e = standoffEngine()
+        let drawn = e.deck.drawn()
+        e.guess(0, .red)   // a colour call is refused in the duel
+        XCTAssertEqual(e.deck.drawn(), drawn, "a refused call draws nothing")
+        XCTAssertFalse(e.run.standoffKowboyTurn, "…and the turn stays with the player")
+    }
+
+    func testTheCallThatEndsTheDuelLeavesHimNoTurn() throws {
+        let e = standoffEngine(data: try patchedData(killLimit: 1))
+        kill(e, pile: 0, id: 972, actor: .player)
+        XCTAssertNotEqual(e.status, "playing", "the limit ended the duel")
+        XCTAssertFalse(e.run.standoffKowboyTurn, "no turn follows the end")
+    }
+
+    /// THE RESUME BUG: the app killed during the Kowboy's beat used to come
+    /// back on the PLAYER's call — his move skipped, the player drawing
+    /// twice in a row. The turn now restores with the rest of the deal, and
+    /// his seeded choice replays identically.
+    func testAKillDuringHisBeatResumesOnHisBeatWithTheSameMove() {
+        let a = standoffEngine()
+        safeCall(a, pile: 0, id: 973, actor: .player)
+        guard a.status == "playing", a.run.standoffKowboyTurn else { return XCTFail("setup") }
+        let blob = a.snapshot()          // what the save holds while he thinks
+        let his = a.standoffKowboyChoice()
+
+        let b = standoffEngine()
+        XCTAssertTrue(b.restoreSnapshot(blob))
+        XCTAssertTrue(b.run.standoffKowboyTurn, "the resumed duel is still waiting on him")
+        let again = b.standoffKowboyChoice()
+        XCTAssertEqual(his?.pile, again?.pile, "his pick replays from the saved RNG position")
+        XCTAssertEqual(his?.call, again?.call)
+    }
+
+    func testAnOlderBlobWithoutTheTurnResumesOnThePlayersCall() {
+        let a = standoffEngine()
+        safeCall(a, pile: 0, id: 974, actor: .player)
+        var blob = a.snapshot()
+        guard var run = blob["run"]?.asObject else { return XCTFail("no run in the blob") }
+        run["standoffKowboyTurn"] = nil
+        blob["run"] = .object(run)
+        let b = standoffEngine()
+        XCTAssertTrue(b.restoreSnapshot(blob))
+        XCTAssertFalse(b.run.standoffKowboyTurn)
+    }
+
+    func testAnOrdinaryDealNeverHandsTheKowboyATurn() {
+        let e = GameEngine(deckSpecs: DeckManager.buildStandardDeck(), pileCount: 3,
+                           runConfig: RunConfig(cols: [1, 1, 1]))
+        e.start(seedOverride: 12345)
+        e.startRun(pillars: [nil, nil, nil], bases: [nil, nil, nil], samePower: .some(nil))
+        let top = e.board.top(0)!
+        e.guess(0, top.value >= 8 ? .lower : .higher)
+        XCTAssertFalse(e.run.standoffKowboyTurn)
+    }
 }
